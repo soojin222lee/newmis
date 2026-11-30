@@ -715,23 +715,93 @@ var AAS_ORG_EXTRA = {
   '데이터플랫폼팀':    { eng: 'Data Platform Team',    alias: '데이터PF팀' },
   '(전사)IT운영팀':    { eng: 'IT Operation Team',     alias: 'IT운영' },
 };
-AAS_SC.org = { noun: '조직', search: [{ t: 'radio', opts: [['조직명', 'name'], ['조직영문명', 'eng'], ['조직별칭', 'alias']] }], cols: [] };
-function aasOrgHtml() {
-  var all = ((typeof ADM !== 'undefined' && ADM.org) || []).map(function (o) {
-    var x = AAS_ORG_EXTRA[o.name] || {};
-    return { name: o.name, lv: o.lv || 0, eng: x.eng || '-', alias: x.alias || '-' };
+// [2026.11.30] 조직도 UI 개선 — ① 검색해도 상위 조직을 함께 보여 계층 유지(맞는 글자 강조)
+//   ② 본부 · 사업부 앞 ▸/▾ 접기 · 펼치기(처음엔 사업부까지) + 계층 안내선 ③ 검색은 입력칸 하나로 세 칸(조직명 · 영문명 · 별칭)을 함께
+//   ④ 칸 넓이 고정(조직명이 반을 차지하던 것) ⑤ 단계별 이모지 아이콘 제거(팀인데 폴더 아이콘이 붙던 것)
+AAS_SC.org = { noun: '조직', search: [], cols: [] };
+var aasOrgOpen = null;   // 조직 이름 → 펼침 여부 (null = 처음: 최상위만 펼침 → 사업부까지 보임)
+function aasOrgRows() {
+  var stack = [];
+  return ((typeof ADM !== 'undefined' && ADM.org) || []).map(function (o, i) {
+    var x = AAS_ORG_EXTRA[o.name] || {}, lv = o.lv || 0;
+    stack.length = lv;
+    var r = { i: i, name: o.name, lv: lv, eng: x.eng || '-', alias: x.alias || '-', up: stack.slice() };
+    stack[lv] = o.name;
+    return r;
   });
-  var q = aasApplied.org, w = q && (q._q || '').trim().toLowerCase();
-  var rows = w ? all.filter(function (o) { return String(o[q._type] || '').toLowerCase().indexOf(w) >= 0; }) : all;
-  var body = rows.length ? rows.map(function (o) {
-    return '<tr><td><span style="padding-left:' + (w ? 0 : o.lv * 20) + 'px">' + (o.lv === 0 ? '🏢 ' : o.lv === 1 ? '📂 ' : '👥 ') + '<b>' + aasE(o.name) + '</b></span></td>'
-      + '<td class="adm-muted">' + aasE(o.eng) + '</td><td>' + aasE(o.alias) + '</td></tr>';
-  }).join('') : aasEmpty(3);
-  return aasSearchHtml('org')
-    + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건</span></span></div>'
-    + '<table class="adm-table aas-table"><thead><tr><th>조직명</th><th>조직영문명</th><th>조직별칭</th></tr></thead><tbody>' + body + '</tbody></table>'
-    + '<div class="adm-note">※ HR 조직 마스터에서 받은 조직을 조회만 합니다(AS-IS 와 같이 등록 · 수정 · 삭제 없음). 계층만큼 들여쓰고, 검색 중에는 맞는 조직만 보입니다.</div>';
 }
+function aasOrgIsOpen(name, lv) {
+  if (!aasOrgOpen) aasOrgOpen = {};
+  return name in aasOrgOpen ? aasOrgOpen[name] : lv === 0;
+}
+function aasOrgToggle(i) {
+  var r = aasOrgRows()[i]; if (!r) return;
+  aasOrgOpen[r.name] = !aasOrgIsOpen(r.name, r.lv); asiteRender();
+}
+function aasOrgAll(open) {
+  aasOrgOpen = {}; aasOrgRows().forEach(function (r) { aasOrgOpen[r.name] = open; }); asiteRender();
+}
+function aasOrgMark(v, w) {
+  var t = String(v == null ? '' : v), k = w ? t.toLowerCase().indexOf(w) : -1;
+  if (k < 0) return aasE(t);
+  return aasE(t.slice(0, k)) + '<mark class="aorg-hit">' + aasE(t.slice(k, k + w.length)) + '</mark>' + aasE(t.slice(k + w.length));
+}
+function aasOrgHtml() {
+  var all = aasOrgRows();
+  var hasKid = {}; all.forEach(function (r) { if (r.up.length) hasKid[r.up[r.up.length - 1]] = true; });
+  var q = aasApplied.org, w = q && (q._q || '').trim().toLowerCase();
+  var hit = {}, keep = {};
+  if (w) {
+    all.forEach(function (r) {
+      if ([r.name, r.eng, r.alias].some(function (v) { return String(v).toLowerCase().indexOf(w) >= 0; })) {
+        hit[r.name] = true; keep[r.name] = true; r.up.forEach(function (u) { keep[u] = true; });
+      }
+    });
+  }
+  var rows = all.filter(function (r) {
+    if (w) return keep[r.name];
+    return r.up.every(function (u, d) { return aasOrgIsOpen(u, d); });
+  });
+  var nHit = w ? Object.keys(hit).length : all.length;
+  var body = rows.length ? rows.map(function (r) {
+    var guides = ''; for (var d = 0; d < r.lv; d++) guides += '<span class="aorg-g"></span>';
+    var kid = hasKid[r.name], open = w ? true : aasOrgIsOpen(r.name, r.lv);
+    var tog = kid && !w ? '<button class="aorg-tog" onclick="aasOrgToggle(' + r.i + ')" title="' + (open ? '접기' : '펼치기') + '"><span class="aorg-chev' + (open ? ' on' : '') + '"></span></button>'
+      : '<span class="aorg-tog aorg-tog-x"></span>';
+    var dim = w && !hit[r.name] ? ' aorg-dim' : '';
+    return '<tr class="' + dim + '"><td class="aorg-td"><div class="aorg-name">' + guides + tog
+      + '<span class="aorg-nm' + (kid ? ' aorg-nm-p' : '') + '">' + aasOrgMark(r.name, w) + '</span></div></td>'
+      + '<td>' + aasOrgMark(r.eng, w) + '</td><td>' + aasOrgMark(r.alias, w) + '</td></tr>';
+  }).join('') : aasEmpty(3, '조건에 맞는 조직이 없습니다.');
+  var d = aasDraftOf('org');
+  var search = '<div class="aas-searchbox"><div class="aas-sf"><label>조직</label>'
+    + '<input class="adm-search aorg-q" placeholder="조직명 · 영문명 · 별칭" value="' + aasE(d._q || '') + '" oninput="aasSetDraft(\'org\',\'_q\',this.value)" onkeydown="if(event.key===\'Enter\')aasSearch(\'org\')"></div>'
+    + '<div class="aas-sbtns"><button class="adm-btn" onclick="aasReset(\'org\')">초기화</button><button class="adm-btn pri" onclick="aasSearch(\'org\')">조회</button></div></div>';
+  var bar = '<div class="adm-toolbar aas-bar"><span class="aas-cnt">' + (w ? '검색결과 <b>' + nHit + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건 · 상위 조직은 흐리게</span>' : '총 <b>' + all.length + '</b>건') + '</span>'
+    + (w ? '' : '<span class="aas-sp"></span><button class="adm-btn sm" onclick="aasOrgAll(true)">모두 펼치기</button><button class="adm-btn sm" onclick="aasOrgAll(false)">모두 접기</button>') + '</div>';
+  return search + bar
+    + '<table class="adm-table aas-table aorg-table"><colgroup><col style="width:40%"><col style="width:35%"><col style="width:25%"></colgroup>'
+    + '<thead><tr><th>조직명</th><th>조직영문명</th><th>조직별칭</th></tr></thead><tbody>' + body + '</tbody></table>'
+    + '<div class="adm-note">※ HR 조직 마스터에서 받은 조직을 조회만 합니다. 검색하면 맞는 조직과 그 상위 조직이 함께 보입니다.</div>';
+}
+(function aorgStyle() {
+  if (document.getElementById('aorg-style')) return;
+  var st = document.createElement('style'); st.id = 'aorg-style';
+  st.textContent = ''
+    + '.aorg-table{table-layout:fixed}.aorg-table td,.aorg-table th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.aorg-table td.aorg-td{padding-top:0!important;padding-bottom:0!important}'
+    + '.aorg-name{display:flex;align-items:center;min-height:46px}'
+    + '.aorg-g{flex:none;width:22px;align-self:stretch;position:relative}'
+    + '.aorg-g::before{content:"";position:absolute;left:10px;top:0;bottom:0;border-left:1px solid #d6dbe4}'
+    + '.aorg-tog{flex:none;width:22px;height:22px;margin-right:6px;border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:5px;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}'
+    + '.aorg-chev{width:6px;height:6px;border-right:2px solid #475569;border-bottom:2px solid #475569;transform:translateX(-1px) rotate(-45deg)}'
+    + '.aorg-chev.on{transform:translateY(-2px) rotate(45deg)}'
+    + '.aorg-tog:hover{background:#eef2f7}.aorg-tog-x{border:0;background:none;cursor:default}'
+    + '.aorg-nm{overflow:hidden;text-overflow:ellipsis}.aorg-nm-p{font-weight:800}'
+    + '.aorg-dim td{color:#94a3b8}.aorg-hit{background:#fde68a;color:inherit;padding:0 1px;border-radius:2px}'
+    + '.aas-sf .adm-search.aorg-q{width:300px;max-width:300px}';
+  document.head.appendChild(st);
+})();
 
 // ── 메뉴 등록 ──
 var AAS_MENUS = [
