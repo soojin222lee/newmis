@@ -19,16 +19,16 @@ screen:
     서비스별 메뉴 트리(메뉴 구분 · 서비스 · 정렬 순서 · 메뉴명 · 타이틀 · 페이지 · 사용 여부 · 운영 모드)를 관리한다.
     누가 메뉴를 보는지는 권한 관리 > 메뉴 권한에서 정한다.
   asis_diff: >
-    AS-IS 그대로: 조회 3종(고르면 바로 조회) · 트리 표 11칸 · [수정] 모드에서 표 바로 입력 · 최상위/하위 메뉴 추가 · 메뉴 삭제 · 저장 · 취소 · 엑셀 · 모두 접기/펼침.
+    AS-IS 그대로: 조회 3종 · 트리 표 11칸 · [수정] 모드에서 표 바로 입력 · 최상위/하위 메뉴 추가 · 메뉴 삭제 · 저장 · 취소 · 엑셀 · 모두 접기/펼침.
     목업에서 바꾼 것: 엑셀은 스텁. 메뉴 삭제는 AS-IS 는 바로 서버 삭제, 목업은 [저장] 때 확정. 하위 메뉴가 있는 메뉴는 삭제를 막음(목업 규칙).
     메뉴 목록을 권한 관리 메뉴 트리와 하나로 맞춤(AS-IS 도 같은 메뉴 데이터를 씀).
   before_mockup: "예전 목업(수진): 한 줄 목록(순서 ▲▼ · 메뉴명 · 경로(글자) · 노출 역할(글자) · 노출 토글) + 등록/수정 팝업. 노출 역할은 권한 관리와 겹쳐 뺌"
 
 elements:
   - { id: sel-menu-type, label: "메뉴 구분 (전체 · LNB · GNB · 바로가기 · 사이트맵)", type: select, crud: R, area: 조회 영역, event: onchange,
-      front: { handler: "amnSetQ('type', 값)", file: "admin-asis-menu.js:amnSetQ", logic: "고르면 바로 조회(AS-IS @change=searchMenuList). 맞는 메뉴와 그 상위만 보임(amnRows)" }, backend: null, result: 메뉴 트리 }
+      front: { handler: "amnSetQ('type', 값)", file: "admin-asis-menu.js:amnSetQ", logic: "고른 뒤 [조회]를 눌러야 적용(amnDraft → amnSearch). AS-IS 는 @change=searchMenuList 로 바로 조회 — 관리자 검색 영역 통일로 바꿈. 맞는 메뉴와 그 상위만 보임(amnRows)" }, backend: null, result: 메뉴 트리 }
   - { id: sel-menu-svc, label: "서비스 구분 (전체 · 기반관리 서비스 · 수주형 서비스 · …)", type: select, crud: R, area: 조회 영역, event: onchange,
-      front: { handler: "amnSetQ('svc', 값)", file: "admin-asis-menu.js:amnSetQ", logic: "고르면 바로 조회" }, backend: null, result: 메뉴 트리 }
+      front: { handler: "amnSetQ('svc', 값)", file: "admin-asis-menu.js:amnSetQ", logic: "고른 뒤 [조회]를 눌러야 적용" }, backend: null, result: 메뉴 트리 }
   - { id: sel-menu-mode, label: "서비스 모드 (전체 · ON · OFF)", type: select, crud: R, area: 조회 영역, event: onchange,
       front: { handler: "amnSetQ('mode', 값)", file: "admin-asis-menu.js:amnSetQ", logic: "운영 모드 ON/OFF 로 거름" }, backend: null, result: 메뉴 트리 }
   - { id: btn-menu-reset, label: 초기화, type: button, crud: N, area: 조회 영역, event: onclick,
@@ -64,7 +64,7 @@ elements:
 
 requirements:
   - { id: FR-MNU-01, text: "관리자는 메뉴를 상위 · 하위 트리로 보고, 하위 메뉴를 접고 펼칠 수 있어야 한다" }
-  - { id: FR-MNU-02, text: "관리자는 메뉴 구분 · 서비스 구분 · 서비스 모드로 메뉴를 조회할 수 있어야 하며, 조건을 고르면 바로 적용되어야 한다" }
+  - { id: FR-MNU-02, text: "관리자는 메뉴 구분 · 서비스 구분 · 서비스 모드로 메뉴를 조회할 수 있어야 하며, 조건을 고른 뒤 [조회]를 눌러 적용할 수 있어야 한다" }
   - { id: FR-MNU-03, text: "관리자는 [수정]을 눌러 표에서 바로 메뉴 구분 · 서비스 · 아이콘 · 정렬 순서 · 메뉴명 · 타이틀 · 비고 · 페이지 · 사용 여부 · 운영 모드를 고칠 수 있어야 한다" }
   - { id: FR-MNU-04, text: "관리자는 최상위 메뉴와 하위 메뉴를 추가할 수 있어야 하며, 저장하지 않은 메뉴 아래에는 하위 메뉴를 추가할 수 없어야 한다" }
   - { id: FR-MNU-05, text: "관리자는 메뉴를 삭제할 수 있어야 하며, 삭제 전에 확인을 받아야 한다" }

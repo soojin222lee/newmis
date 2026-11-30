@@ -51,6 +51,7 @@ function amnSyncPerm() {
 
 // ── 화면 상태 ──
 var amnQ = { type: '', svc: '', mode: '' };
+var amnDraft = { type: '', svc: '', mode: '' };   // [2026.11.30] 고른 값은 [조회]를 눌러야 적용(관리자 검색 영역 통일)
 var amnEdit = null;        // 수정 모드면 고치는 중인 복사본
 var amnSel = null;         // 고른 줄 id
 var amnFold = {};          // 접힌 메뉴 id
@@ -85,7 +86,7 @@ function amnHtml() {
   var ed = !!amnEdit;
   var q = function (k, label, opts) {
     return '<div class="aas-sf"><label>' + label + '</label><select class="adm-filter" onchange="amnSetQ(\'' + k + '\',this.value)"><option value="">전체</option>'
-      + opts.map(function (o) { return '<option' + (amnQ[k] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>';
+      + opts.map(function (o) { return '<option' + (amnDraft[k] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>';
   };
   var search = '<div class="aas-searchbox">' + q('type', '메뉴 구분', AMN_TYPES) + q('svc', '서비스 구분', amnSvcList()) + q('mode', '서비스 모드', ['ON', 'OFF'])
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="amnReset()">초기화</button><button class="adm-btn pri" onclick="amnSearch()">조회</button></div></div>';
@@ -126,9 +127,9 @@ function amnHtml() {
 }
 
 // ── 조회 ──
-function amnSetQ(k, v) { amnQ[k] = v; asiteRender(); }     // AS-IS 처럼 고르면 바로 조회
-function amnSearch() { asiteRender(); }
-function amnReset() { amnQ = { type: '', svc: '', mode: '' }; asiteRender(); }
+function amnSetQ(k, v) { amnDraft[k] = v; }     // [2026.11.30] AS-IS 는 고르면 바로 조회 → [조회]를 눌러야 적용으로 통일
+function amnSearch() { amnQ = JSON.parse(JSON.stringify(amnDraft)); asiteRender(); }
+function amnReset() { amnQ = { type: '', svc: '', mode: '' }; amnDraft = { type: '', svc: '', mode: '' }; asiteRender(); }
 function amnPick(id) { amnSel = id; asiteRender(); }
 function amnToggleFold(id) { amnFold[id] = !amnFold[id]; asiteRender(); }
 function amnFoldAll(on) { amnFold = {}; if (on) amnList().forEach(function (m) { if (amnKids(amnList(), m.id).length) amnFold[m.id] = true; }); asiteRender(); }

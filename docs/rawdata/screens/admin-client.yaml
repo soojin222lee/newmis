@@ -1,6 +1,7 @@
 # rawdata: 관리자 > 거래처 · 환율 조회 > [고객사] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
+# [2026.11.30 남주] 조회 조건 통일 — 라디오 + 검색어 1칸 → 조건마다 칸 따로(여러 칸 = 모두 맞는 것), [조회]/Enter 로 적용 (public/js/admin-asis-search.js)
 # [2026.11.30 남주] 목록 주소 칸 추가 · 상세를 오른쪽 칸 → 팝업으로 (public/js/admin-asis-bp.js)
 
 screen:
@@ -12,6 +13,7 @@ screen:
   data_source: "ERP 고객 마스터 연동 (조회 전용)"
   asis_source: "base-front src/views/admin/client/ClientManagement.vue"
   source_files:
+    - public/js/admin-asis-search.js # 조회 조건을 칸 따로 방식으로(asrUnify) — 렌더 · 필터는 admin-asis.js 그대로
     - public/js/admin-asis.js   # 메뉴 등록(ADMIN_SECTIONS) · admSectionBody 데코레이터 · 렌더 · 핸들러 · 목업 데이터(AAS_DEF) · 전용 CSS(.aas-*)
     - public/js/admin-asis-bp.js # 고객사 목록 칸(주소) · 줄 클릭 → 상세 팝업(aasPick 데코레이터 · abpDetail) · 전용 CSS(.abp-dl)
     - public/js/admin-menu-group.js # 메뉴 12개 묶음 · 묶음 안 탭(amgTab) · 옛 주소 연결
@@ -22,10 +24,12 @@ screen:
   asis_diff: "AS-IS 의 오른쪽 상세 칸을 팝업으로 바꿈(오른쪽 칸이 열리면 표가 좁아져 칸이 잘림). AS-IS 의 그리드 행추가 · 바로 입력 · 행삭제 후 [저장] 방식을 목업 공통 방식(등록/수정 팝업 · 행별 삭제 확인)으로 바꿈. 페이지 이동(페이징)은 목업 건수가 적어 뺌"
 
 elements:
-  - { id: rdo-client-type, label: "조회 구분 (회사명 / 사업자 등록번호 / 업종)", type: radio, crud: N, area: "조회 조건", event: onclick,
-      front: { handler: "aasSetDraft('client','_type',필드)", file: "admin-asis.js:aasSetDraft", logic: "조회할 칸 선택(AS-IS 라디오와 같음). [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
-  - { id: inp-client-q, label: "검색어", type: input, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "aasSetDraft('client','_q',값) · Enter=aasSearch('client')", file: "admin-asis.js:aasSetDraft", logic: "고른 칸에 검색어가 들어간 줄만 찾음(대소문자 무시)" }, backend: null, result: "조회 조건 입력값" }
+  - { id: inp-client-name, label: "회사명", type: input, crud: R, area: "조회 조건", event: onclick,
+      front: { handler: "aasSetDraft('client','name',값) · Enter=aasSearch('client')", file: "admin-asis.js:aasSetDraft", logic: "회사명에 입력값이 들어간 줄만 찾음(대소문자 무시). 다른 칸과 함께 넣으면 모두 맞는 줄만. [조회]/Enter 로 적용 — 칸 설정은 admin-asis-search.js:asrUnify" }, backend: null, result: "조회 조건 입력값" }
+  - { id: inp-client-brn, label: "사업자등록번호", type: input, crud: R, area: "조회 조건", event: onclick,
+      front: { handler: "aasSetDraft('client','brn',값) · Enter=aasSearch('client')", file: "admin-asis.js:aasSetDraft", logic: "사업자등록번호에 입력값이 들어간 줄만 찾음(대소문자 무시). 다른 칸과 함께 넣으면 모두 맞는 줄만. [조회]/Enter 로 적용 — 칸 설정은 admin-asis-search.js:asrUnify" }, backend: null, result: "조회 조건 입력값" }
+  - { id: inp-client-type, label: "업종", type: input, crud: R, area: "조회 조건", event: onclick,
+      front: { handler: "aasSetDraft('client','type',값) · Enter=aasSearch('client')", file: "admin-asis.js:aasSetDraft", logic: "업종에 입력값이 들어간 줄만 찾음(대소문자 무시). 다른 칸과 함께 넣으면 모두 맞는 줄만. [조회]/Enter 로 적용 — 칸 설정은 admin-asis-search.js:asrUnify" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-client-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: onclick,
       front: { handler: "aasReset('client')", file: "admin-asis.js:aasReset", logic: "조회 조건 · 선택 줄을 비우고 다시 그림" }, backend: null, result: "전체 목록" }
   - { id: btn-client-search, label: "조회", type: button, crud: R, area: "조회 조건", event: onclick,
@@ -42,7 +46,7 @@ elements:
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "상세 팝업 닫기" }, backend: null, result: "목록으로" }
 
 requirements:
-  - { id: FR-CLI-01, text: "사용자는 회사명 · 사업자 등록번호 · 업종 중 하나를 골라 고객사를 조회할 수 있어야 한다" }
+  - { id: FR-CLI-01, text: "사용자는 회사명 · 사업자등록번호 · 업종 칸에 입력해(여러 칸을 함께 넣으면 모두 맞는 것) 고객사를 조회할 수 있어야 한다" }
   - { id: FR-CLI-02, text: "목록은 코드 · 회사명 · 대표자 · 신용등급 · 사업자등록번호 · 업종 · 업태 · 관계사여부 · 주소 · 공공구분을 보여야 한다" }
   - { id: FR-CLI-03, text: "사용자는 줄을 눌러 고객사 상세(ERP코드 · 주소 · 우편번호 · 여신금액 포함 13개 항목)를 팝업으로 볼 수 있어야 한다" }
   - { id: FR-CLI-04, text: "상세 팝업은 [닫기] 또는 ✕ 로 닫을 수 있어야 한다" }

@@ -88,7 +88,7 @@ function ausFiltered() {
 function ausHtml() {
   var all = ausAll(), d = ausDraft;
   var f = function (label, k) { return '<div class="aas-sf"><label>' + label + '</label><input class="adm-search" value="' + ausE(d[k] || '') + '" oninput="ausSet(\'' + k + '\',this.value)" onkeydown="if(event.key===\'Enter\')ausSearch()"></div>'; };
-  var sel = function (label, k, opts) { return '<div class="aas-sf"><label>' + label + '</label><select class="adm-filter" onchange="ausSet(\'' + k + '\',this.value);ausSearch()"><option value="">전체</option>' + opts.map(function (o) { return '<option' + (d[k] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>'; };
+  var sel = function (label, k, opts) { return '<div class="aas-sf"><label>' + label + '</label><select class="adm-filter" onchange="ausSet(\'' + k + '\',this.value)"><option value="">전체</option>' + opts.map(function (o) { return '<option' + (d[k] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>'; };
   var search = '<div class="aas-searchbox">' + sel('사용자유형', 'type', AUS_TYPES) + f('이름', 'name') + f('이메일', 'email') + f('사번', 'emp') + sel('출처', 'src', ['HR', '직접 등록'])
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="ausReset()">초기화</button><button class="adm-btn pri" onclick="ausSearch()">조회</button></div></div>';
   var orgs = ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).map(function (o) {
