@@ -1,0 +1,94 @@
+# rawdata: 관리자 > 결재라인 관리 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.11.30 남주] AS-IS 결재선 관리(ApprovalLineManagement.vue) 구조로 바꿈 — 수진 admin-approval.js(업무구분 탭 + 적용 조건 · 결재선 글자 입력)는 고치지 않고 'apvline' 키를 덮음
+
+screen:
+  id: s-admin-apvline
+  name: 결재라인 관리
+  menu_path: "관리자 > 결재라인 관리"
+  route: "/admin.html#apvline"
+  entry: "adminGo('apvline') → admSectionBody → aavHtml"
+  data_source: "관리자 직접 설정 (AS-IS 결재선 관리)"
+  asis_source: "base-front src/views/shared/approvalLine/ApprovalLineManagement.vue · components/biz/classes/Approval.ts(getDefaultApprovalLine · getDefaultArbitraryDecisionRegulation)"
+  source_files:
+    - public/js/admin-asis-apv.js     # 렌더 · 핸들러 · 목업 데이터(AAV_DEF) · 전용 CSS(.aav-*) — admin-approval.js 의 'apvline' 화면을 덮음
+    - public/js/admin-approval.js     # 수진 — 메뉴 등록(ADMIN_SECTIONS 'apvline'), 수정하지 않음
+    - public/js/admin-asis-role.js    # 결재자유형 '역할' 선택지(AAR.roles) · 역할별 사용자(AAR.roleUsers)
+    - public/js/admin-asis.js         # 결재자 지정 구성원(AAS.member) · 조직(AAS.memberOrg)
+  purpose: >
+    업무(관련 업무)마다 결재선을 만들고, 누가 어떤 순서로 결재하는지(결재선 정의)와 어디서 결재가 끝나는지(전결기준)를 관리한다.
+  asis_diff: >
+    AS-IS 구조(왼쪽 서비스 · 결재선 목록 / 오른쪽 미리보기 · 결재선 정의 · 전결기준) 그대로.
+    결재자유형 '사용자그룹'은 뺌(2차에서 사용자 그룹 안 씀). 줄 끌어 순서 바꾸기는 ▲▼ 버튼으로. 목록 줄의 ⋮ 메뉴(정보변경 · 삭제하기)는 고른 줄의 버튼으로.
+    미리보기는 목업이 그림(고른 전결기준에서 생략되는 결재자 회색, 전결권자 빨간 테두리) — AS-IS 는 BizBaseApproval 컴포넌트.
+  before_mockup: "예전 목업(수진): 업무구분 탭(실행예산 · 사내 · W/G) + 적용 조건(글자) · 결재선(글자 'A → B') 한 줄씩. 그 예시를 결재선 3개 + 전결기준 줄로 옮김"
+
+elements:
+  - { id: sel-apv-svc, label: "서비스 (전체 · 기반관리 · 수주관리 · 플랫폼관리 · 추정관리 · 투자관리 · 데이터 인사이트)", type: select, crud: R, area: 왼쪽, event: onchange,
+      front: { handler: "aavSetSvc(값)", file: "admin-asis-apv.js:aavSetSvc", logic: "그 서비스의 결재선만 목록에" }, backend: null, result: 결재선 목록 }
+  - { id: list-apv-line, label: "결재선 목록 (표시제목 · 서비스 · 관련 업무)", type: list, crud: R, area: 왼쪽, event: onclick,
+      front: { handler: "aavPick(id)", file: "admin-asis-apv.js:aavPick", logic: "고른 결재선을 오른쪽에. 없으면 '결재선이 존재하지 않습니다.'" }, backend: null, result: 오른쪽 내용 }
+  - { id: btn-apv-line-edit, label: "정보변경 (고른 결재선)", type: button, crud: N, area: 왼쪽 목록, event: onclick,
+      front: { handler: "aavLineForm(id)", file: "admin-asis-apv.js:aavLineForm", logic: "결재선 수정 팝업 열기" }, backend: null, result: 수정 팝업 }
+  - { id: btn-apv-line-del, label: "삭제하기 (고른 결재선)", type: button, crud: D, area: 왼쪽 목록, event: onclick,
+      front: { handler: "aavAskDelLine(id) → aavDelLine(id)", file: "admin-asis-apv.js:aavDelLine", logic: "'삭제 하시겠습니까?' 확인 후 삭제 — '삭제했습니다.'" }, backend: null, result: 목록 갱신 }
+  - { id: btn-apv-line-add, label: "＋ 결재선 생성", type: button, crud: N, area: 왼쪽 아래, event: onclick,
+      front: { handler: "aavLineForm(null)", file: "admin-asis-apv.js:aavLineForm", logic: "생성 팝업 열기 — 서비스가 '전체'면 '서비스 선택 후 생성해 주세요.'" }, backend: null, result: 생성 팝업 }
+  - { id: btn-apv-line-save, label: "저장 (결재선 생성/수정 팝업 — 결재선 명* · 결재선 표시제목* · 관련 업무*)", type: button, crud: C, area: 팝업, event: onclick,
+      front: { handler: "aavLineSave(id|null)", file: "admin-asis-apv.js:aavLineSave", logic: "필수 검사 '결재선 명 · 표시제목 · 관련 업무는 필수입니다.' 새 결재선은 기본 결재자(기안 → 팀리더 → 본부장 → 부문장 → 총괄 → 대표이사)와 '기본' 전결기준을 갖고 생성(aavDefaultSteps · aavDefaultRegs) — '저장했습니다.'" }, backend: null, result: 목록 갱신 }
+  - { id: sel-apv-reg-name, label: "전결기준 (미리보기용 선택)", type: select, crud: R, area: 오른쪽 위, event: onchange,
+      front: { handler: "aavSetRegName(값)", file: "admin-asis-apv.js:aavSetRegName", logic: "미리보기를 그 전결기준으로 다시 그림(aavPreview)" }, backend: null, result: 미리보기 }
+  - { id: view-apv-preview, label: "결재선 미리보기", type: view, crud: R, area: 오른쪽 위, event: none,
+      front: { handler: "aavPreview", file: "admin-asis-apv.js:aavPreview", logic: "결재자를 순서대로(병렬은 ∥). 체크한 전결권자 뒤 기본 결재자는 회색(생략), 전결권자는 빨간 테두리, 기안전결이면 기안만" }, backend: null, result: 미리보기 }
+  - { id: grid-apv-steps, label: "결재선 정의 (순번 · 병렬 · 담당조직 · 구분 · 결재자유형 · 결재자유형상세 · 결재선명 · 결재선명별칭 · 결재자 · 필수)", type: grid, crud: R, area: 오른쪽, event: onclick,
+      front: { handler: "aavPickRow(i)", file: "admin-asis-apv.js:aavPickRow", logic: "줄을 누르면 선택(결재선 삭제 대상). 기본 결재자 줄은 구분 · 결재자유형 · 상세 · 병렬 · 순서를 못 바꿈" }, backend: null, result: 줄 선택 }
+  - { id: btn-apv-step-move, label: "▲ ▼ (순서 바꾸기)", type: button, crud: U, area: 결재선 정의 순번 칸, event: onclick,
+      front: { handler: "aavMove(i, ±1)", file: "admin-asis-apv.js:aavMove", logic: "추가한 결재자끼리만 위아래로(기본 결재자는 고정). AS-IS 는 줄 끌기" }, backend: null, result: 순서 갱신 }
+  - { id: chk-apv-step-par, label: "병렬 (줄 체크)", type: checkbox, crud: U, area: 결재선 정의, event: onchange,
+      front: { handler: "aavSet(i,'par',값)", file: "admin-asis-apv.js:aavSet", logic: "앞 결재자와 동시에 결재. 기안 · 기본 결재자는 못 켬" }, backend: null, result: 미리보기 갱신 }
+  - { id: chk-apv-step-org, label: "담당조직 (줄 체크)", type: checkbox, crud: U, area: 결재선 정의, event: onchange,
+      front: { handler: "aavSet(i,'org',값)", file: "admin-asis-apv.js:aavSet", logic: "결재자유형이 '역할'일 때만 켬 — 그 역할 사람 중 기안 조직을 담당하는 사람" }, backend: null, result: 값 갱신 }
+  - { id: sel-apv-step-type, label: "구분 (기안 · 협조 · 검토 · 참조 · 승인 · 회람)", type: select, crud: U, area: 결재선 정의, event: onchange,
+      front: { handler: "aavSet(i,'type',값)", file: "admin-asis-apv.js:aavSet", logic: "결재 단계 종류" }, backend: null, result: 값 갱신 }
+  - { id: sel-apv-step-atype, label: "결재자유형 (개인 · 역할 · 조직_구성원 · 조직_직책자)", type: select, crud: U, area: 결재선 정의, event: onchange,
+      front: { handler: "aavSetType(i,값)", file: "admin-asis-apv.js:aavSetType", logic: "바꾸면 상세 · 결재자를 비움. 개인이면 상세 '개인', 조직이면 '기안자의 조직'으로 시작(AS-IS onApprovalGridChanged)" }, backend: null, result: 값 갱신 }
+  - { id: btn-apv-step-detail, label: "결재자유형상세 🔍", type: button, crud: N, area: 결재선 정의, event: onclick,
+      front: { handler: "aavPickDetail(i) → aavPickDetailSave(i,값)", file: "admin-asis-apv.js:aavPickDetail", logic: "역할이면 역할 목록, 조직이면 '기안자의 조직' + 조직 목록에서 고르는 팝업. 결재선명이 비었으면 같은 이름으로 채움" }, backend: null, result: 선택 팝업 }
+  - { id: inp-apv-step-title, label: "결재선명 (개인 줄만 입력)", type: input, crud: U, area: 결재선 정의, event: onchange,
+      front: { handler: "aavSet(i,'title',값)", file: "admin-asis-apv.js:aavSet", logic: "개인이 아니면 상세 이름을 따름" }, backend: null, result: 값 갱신 }
+  - { id: inp-apv-step-alias, label: "결재선명별칭 (전결권자 줄만)", type: input, crud: U, area: 결재선 정의, event: onchange,
+      front: { handler: "aavSet(i,'alias',값)", file: "admin-asis-apv.js:aavSet", logic: "팀리더 · 본부장 같은 기본 결재자를 화면에 다른 이름으로 보여 줄 때" }, backend: null, result: 미리보기 갱신 }
+  - { id: btn-apv-step-approver, label: "결재자 🔍 (결재자 지정)", type: button, crud: N, area: 결재선 정의, event: onclick,
+      front: { handler: "aavPickApprover(i) → aavPickApproverSave(i,값)", file: "admin-asis-apv.js:aavPickApprover", logic: "개인: 구성원 전체 / 역할: 그 역할 사람 / 조직: 그 조직 구성원(직책자면 팀원 제외). '기안자의 조직' 직책자는 '기안 때 정해짐'" }, backend: null, result: 선택 팝업 }
+  - { id: chk-apv-step-req, label: "필수 (줄 체크)", type: checkbox, crud: U, area: 결재선 정의, event: onchange,
+      front: { handler: "aavSet(i,'req',값)", file: "admin-asis-apv.js:aavSet", logic: "기안 때 빼지 못하는 결재자" }, backend: null, result: 값 갱신 }
+  - { id: btn-apv-step-add, label: "＋ 결재선 추가", type: button, crud: C, area: 결재선 정의 툴바, event: onclick,
+      front: { handler: "aavAddStep()", file: "admin-asis-apv.js:aavAddStep", logic: "기본 결재자(첫 전결권자) 앞에 새 줄(협조 · 개인)" }, backend: null, result: 줄 추가 }
+  - { id: btn-apv-step-del, label: "결재선 삭제", type: button, crud: D, area: 결재선 정의 툴바, event: onclick,
+      front: { handler: "aavDelStep()", file: "admin-asis-apv.js:aavDelStep", logic: "고른 줄 삭제. 기본 결재자면 '기본 결재자 (기안자, 전결권자)는 삭제 할 수 없습니다.'" }, backend: null, result: 줄 삭제 }
+  - { id: grid-apv-regs, label: "전결기준 (구분 · 팀리더 · 본부장 · 부문장 · 총괄 · 대표이사 · 기안전결 · 사용여부)", type: grid, crud: R, area: 오른쪽 아래, event: onclick,
+      front: { handler: "aavPickReg(i)", file: "admin-asis-apv.js:aavPickReg", logic: "줄을 누르면 선택하고 미리보기도 그 기준으로(AS-IS onRegulationRowClick)" }, backend: null, result: 줄 선택 }
+  - { id: inp-apv-reg-name, label: "구분 (전결기준 이름, '기본'은 고정)", type: input, crud: U, area: 전결기준, event: onchange,
+      front: { handler: "aavSetReg(i,'name',값)", file: "admin-asis-apv.js:aavSetReg", logic: "예: 1억원 미만. 업무 화면이 이 이름을 골라 씀" }, backend: null, result: 값 갱신 }
+  - { id: chk-apv-reg-adt, label: "팀리더 · 본부장 · 부문장 · 총괄 · 대표이사 (전결권자 체크)", type: checkbox, crud: U, area: 전결기준, event: onchange,
+      front: { handler: "aavSetReg(i,직책,값)", file: "admin-asis-apv.js:aavSetReg", logic: "체크한 사람에서 결재가 끝남. 기안전결이 켜져 있으면 못 고침" }, backend: null, result: 미리보기 갱신 }
+  - { id: chk-apv-reg-self, label: "기안전결", type: checkbox, crud: U, area: 전결기준, event: onchange,
+      front: { handler: "aavSetReg(i,'기안자',값)", file: "admin-asis-apv.js:aavSetReg", logic: "켜면 나머지 전결권자 체크를 끄고 막음 — 기안만으로 끝(AS-IS setRegulationRowEdit)" }, backend: null, result: 값 갱신 }
+  - { id: btn-apv-reg-used, label: "사용여부 (사용 / 미사용 토글)", type: toggle, crud: U, area: 전결기준, event: onclick,
+      front: { handler: "aavSetReg(i,'used',값)", file: "admin-asis-apv.js:aavSetReg", logic: "미사용은 미리보기 선택지에서 빠짐. '기본'은 끌 수 없음" }, backend: null, result: 값 갱신 }
+  - { id: btn-apv-reg-add, label: "＋ 전결기준 추가", type: button, crud: C, area: 전결기준 툴바, event: onclick,
+      front: { handler: "aavAddReg()", file: "admin-asis-apv.js:aavAddReg", logic: "빈 줄 추가" }, backend: null, result: 줄 추가 }
+  - { id: btn-apv-reg-del, label: "전결기준 삭제", type: button, crud: D, area: 전결기준 툴바, event: onclick,
+      front: { handler: "aavDelReg()", file: "admin-asis-apv.js:aavDelReg", logic: "고른 줄 삭제. '기본'이면 \"'기본' 전결기준은 삭제할 수 없습니다.\"" }, backend: null, result: 줄 삭제 }
+  - { id: btn-apv-save, label: "저장 (결재선 정의 · 전결기준 툴바 공통)", type: button, crud: U, area: "결재선 정의 · 전결기준 툴바", event: onclick,
+      front: { handler: "aavSave()", file: "admin-asis-apv.js:aavSave", logic: "두 표를 함께 저장(AS-IS saveApprovalLine). 필수 '구분 · 결재자유형 · 결재자유형상세는 필수입니다.' · 전결기준 구분 빈칸 · 중복 '전결기준 구분은 중복될 수 없습니다.' 검사 후 localStorage(budgetai.admin.asisapv.v1) — '저장했습니다.'" }, backend: null, result: 저장 }
+
+requirements:
+  - { id: FR-APV-01, text: "관리자는 서비스를 골라 그 서비스의 결재선 목록을 볼 수 있어야 한다" }
+  - { id: FR-APV-02, text: "관리자는 결재선 명 · 표시제목 · 관련 업무를 넣어 결재선을 생성 · 수정 · 삭제할 수 있어야 하며, 서비스를 고르지 않으면 생성할 수 없어야 한다" }
+  - { id: FR-APV-03, text: "새 결재선은 기본 결재자(기안 → 팀리더 → 본부장 → 부문장 → 총괄 → 대표이사)와 '기본' 전결기준을 갖고 만들어져야 한다" }
+  - { id: FR-APV-04, text: "관리자는 결재자를 추가 · 삭제하고 구분 · 결재자유형(개인 · 역할 · 조직_구성원 · 조직_직책자) · 상세 · 결재자 · 병렬 · 필수를 정할 수 있어야 한다" }
+  - { id: FR-APV-05, text: "기본 결재자(기안자 · 전결권자)는 삭제하거나 순서 · 유형을 바꿀 수 없어야 한다" }
+  - { id: FR-APV-06, text: "관리자는 전결기준(구분 이름별로 결재가 끝나는 전결권자 또는 기안전결)을 추가 · 수정 · 삭제할 수 있어야 하며, '기본'은 삭제할 수 없고 구분 이름은 중복될 수 없어야 한다" }
+  - { id: FR-APV-07, text: "관리자는 전결기준을 골라 실제 결재 순서(생략되는 결재자 · 전결권자)를 미리보기로 확인할 수 있어야 한다" }
+  - { id: FR-APV-08, text: "결재선 정의와 전결기준은 [저장]을 눌러야 함께 확정되어야 한다" }
