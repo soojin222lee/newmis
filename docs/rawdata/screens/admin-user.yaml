@@ -1,0 +1,73 @@
+# rawdata: 관리자 > 사용자 · 조직 관리 > [사용자] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.11.27 남주 3차] 구성원 조회 탭을 없애고 사용자 탭에 HR 데이터를 합침 — AS-IS 사용자 관리(UserManagement.vue) 바탕.
+
+screen:
+  id: s-admin-user
+  name: 사용자
+  menu_path: "관리자 > 사용자 · 조직 관리 > [사용자] 탭"
+  route: "/admin.html#user (옛 주소 #member 로 와도 이 탭으로 열림)"
+  entry: "adminGo('user') → amgTab('user','user') → admSectionBody → amgBody → ausHtml"
+  data_source: "HR 인사 마스터 연동(일반사용자) + 관리자 직접 등록(시스템운영자 · 시스템관리자 · 임시사용자)"
+  asis_source: "base-front src/views/admin/userManagement/UserManagement.vue · admin/member/MemberManagement.vue"
+  source_files:
+    - public/js/admin-asis-user.js    # 렌더 · 핸들러 · 직접 등록 계정(AUS_DEF.accts) · 전용 CSS(.aus-*) — admin.js 의 사용자 표를 'user' 키로 덮음
+    - public/js/admin.js              # 사용자 계정(ADM.user — 이메일 · 연락처 · 상태 · 최근 접속) — 수정하지 않음
+    - public/js/admin-asis.js         # HR 구성원(AAS.member — 직위 · 직책 · 조직) · 조직 트리(AAS.memberOrg)
+    - public/js/admin-asis-role.js    # 역할 칸(AAR.roleUsers — 권한 관리 > 사용자 역할)
+  purpose: >
+    HR 구성원과 시스템 계정을 한 목록으로 보고, 한 사람의 HR 정보 · 계정 정보 · 역할을 한곳에서 확인한다.
+    HR 에 없는 운영 · 관리자 · 임시 계정은 여기서 직접 등록한다.
+  asis_diff: >
+    AS-IS 목록 칸(사용자 유형 · 사번 · 이름 · 조직 · 이메일 · 상세조회)에 직위 · 직책(구성원 조회에서) · 역할 · 출처 · 상태를 더함.
+    구성원 조회의 왼쪽 조직 트리를 옮김. 조회 조건에 출처를 더함.
+    상세조회 팝업에 계정 정보(사용자 유형 · Login ID · 역할 · 상태 · 최근 접속)와 사용 중지/재개를 더함.
+    비밀번호 초기화는 목업 스텁.
+
+elements:
+  - { id: sel-user-type, label: "사용자유형 (전체 · 일반사용자 · 시스템운영자 · 시스템관리자 · 임시사용자)", type: select, crud: R, area: 조회 영역, event: onchange,
+      front: { handler: "ausSet('type', 값)", file: "admin-asis-user.js:ausSet", logic: "조회 조건 입력값만 바꿈 — [조회]해야 적용" }, backend: null, result: 조회 조건 }
+  - { id: inp-user-name, label: 이름, type: input, crud: R, area: 조회 영역, event: "oninput · Enter",
+      front: { handler: "ausSet('name', 값) · Enter → ausSearch()", file: "admin-asis-user.js:ausSet", logic: "이름 포함 검색" }, backend: null, result: 조회 조건 }
+  - { id: inp-user-email, label: 이메일, type: input, crud: R, area: 조회 영역, event: "oninput · Enter",
+      front: { handler: "ausSet('email', 값) · Enter → ausSearch()", file: "admin-asis-user.js:ausSet", logic: "이메일 포함 검색" }, backend: null, result: 조회 조건 }
+  - { id: inp-user-emp, label: 사번, type: input, crud: R, area: 조회 영역, event: "oninput · Enter",
+      front: { handler: "ausSet('emp', 값) · Enter → ausSearch()", file: "admin-asis-user.js:ausSet", logic: "사번 포함 검색" }, backend: null, result: 조회 조건 }
+  - { id: sel-user-src, label: "출처 (전체 · HR · 직접 등록)", type: select, crud: R, area: 조회 영역, event: onchange,
+      front: { handler: "ausSet('src', 값)", file: "admin-asis-user.js:ausSet", logic: "HR 연동 사람 / 관리자가 만든 계정" }, backend: null, result: 조회 조건 }
+  - { id: btn-user-search, label: 조회, type: button, crud: R, area: 조회 영역, event: onclick,
+      front: { handler: "ausSearch()", file: "admin-asis-user.js:ausSearch", logic: "입력한 조건을 목록에 적용(ausFiltered)" }, backend: null, result: 사용자 목록 }
+  - { id: btn-user-reset, label: 초기화, type: button, crud: N, area: 조회 영역, event: onclick,
+      front: { handler: "ausReset()", file: "admin-asis-user.js:ausReset", logic: "조회 조건 · 조직 선택을 비움" }, backend: null, result: 전체 목록 }
+  - { id: tree-user-org, label: "조직 트리 (전체 · 본부 · 팀, 인원 수)", type: tree, crud: R, area: 왼쪽, event: onclick,
+      front: { handler: "ausOrgPick(조직명)", file: "admin-asis-user.js:ausOrgPick", logic: "그 조직(본부면 아래 팀 포함) 사람만(ausInOrg). 구성원 조회에서 옮김" }, backend: null, result: 사용자 목록 }
+  - { id: grid-user, label: "사용자 목록 (No. · 사용자 유형 · 사번 · 이름 · 조직 · 직위 · 직책 · 이메일 · 역할 · 출처 · 상태 · 상세)", type: grid, crud: R, area: 오른쪽, event: none,
+      front: { handler: "ausHtml", file: "admin-asis-user.js:ausAll", logic: "HR 구성원(AAS.member) + 사용자 계정(ADM.user, 사번으로 맞춤) + 직접 등록 계정(AUS.accts)을 한 목록으로. 역할은 ausRolesOf. 비활성은 회색. 상세 칸은 오른쪽 고정" }, backend: null, result: 사용자 목록 }
+  - { id: btn-user-detail, label: "상세조회 (행)", type: button, crud: R, area: "목록 상세 칸", event: onclick,
+      front: { handler: "ausDetail(사번)", file: "admin-asis-user.js:ausDetail", logic: "구성원(또는 등록) 정보: 이름 · 사번 · 조직 · 직위 · 직책 · 이메일 · 연락처 / 계정 정보: 사용자 유형 · Login ID · 역할 · 상태 · 최근 접속" }, backend: null, result: 상세 팝업 }
+  - { id: btn-user-pw-reset, label: "비밀번호 초기화 (상세 팝업)", type: button, crud: U, area: 상세 팝업, event: onclick,
+      front: { handler: "ausPwReset(사번)", file: "admin-asis-user.js:ausPwReset", logic: "목업 스텁, 동작 없음 — '비밀번호를 초기화 하시겠습니까?' 확인" }, backend: null, result: 토스트 }
+  - { id: btn-user-status, label: "사용 중지 / 사용 재개 (상세 팝업)", type: button, crud: U, area: 상세 팝업, event: onclick,
+      front: { handler: "ausToggleStatus(사번)", file: "admin-asis-user.js:ausToggleStatus", logic: "활성 ↔ 비활성. 비활성은 로그인이 막힘. HR 사용자는 AUS.over 에 저장" }, backend: null, result: 상태 갱신 }
+  - { id: btn-user-edit, label: "수정 (상세 팝업, 직접 등록 계정만)", type: button, crud: N, area: 상세 팝업, event: onclick,
+      front: { handler: "ausForm(사번)", file: "admin-asis-user.js:ausForm", logic: "수정 팝업 열기. 사번 · Login ID 는 고정, 비밀번호 칸 없음. HR 사용자는 버튼 없음('HR 연동 정보는 HR 에서 바뀝니다.')" }, backend: null, result: 수정 팝업 }
+  - { id: btn-user-del, label: "삭제 (상세 팝업, 직접 등록 계정만)", type: button, crud: D, area: 상세 팝업, event: onclick,
+      front: { handler: "ausAskDel(사번) → ausDel(사번)", file: "admin-asis-user.js:ausDel", logic: "'삭제 하시겠습니까?' 확인 후 계정을 지우고 들어 있던 역할에서도 뺌" }, backend: null, result: 목록 갱신 }
+  - { id: btn-user-add, label: "＋ 사용자 등록", type: button, crud: N, area: "목록 위 툴바", event: onclick,
+      front: { handler: "ausForm(null)", file: "admin-asis-user.js:ausForm", logic: "등록 팝업 열기 — 사용자유형(시스템운영자 · 시스템관리자 · 임시사용자) · 구성원 검색(선택) · 이름* · 사번* · 이메일 · 조직 · Login ID* · 비밀번호* · 비밀번호 확인*" }, backend: null, result: 등록 팝업 }
+  - { id: sel-user-fill-member, label: "구성원 검색 (등록 팝업)", type: select, crud: R, area: 등록 팝업, event: onchange,
+      front: { handler: "ausFillMember(사번)", file: "admin-asis-user.js:ausFillMember", logic: "HR 구성원을 고르면 이름 · 사번 · 조직을 채움" }, backend: null, result: 입력 칸 }
+  - { id: btn-user-id-check, label: "중복검사 (Login ID)", type: button, crud: R, area: 등록 팝업, event: onclick,
+      front: { handler: "ausIdCheck()", file: "admin-asis-user.js:ausIdCheck", logic: "'이미 사용 중인 Login ID 입니다.' / '사용할 수 있는 Login ID 입니다.'" }, backend: null, result: 토스트 }
+  - { id: btn-user-save, label: "등록 · 수정 (팝업)", type: button, crud: C, area: "등록/수정 팝업", event: onclick,
+      front: { handler: "ausFormSave(사번|null)", file: "admin-asis-user.js:ausFormSave", logic: "필수(이름 · 사번 · Login ID) · 사번 중복 '이미 등록된 사번입니다.' · 중복검사 안 함 'Login ID 중복검사를 해 주세요.' · 비밀번호 불일치 '비밀번호가 일치하지 않습니다.' 검사 후 저장(localStorage budgetai.admin.asisuser.v1)" }, backend: null, result: 목록 갱신 }
+
+requirements:
+  - { id: FR-USR-01, text: "관리자는 HR 구성원과 시스템 계정을 한 목록에서 볼 수 있어야 한다" }
+  - { id: FR-USR-02, text: "관리자는 사용자유형 · 이름 · 이메일 · 사번 · 출처로 사용자를 조회할 수 있어야 하며, 조건은 [조회]를 눌러야 적용되어야 한다" }
+  - { id: FR-USR-03, text: "관리자는 왼쪽 조직을 눌러 그 조직(하위 포함) 사용자만 볼 수 있어야 한다" }
+  - { id: FR-USR-04, text: "관리자는 상세조회로 한 사람의 HR 정보(직위 · 직책 등)와 계정 정보(사용자 유형 · Login ID · 역할 · 상태)를 함께 볼 수 있어야 한다" }
+  - { id: FR-USR-05, text: "HR 에서 온 정보(이름 · 조직 · 직위 · 직책)는 이 화면에서 고칠 수 없어야 한다" }
+  - { id: FR-USR-06, text: "관리자는 시스템운영자 · 시스템관리자 · 임시사용자 계정을 등록 · 수정 · 삭제할 수 있어야 하며, Login ID 중복검사와 비밀번호 확인을 거쳐야 한다" }
+  - { id: FR-USR-07, text: "관리자는 사용자의 사용을 중지하거나 다시 시작할 수 있어야 하며, 중지된 사용자는 로그인할 수 없어야 한다" }
+  - { id: FR-USR-08, text: "관리자는 사용자의 비밀번호를 초기화할 수 있어야 한다" }
