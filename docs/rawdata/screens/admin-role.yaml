@@ -1,0 +1,96 @@
+# rawdata: 관리자 > 권한 관리 > [사용자 역할] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.11.27 남주] AS-IS 사용자 역할 관리(RoleManagement.vue)를 옮김.
+
+screen:
+  id: s-admin-role
+  name: 사용자 역할
+  menu_path: "관리자 > 권한 관리 > [사용자 역할] 탭"
+  route: "/admin.html#perm (옛 키 #role 로 와도 이 탭으로 열림)"
+  entry: "adminGo('perm') → amgTab('perm','role') → admSectionBody → amgBody → aarRoleHtml"
+  data_source: "관리자 직접 관리 (AS-IS 사용자 역할 관리)"
+  asis_source: "base-front src/views/admin/roleManagement/RoleManagement.vue"
+  source_files:
+    - public/js/admin-asis-role.js    # 렌더 · 핸들러 · 목업 데이터(AAR_DEF.roles · roleUsers)
+    - public/js/admin.js              # 첫 역할별 사용자(ADM.user 의 역할) · 역할 선택지(ADM_ROLES) — 수정하지 않음(ADM_ROLES 에 새 역할 이름만 더함)
+    - public/js/admin-asis.js         # 구성원 · 직책자 고르기(AAS.member)
+    - public/js/admin-asis-user.js    # 계정 추가 목록(ausAll — 사용자 탭의 한 목록)
+  purpose: >
+    역할을 트리로 관리하고(역할명 · 식별값 · 사용 여부), 역할마다 들어갈 사용자를 넣고 뺀다.
+  asis_diff: >
+    역할 삭제는 AS-IS 처럼 없음(코드에서 막혀 있음) — 사용 여부로 끔. 그리드 바로 입력 → 등록/수정 팝업.
+    엑셀 목록 다운로드 · 양식 다운로드 · 양식 업로드는 목업 스텁. AS-IS 의 테스트용 팝업 버튼 3개는 뺌.
+    AS-IS 는 저장 · 사용자 추가 버튼을 IP접근제어에 등록된 IP 에서만 보여 줌 → 목업은 생략.
+
+  merged_from_asis: >
+    AS-IS 의 [직책자 추가] · [사용자 추가] · [구성원 추가] 3개 → [＋ 구성원 추가] · [＋ 계정 추가] 2개.
+    직책자 · 구성원 추가는 AS-IS 에서도 같은 처리(bindMember — 사번으로 사용자 바인딩)이고 팝업 목록 범위만 다름
+    (직책자 = 재직 · 직책코드 90 아님) → 구성원 추가 팝업의 '직책자만 보기'로 합침.
+    사용자 추가는 시스템 계정(BaseUserSearchPopup, 사용자 유형 필터)에서 고르고 HR 에 없는 임시 · 관리자 계정도 들어가 출처가 달라 따로 둠.
+    [사용자별 역할 검색] 팝업은 역할 목록 위 조회 칸으로 옮김. 담당 조직은 AS-IS 처럼 사용자 줄의 담당 조직 칸에서 여러 개 지정.
+    AS-IS 는 추가 · 삭제 · 저장 버튼을 '역할을 골랐고 + 접속 IP 가 IP접근제어에 등록된 경우'에만 보여 줌(isIpAllowed) → 목업은 역할을 고르면 보임.
+
+elements:
+  - { id: inp-role-find-user, label: "사용자별 역할 조회 입력 (이름 · 사번)", type: input, crud: R, area: "역할 목록 위", event: onkeydown(Enter),
+      front: { handler: "aarFindUser(값)", file: "admin-asis-role.js:aarFindUser", logic: "Enter 로 조회" }, backend: null, result: 찾은 역할 표시 }
+  - { id: btn-role-find-user, label: "🔍 사용자별 역할 조회", type: button, crud: R, area: "역할 목록 위", event: onclick,
+      front: { handler: "aarFindUser(값)", file: "admin-asis-role.js:aarFindUser", logic: "그 사람이 든 역할을 트리에서 노란색 + '● 이름'으로 표시(aarFindHits), 결과 줄에 'N개 역할에 있음: 역할(이름)'. 지금 고른 역할에 없으면 첫 역할을 엶. 사용자목록에서도 그 사람 줄 강조. 없으면 '조회된 데이터가 없습니다.'" }, backend: null, result: 트리 강조 · 결과 줄 }
+  - { id: btn-role-find-clear, label: "지우기 (사용자별 역할 조회)", type: button, crud: N, area: "역할 목록 위", event: onclick,
+      front: { handler: "aarFindUser('')", file: "admin-asis-role.js:aarFindUser", logic: "조회어를 비우고 강조를 없앰" }, backend: null, result: 강조 해제 }
+  - { id: grid-role-tree, label: "역할 목록 (역할명 · 식별값 · 사용, 트리)", type: grid, crud: R, area: 왼쪽, event: none,
+      front: { handler: "aarTreeTable", file: "admin-asis-role.js:aarTreeTable", logic: "수정 모드면 사용 칸이 체크박스 · 행별 [수정]" }, backend: null, result: 역할 트리 }
+  - { id: row-role-pick, label: "역할 줄 클릭 (선택)", type: grid-row, crud: R, area: 왼쪽, event: onclick,
+      front: { handler: "aarRolePick(id)", file: "admin-asis-role.js:aarRolePick", logic: "오른쪽에 그 역할의 사용자목록" }, backend: null, result: 사용자목록 }
+  - { id: btn-role-edit-mode, label: "수정 / 취소 (역할 목록)", type: toggle, crud: N, area: "왼쪽 툴바", event: onclick,
+      front: { handler: "aarRoleToggleEdit()", file: "admin-asis-role.js:aarRoleToggleEdit", logic: "수정 모드 켜고 끔(AS-IS 와 같음)" }, backend: null, result: 수정 모드 }
+  - { id: btn-role-add-top, label: "＋ 최상위 역할 등록", type: button, crud: C, area: "왼쪽 툴바(수정 모드)", event: onclick,
+      front: { handler: "aarRoleForm('top') → aarRoleFormSave('top')", file: "admin-asis-role.js:aarRoleForm", logic: "역할명 · 식별값(필수, 대문자로 바꿈). 식별값 중복이면 '중복된 식별자 값이 존재합니다.'" }, backend: null, result: 트리 갱신 }
+  - { id: btn-role-add-child, label: "＋ 하위 역할 등록", type: button, crud: C, area: "왼쪽 툴바(수정 모드)", event: onclick,
+      front: { handler: "aarRoleForm('child') → aarRoleFormSave('child')", file: "admin-asis-role.js:aarRoleForm", logic: "선택 역할 아래로. 선택이 없으면 '상위 역할을 먼저 선택해 주세요.'" }, backend: null, result: 트리 갱신 }
+  - { id: btn-role-row-edit, label: "수정 (역할 행)", type: button, crud: U, area: "역할 표 관리 칸(수정 모드)", event: onclick,
+      front: { handler: "aarRoleForm('edit',id) → aarRoleFormSave('edit',id)", file: "admin-asis-role.js:aarRoleFormSave", logic: "역할명 · 식별값 수정(식별값 중복 검사)" }, backend: null, result: 트리 갱신 }
+  - { id: chk-role-used, label: "사용 (역할 행 체크)", type: checkbox, crud: U, area: "역할 표 사용 칸(수정 모드)", event: onclick,
+      front: { handler: "aarRoleUsed(id,on)", file: "admin-asis-role.js:aarRoleUsed", logic: "사용자가 있는 역할은 끌 수 없음 — '해당 역할의 사용자를 모두 삭제하세요.'" }, backend: null, result: 사용 상태 }
+  - { id: btn-role-save, label: "저장 (역할 목록)", type: button, crud: U, area: "왼쪽 툴바(수정 모드)", event: onclick,
+      front: { handler: "aarRoleSave()", file: "admin-asis-role.js:aarRoleSave", logic: "저장 후 수정 모드 끝. 새 역할 이름을 사용자 관리의 역할 선택지(ADM_ROLES)에도 더함" }, backend: null, result: "토스트 '저장했습니다.'" }
+  - { id: grid-role-users, label: "사용자목록 (선택 · No. · 역할 · 사용자 유형 · 사번 · 이름 · 조직 · 담당 조직)", type: grid, crud: R, area: 오른쪽, event: none,
+      front: { handler: "aarRoleHtml", file: "admin-asis-role.js:aarRoleHtml", logic: "선택 역할의 사용자. 사용자 유형은 시스템관리자 · 시스템운영자 · 일반사용자. 직책자는 담당 조직 표시" }, backend: null, result: 사용자 목록 }
+  - { id: btn-role-xl-list, label: "⬇ 목록 다운로드", type: button, crud: R, area: "오른쪽 툴바", event: onclick,
+      front: { handler: "aarXlStub('목록 다운로드')", file: "admin-asis-role.js:aarXlStub", logic: "목업 스텁, 동작 없음" }, backend: null, result: 토스트 }
+  - { id: btn-role-xl-form, label: "⬇ 엑셀 양식 다운로드", type: button, crud: R, area: "오른쪽 툴바", event: onclick,
+      front: { handler: "aarXlStub('엑셀 양식 다운로드')", file: "admin-asis-role.js:aarXlStub", logic: "목업 스텁, 동작 없음" }, backend: null, result: 토스트 }
+  - { id: btn-role-xl-upload, label: "⬆ 엑셀 양식 업로드", type: button, crud: C, area: "오른쪽 툴바", event: onclick,
+      front: { handler: "aarXlStub('엑셀 양식 업로드')", file: "admin-asis-role.js:aarXlStub", logic: "목업 스텁, 동작 없음 — AS-IS 는 양식으로 사용자 일괄 등록" }, backend: null, result: 토스트 }
+  - { id: btn-role-add-member, label: "＋ 구성원 추가", type: button, crud: N, area: "오른쪽 툴바", event: onclick,
+      front: { handler: "aarAddUsers('member')", file: "admin-asis-role.js:aarAddUsers", logic: "HR 구성원(AAS.member) 고르기 팝업 열기. 역할을 안 골랐으면 '선택된 사용자 역할이 없습니다.', 미사용 역할이면 '사용 중인 역할에만 사용자 등록이 가능합니다.'" }, backend: null, result: 구성원 추가 팝업 }
+  - { id: chk-role-add-leader, label: "직책자만 보기 — 구성원 추가 팝업", type: checkbox, crud: R, area: "구성원 추가 팝업 위", event: onclick,
+      front: { handler: "aarAddSetLeader(on)", file: "admin-asis-role.js:aarAddSetLeader", logic: "팀원이 아닌 직책(팀장 · PM 등)만. AS-IS 직책자 추가 팝업(재직 · 직책코드 90 아님)과 같은 범위" }, backend: null, result: 후보 목록 }
+  - { id: btn-role-add-acct, label: "＋ 계정 추가", type: button, crud: N, area: "오른쪽 툴바", event: onclick,
+      front: { handler: "aarAddUsers('user')", file: "admin-asis-role.js:aarAddUsers", logic: "시스템 계정(사용자 탭의 한 목록 — admin-asis-user.js:ausAll) 고르기 팝업 열기. 검사는 구성원 추가와 같음" }, backend: null, result: 계정 추가 팝업 }
+  - { id: sel-role-add-type, label: "사용자 유형 (전체 · 일반사용자 · 시스템운영자 · 시스템관리자 · 임시사용자) — 계정 추가 팝업", type: select, crud: R, area: "계정 추가 팝업 위", event: onchange,
+      front: { handler: "aarAddSetType(값)", file: "admin-asis-role.js:aarAddSetType", logic: "그 유형 계정만" }, backend: null, result: 후보 목록 }
+  - { id: inp-role-add-q, label: "이름 · 사번 · 조직 검색 — 두 팝업 공통", type: input, crud: R, area: "팝업 위", event: oninput,
+      front: { handler: "aarAddFilter(값)", file: "admin-asis-role.js:aarAddFilter", logic: "치는 대로 후보를 거름. 필터를 바꿔도 체크한 사람은 유지(aarAddPick)" }, backend: null, result: 후보 목록 }
+  - { id: chk-role-add-cand, label: "후보 체크 — 두 팝업 공통", type: checkbox, crud: N, area: "팝업 목록", event: onclick,
+      front: { handler: "aarAddToggle(사번, on)", file: "admin-asis-role.js:aarAddToggle", logic: "이미 역할에 있는 사람은 '이미 있음'으로 막힘. 아래에 'N명 선택'" }, backend: null, result: 선택 수 }
+  - { id: btn-role-add-save, label: "추가 — 두 팝업 공통", type: button, crud: C, area: "팝업 아래", event: onclick,
+      front: { handler: "aarAddUsersSave()", file: "admin-asis-role.js:aarAddUsersSave", logic: "체크한 사람을 역할에 넣음. 사용자 유형은 그 사람 계정의 유형(aarAcctType), 담당 조직은 비움. 없으면 '추가할 사용자를 선택해 주세요.'" }, backend: null, result: 사용자목록 갱신 }
+  - { id: btn-role-org-pick, label: "담당 조직 칸 (＋ 지정 / 조직명)", type: button, crud: N, area: "사용자목록 담당 조직 칸", event: onclick,
+      front: { handler: "aarOrgPick(사번)", file: "admin-asis-role.js:aarOrgPick", logic: "담당 조직 고르기 팝업(본부 · 팀 트리, 여러 개). AS-IS BizBaseOrganizationMultiSearchPopup 과 같음" }, backend: null, result: 담당 조직 팝업 }
+  - { id: btn-role-org-save, label: "적용 (담당 조직 팝업)", type: button, crud: U, area: "담당 조직 팝업 아래", event: onclick,
+      front: { handler: "aarOrgSave(사번)", file: "admin-asis-role.js:aarOrgSave", logic: "고른 조직을 ', '로 이어 담당 조직에 넣음. [사용자 목록 저장]해야 남음" }, backend: null, result: 담당 조직 갱신 }
+  - { id: btn-role-del-user, label: "삭제 (체크한 사용자)", type: button, crud: D, area: "오른쪽 툴바", event: onclick,
+      front: { handler: "aarDelUsers() → aarDelUsersDo()", file: "admin-asis-role.js:aarDelUsers", logic: "'삭제 하시겠습니까?' 확인. 체크가 없으면 '삭제할 사용자를 선택해 주세요.'" }, backend: null, result: 사용자목록 갱신 }
+  - { id: btn-role-users-save, label: 사용자 목록 저장, type: button, crud: U, area: "오른쪽 툴바", event: onclick,
+      front: { handler: "aarUsersSave()", file: "admin-asis-role.js:aarUsersSave", logic: "localStorage 저장" }, backend: null, result: "토스트 '저장했습니다.'" }
+
+requirements:
+  - { id: FR-ROL-01, text: "관리자는 역할을 트리로 보고, 수정 모드에서 최상위 · 하위 역할을 등록하고 역할명 · 식별값을 고칠 수 있어야 한다" }
+  - { id: FR-ROL-02, text: "식별값은 중복될 수 없으며, 중복이면 '중복된 식별자 값이 존재합니다.' 안내가 나와야 한다" }
+  - { id: FR-ROL-03, text: "역할은 삭제하지 않고 사용 여부로 끄며, 사용자가 있는 역할은 끌 수 없어야 한다" }
+  - { id: FR-ROL-04, text: "관리자는 역할을 골라 그 역할의 사용자(사용자 유형 · 사번 · 이름 · 조직 · 담당 조직)를 볼 수 있어야 한다" }
+  - { id: FR-ROL-05, text: "관리자는 HR 구성원(직책자만 보기 가능) 또는 시스템 계정(사용자 유형별)에서 골라 역할에 사용자를 넣을 수 있어야 한다" }
+  - { id: FR-ROL-09, text: "관리자는 역할 사용자마다 담당 조직을 여러 개 지정할 수 있어야 한다" }
+  - { id: FR-ROL-06, text: "사용 중인 역할에만 사용자를 넣을 수 있고, 이미 들어 있는 사람은 다시 넣을 수 없어야 한다" }
+  - { id: FR-ROL-07, text: "관리자는 체크한 사용자를 역할에서 뺄 수 있어야 한다" }
+  - { id: FR-ROL-08, text: "관리자는 이름 · 사번으로 한 사람이 어떤 역할에 들어 있는지 검색할 수 있어야 한다" }

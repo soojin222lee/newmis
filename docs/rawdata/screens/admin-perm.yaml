@@ -1,0 +1,55 @@
+# rawdata: 관리자 > 권한 관리 > [권한 관리] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.11.27 남주] AS-IS 권한 관리(PermissionManagement.vue)로 바꿈 — 예전 목업(역할 × 메뉴 4개 C·R·U·D·A 칩)을 덮음.
+
+screen:
+  id: s-admin-perm
+  name: 권한 관리
+  menu_path: "관리자 > 권한 관리 > [권한 관리] 탭"
+  route: "/admin.html#perm"
+  entry: "adminGo('perm') → amgTab('perm','perm') → admSectionBody → amgBody → aarPermHtml"
+  data_source: "관리자 직접 설정 (AS-IS 권한 관리 — 역할 × 대상 허용여부)"
+  asis_source: "base-front src/views/admin/permission/PermissionManagement.vue · components/biz/classes/RolePermissionMap.ts"
+  source_files:
+    - public/js/admin-asis-role.js    # 권한 관리 · 사용자 역할 렌더 · 핸들러 · 목업 데이터(AAR_DEF) — admin.js 의 admPermHtml 을 'perm' 키로 덮음
+    - public/js/admin-asis.js         # 화면 대상 목록(AAS.page = 메뉴 · 화면 관리 > 화면)
+    - public/js/admin-menu-group.js   # '권한 관리' 묶음 탭(권한 관리 · 사용자 역할 · IP접근제어)
+  purpose: >
+    역할을 고르고, 설정 대상(메뉴 · 화면 · 프로그램)마다 그 역할에 허용할지 체크해 저장한다.
+  asis_diff: >
+    AS-IS 권한은 C·R·U·D 가 아니라 대상마다 '허용여부' 하나다 — 예전 목업 칩 화면을 AS-IS 구조로 바꿈.
+    설정 대상 4종(메뉴 · 페이지 · 탭 · 프로그램) 중 '탭'은 뺌(탭 관리를 옮기지 않아 대상 없음, 필요하면 목업 탭 목록을 만들어 추가 가능).
+    AS-IS 는 [저장]을 IP접근제어에 등록된 IP 에서만 보여 줌 → 목업은 안내 문구로만.
+
+elements:
+  - { id: grid-perm-role, label: "역할 목록 (역할명 · 식별값 · 사용, 트리)", type: grid, crud: R, area: 왼쪽, event: none,
+      front: { handler: "aarTreeTable", file: "admin-asis-role.js:aarTreeTable", logic: "역할 트리. 역할명 옆에 소속 사용자 수. 미사용 역할은 회색" }, backend: null, result: 역할 트리 }
+  - { id: row-perm-role, label: "역할 줄 클릭 (선택)", type: grid-row, crud: R, area: 왼쪽, event: onclick,
+      front: { handler: "aarPermPick(id)", file: "admin-asis-role.js:aarPermPick", logic: "오른쪽에 그 역할의 허용여부 표. 고르기 전에는 '선택된 사용자 역할이 없습니다.'" }, backend: null, result: 허용여부 표 }
+  - { id: sel-perm-attr, label: "설정 대상 (메뉴 · 화면 · 프로그램)", type: select, crud: R, area: "오른쪽 위", event: onchange,
+      front: { handler: "aarPermSetAttr(값)", file: "admin-asis-role.js:aarPermSetAttr", logic: "표 칸이 바뀜 — 메뉴: 메뉴 명(트리) / 화면: 화면 명 · 라우팅경로 · 서비스경로 / 프로그램: 이름 · 타이틀" }, backend: null, result: 대상 표 }
+  - { id: sel-perm-svc, label: "서비스 구분 (전체 · 기반관리 · 수주형 · 플랫폼 · 추정 · 투자 · 데이터 인사이트 · UI 가이드)", type: select, crud: R, area: "오른쪽 위", event: onchange,
+      front: { handler: "aarPermSetSvc(값)", file: "admin-asis-role.js:aarPermSetSvc", logic: "그 서비스 대상만" }, backend: null, result: 대상 표 }
+  - { id: grid-perm-target, label: "허용여부 표 (No · 서비스 구분 · 대상 칸 · 허용여부)", type: grid, crud: R, area: "오른쪽 표", event: none,
+      front: { handler: "aarPermHtml", file: "admin-asis-role.js:aarPermHtml", logic: "선택 역할 × 설정 대상의 허용 상태(AAR.perm)" }, backend: null, result: 대상 목록 }
+  - { id: chk-perm-allow, label: "허용여부 (행)", type: checkbox, crud: U, area: "허용여부 칸", event: onclick,
+      front: { handler: "aarPermFlip(대상id, on)", file: "admin-asis-role.js:aarPermFlip", logic: "켜고 끔. [저장]해야 남음" }, backend: null, result: 체크 상태 }
+  - { id: chk-perm-allow-all, label: "허용여부 (머리줄 전체)", type: checkbox, crud: U, area: "허용여부 머리줄", event: onclick,
+      front: { handler: "aarPermAll(on)", file: "admin-asis-role.js:aarPermAll", logic: "지금 보이는 대상 전체를 켜고 끔" }, backend: null, result: 체크 상태 }
+  - { id: btn-perm-save, label: 저장, type: button, crud: U, area: "오른쪽 위", event: onclick,
+      front: { handler: "aarPermSave()", file: "admin-asis-role.js:aarPermSave", logic: "localStorage(budgetai.admin.asisrole.v1) 저장 — '「역할」 대상 권한을 저장했습니다.'" }, backend: null, result: 토스트 }
+  - { id: btn-perm-xl-add, label: "추가 (엑셀 다운로드 리스트)", type: button, crud: N, area: "엑셀 다운로드 리스트", event: onclick,
+      front: { handler: "aarExcelAdd()", file: "admin-asis-role.js:aarExcelAdd", logic: "'역할-대상'을 리스트에 담음(중복 없음)" }, backend: null, result: 리스트 글자 }
+  - { id: btn-perm-xl-clear, label: "초기화 (엑셀 다운로드 리스트)", type: button, crud: N, area: "엑셀 다운로드 리스트", event: onclick,
+      front: { handler: "aarExcelClear()", file: "admin-asis-role.js:aarExcelClear", logic: "'엑셀리스트를 초기화 하시겠습니까?' 확인 후 비움" }, backend: null, result: 빈 리스트 }
+  - { id: btn-perm-xl-down, label: "다운로드 (엑셀)", type: button, crud: R, area: "엑셀 다운로드 리스트", event: onclick,
+      front: { handler: "aarExcelDown()", file: "admin-asis-role.js:aarExcelDown", logic: "목업 스텁, 동작 없음 — '{리스트} 를 엑셀 파일로 다운로드 하시겠습니까?' 확인" }, backend: null, result: 토스트 }
+
+requirements:
+  - { id: FR-PRM-01, text: "관리자는 역할 트리에서 역할을 골라 그 역할의 권한을 볼 수 있어야 한다" }
+  - { id: FR-PRM-02, text: "관리자는 설정 대상(메뉴 · 화면 · 프로그램)과 서비스 구분을 골라 대상 목록을 볼 수 있어야 한다" }
+  - { id: FR-PRM-03, text: "관리자는 대상마다 허용여부를 체크하고 저장할 수 있어야 한다" }
+  - { id: FR-PRM-04, text: "관리자는 지금 보이는 대상 전체의 허용여부를 한 번에 켜고 끌 수 있어야 한다" }
+  - { id: FR-PRM-05, text: "화면 대상은 메뉴 · 화면 관리의 화면 목록과 같아야 한다" }
+  - { id: FR-PRM-06, text: "관리자는 여러 역할 · 대상 조합을 엑셀 다운로드 리스트에 담아 한 번에 내려받을 수 있어야 한다" }
+  - { id: FR-PRM-07, text: "역할을 고르지 않으면 '선택된 사용자 역할이 없습니다.' 안내가 보여야 한다" }
