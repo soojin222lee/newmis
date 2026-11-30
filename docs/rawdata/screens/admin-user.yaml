@@ -2,7 +2,8 @@
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주 3차] 구성원 조회 탭을 없애고 사용자 탭에 HR 데이터를 합침 — AS-IS 사용자 관리(UserManagement.vue) 바탕.
 # [2026.11.30 남주 UX] 1366 칸 넘침 해소(사용자 유형 · 출처 → 구분 한 칸, 상태 → 이름 옆 '비활성') · 줄 클릭 = 상세(상세조회 버튼 칸 없앰) ·
-#   적용된 조건 칩 · 셀렉트 바로 적용 · 상세 팝업 버튼 정리(비활성으로 변경은 확인창 + 빨간색, [닫기] 강조 해제) · 상태 말 활성/비활성으로 통일.
+#   셀렉트 바로 적용 · 상세 팝업 버튼 정리(비활성으로 변경은 확인창 + 빨간색, [닫기] 강조 해제) · 상태 말 활성/비활성으로 통일.
+# [2026.11.30 남주] 적용된 조건 칩 없앰(검색 영역 통일 — 조회 박스 하나로)
 # [2026.11.30 남주 AS-IS 맞춤] 등록 폼 — Login ID = 사번(읽기 전용 + @skcc.com) · 중복검사 통과 시 버튼 꺼짐 · 구성원 검색은 시스템운영자/관리자만,
 #   🔍 → 구성원 검색 팝업(이름/사번 라디오 · 조직 트리 · 목록 · [선택]). 근거: UserManagement.vue(watchEmployeeNo · setTempMember · duplicationCheck · validate) · BizBaseMemberSearchPopup.vue
 #   목록 이름은 링크처럼(파란 글씨 · 밑줄 · 마우스 올리면 ›) — 눌러서 상세를 볼 수 있다는 표시.
@@ -49,10 +50,6 @@ elements:
       front: { handler: "ausReset()", file: "admin-asis-user.js:ausReset", logic: "조회 조건 · 조직 선택을 비움" }, backend: null, result: 전체 목록 }
   - { id: tree-user-org, label: "조직 트리 (전체 · 본부 · 팀, 인원 수)", type: tree, crud: R, area: 왼쪽, event: onclick,
       front: { handler: "ausOrgPick(조직명)", file: "admin-asis-user.js:ausOrgPick", logic: "그 조직(본부면 아래 팀 포함) 사람만(ausInOrg). 구성원 조회에서 옮김" }, backend: null, result: 사용자 목록 }
-  - { id: chip-user-cond, label: "적용된 조건 칩 (조직 · 사용자유형 · 이름 · 이메일 · 사번 · 출처, ✕ = 그 조건 풀기)", type: chip, crud: R, area: "목록 위", event: onclick,
-      front: { handler: "ausClearCond(조건키)", file: "admin-asis-user.js:ausChips", logic: "지금 걸려 있는 조건만 칩으로 보여줌. ✕를 누르면 그 조건만 풀고 다시 조회(조직은 전체로)" }, backend: null, result: 사용자 목록 }
-  - { id: btn-user-chip-all, label: "모두 풀기 (적용된 조건)", type: button, crud: N, area: "목록 위", event: onclick,
-      front: { handler: "ausReset()", file: "admin-asis-user.js:ausReset", logic: "조회 조건 · 조직 선택을 모두 비움([초기화]와 같음)" }, backend: null, result: 전체 목록 }
   - { id: grid-user, label: "사용자 목록 (No. · 사번 · 이름 · 조직 · 직위 · 직책 · 이메일 · 역할 · 구분)", type: grid, crud: R, area: 오른쪽, event: none,
       front: { handler: "ausHtml", file: "admin-asis-user.js:ausAll", logic: "HR 구성원(AAS.member) + 사용자 계정(ADM.user, 사번으로 맞춤) + 직접 등록 계정(AUS.accts)을 한 목록으로. 역할은 ausRolesOf. 구분 = 사용자 유형 + 출처(HR / 직접 등록). 비활성은 줄 회색 + 이름 옆 '비활성'" }, backend: null, result: 사용자 목록 }
   - { id: row-user-detail, label: "목록 줄 클릭 (상세 보기 — 이름은 링크 모양)", type: row, crud: R, area: "사용자 목록", event: onclick,
@@ -112,4 +109,3 @@ requirements:
   - { id: FR-USR-10, text: "관리자는 시스템운영자 · 시스템관리자를 등록할 때 구성원 검색 팝업(이름/사번 · 조직 트리)으로 HR 구성원을 골라 이름 · 사번 · 이메일을 채울 수 있어야 한다" }
   - { id: FR-USR-07, text: "관리자는 사용자를 비활성 또는 활성으로 바꾸고(비활성은 확인 후, 로그인 차단) 비밀번호를 초기화할 수 있어야 한다" }
   - { id: FR-USR-08, text: "관리자는 목록의 [수정]에서 여러 사용자의 사용자 유형을 한 번에 바꾸고, 확인 후 저장할 수 있어야 한다" }
-  - { id: FR-USR-09, text: "관리자는 지금 적용된 조회 조건(조직 포함)을 목록 위에서 보고, 하나씩 또는 한꺼번에 풀 수 있어야 한다" }

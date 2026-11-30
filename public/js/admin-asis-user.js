@@ -72,21 +72,6 @@ function ausSet(k, v) { ausDraft[k] = v; }
 function ausSearch() { ausApplied = JSON.parse(JSON.stringify(ausDraft)); asiteRender(); }
 function ausReset() { ausDraft = {}; ausApplied = {}; ausOrg = '전체'; asiteRender(); }
 function ausOrgPick(name) { ausOrg = name; asiteRender(); }
-// [UX 2026.11.30] 적용된 조건 칩 — 지금 걸려 있는 조직 · 조회 조건을 목록 위에 보여주고 ✕로 하나씩 푼다
-var AUS_COND = { type: '사용자유형', name: '이름', email: '이메일', emp: '사번', src: '출처' };
-function ausClearCond(k) {
-  if (k === 'org') ausOrg = '전체'; else { delete ausApplied[k]; delete ausDraft[k]; }
-  asiteRender();
-}
-function ausChips() {
-  var c = [];
-  if (ausOrg && ausOrg !== '전체') c.push(['org', '조직', ausOrg]);
-  Object.keys(AUS_COND).forEach(function (k) { var v = (ausApplied[k] || '').trim(); if (v) c.push([k, AUS_COND[k], v]); });
-  if (!c.length) return '';
-  return '<div class="aus-chips"><span class="adm-muted">적용된 조건</span>'
-    + c.map(function (x) { return '<span class="aus-chip">' + x[1] + ': <b>' + ausE(x[2]) + '</b><button onclick="ausClearCond(\'' + x[0] + '\')" title="이 조건 풀기">✕</button></span>'; }).join('')
-    + '<button class="aus-chip-all" onclick="ausReset()">모두 풀기</button></div>';
-}
 function ausFiltered() {
   var q = ausApplied;
   return ausAll().filter(function (r) {
@@ -132,7 +117,6 @@ function ausHtml() {
       ? '<span class="aus-ehint">✎ 사용자 유형만 바꿀 수 있습니다</span><button class="adm-btn" onclick="ausEditCancel()">취소</button><button class="adm-btn pri" onclick="ausEditAskSave()">저장</button>'
       : '<button class="adm-btn" onclick="ausEditStart()">수정</button><button class="adm-btn pri" onclick="ausForm()">＋ 사용자 등록</button>')
     + '</div>'
-    + ausChips()
     + '<div class="aas-scroll aus-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr><th class="num">No.</th><th>사번</th><th>이름</th><th>조직</th><th>직위</th><th>직책</th><th>이메일</th><th>역할</th><th title="사용자 유형 · 출처">구분</th></tr></thead><tbody>' + body + '</tbody></table></div></div></div>'
     + '<div class="adm-note">※ HR 구성원과 시스템 계정을 한 목록으로 봅니다. 출처 HR = 인사 마스터 연동(입 · 퇴사 · 소속 · 직위 · 직책은 HR 에서 반영, 여기서 고치지 않음), 직접 등록 = 관리자가 만든 시스템운영자 · 시스템관리자 · 임시사용자 계정.<br>'
     + '※ 역할은 [권한 관리 > 사용자 역할]에서 넣고 뺍니다. 비활성 사용자는 이름 옆에 \'비활성\'으로 표시되고 로그인이 막힙니다. 줄을 누르면 상세 정보가 열립니다.<br>※ 사용자유형 · 출처 · 왼쪽 조직은 고르면 바로, 이름 · 이메일 · 사번은 [조회] 또는 Enter 로 적용됩니다. 적용된 조건은 목록 위에 표시됩니다.</div>';
@@ -405,10 +389,6 @@ function ausDel(emp) {
     + '.aus-mp-picked{padding:8px 10px;border:1px solid var(--sk-border,#d6dbe4);border-radius:8px;font-weight:700;color:#1d4ed8!important;font-size:14px}'
     + '.aus-off{display:inline-block;margin-left:4px;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#fee2e2;color:#b91c1c;vertical-align:1px}'
     + '.aus-srct{font-size:12px;color:var(--sk-muted,#64748b);margin-left:2px;white-space:nowrap}.aas-nowrap td.aus-gb{white-space:normal;min-width:96px;max-width:120px;line-height:1.7}'
-    + '.aus-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:13px}'
-    + '.aus-chip{display:inline-flex;align-items:center;gap:4px;background:#eef4ff;border:1px solid #c7d7fe;color:#1e3a8a;border-radius:999px;padding:3px 4px 3px 10px}'
-    + '.aus-chip button{border:0;background:transparent;color:#1e3a8a;cursor:pointer;font-size:12px;width:20px;height:20px;border-radius:50%}.aus-chip button:hover{background:#c7d7fe}'
-    + '.aus-chip-all{border:0;background:transparent;color:var(--sk-muted,#64748b);text-decoration:underline;cursor:pointer;font-size:12.5px}'
     + '.aus-src{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}'
     + '.aus-src.hr{background:#e0f2fe;color:#0369a1}.aus-src.own{background:#fef3c7;color:#92400e}'
     + '.adm-pill.amber{background:#fef3c7;color:#92400e}.adm-pill.blue{background:#dbeafe;color:#1e40af}'
