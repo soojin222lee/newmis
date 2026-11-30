@@ -1,4 +1,4 @@
-# rawdata: 관리자 > 화면 관리 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# rawdata: 관리자 > 메뉴 · 화면 관리 > [화면] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
 

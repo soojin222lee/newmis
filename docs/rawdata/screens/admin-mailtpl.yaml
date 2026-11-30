@@ -6,8 +6,8 @@ screen:
   id: s-admin-mailtpl
   name: 메일 템플릿
   menu_path: "관리자 > 메일 관리 > [메일 템플릿] 탭"
-  route: "/admin.html#notify (옛 키 #mailtpl 로 와도 이 탭으로 열림)"
-  entry: "adminGo('notify') → amgTab('notify','mailtpl') → admSectionBody → amgBody → amsTplHtml"
+  route: "/admin.html#mailing (옛 키 #mailtpl 로 와도 이 탭으로 열림)"
+  entry: "adminGo('mailing') → amgTab('mailing','mailtpl') → admSectionBody → amgBody → amsTplHtml"
   data_source: "관리자 직접 작성 (AS-IS 템플릿관리)"
   asis_source: "base-front src/views/admin/postbox/TemplateManagement.vue · Template.ts"
   source_files:

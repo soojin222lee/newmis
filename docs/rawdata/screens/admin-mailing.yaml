@@ -6,8 +6,8 @@ screen:
   id: s-admin-mailing
   name: 메일링리스트
   menu_path: "관리자 > 메일 관리 > [메일링리스트] 탭"
-  route: "/admin.html#notify (옛 키 #mailing 로 와도 이 탭으로 열림)"
-  entry: "adminGo('notify') → amgTab('notify','mailing') → admSectionBody → amgBody → amsMailingHtml"
+  route: "/admin.html#mailing"
+  entry: "adminGo('mailing') → amgTab('mailing','mailing') → admSectionBody → amgBody → amsMailingHtml"
   data_source: "관리자 직접 등록 (AS-IS 메일발송 관리)"
   asis_source: "base-front src/views/admin/postbox/MailingList.vue · Mailing.ts"
   source_files:
