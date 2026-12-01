@@ -82,7 +82,7 @@ elements:
       front: { handler: "ausEdSet(줄,'pw',값)", file: "admin-asis-user.js:ausEdSet", logic: "AS-IS 규칙: 영문 · 숫자 · 특수문자(! @ # $ % ^ * + = -) 모두 넣어 8자 이상 '※ 영문/특수문자/숫자 3가지 조합으로 8자리 이상 입력하세요.'" }, backend: null, result: "입력값" }
   - { id: btn-user-ed-pw, label: "초기화 (비밀번호, 있던 사람)", type: button, crud: U, area: "수정 표", event: "onclick",
       front: { handler: "ausEdPw(사번)", file: "admin-asis-user.js:ausEdPw", logic: "목업 스텁, 동작 없음 — 비밀번호 초기화 안내를 보냈다고 토스트" }, backend: null, result: "토스트" }
-  - { id: btn-user-ed-del, label: "삭제 / 빼기 (줄 끝)", type: button, crud: D, area: "수정 표", event: "onclick",
+  - { id: btn-user-ed-del, label: "삭제 (줄 끝)", type: button, crud: D, area: "수정 표", event: "onclick",
       front: { handler: "ausEdDel(줄)", file: "admin-asis-user.js:ausEdDel", logic: "있던 사람은 '삭제 예정'(빨간 줄 · 줄 긋기)으로 표시했다가 [저장] 때 지우고 역할에서도 뺌. 새 줄은 바로 빠짐" }, backend: null, result: "삭제 예정 표시" }
   - { id: btn-user-ed-undel, label: "되살리기 (삭제 예정 줄)", type: button, crud: N, area: "수정 표", event: "onclick",
       front: { handler: "ausEdDel(줄)", file: "admin-asis-user.js:ausEdDel", logic: "삭제 예정을 취소" }, backend: null, result: "원래 줄" }

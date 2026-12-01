@@ -337,7 +337,7 @@ function aarPermHtml() {
 function aarPermNote() {
   return '<div class="adm-note">※ 체크는 바로 저장되지 않습니다. 바뀐 줄에 ● 표시가 붙고, 아래 [저장]을 눌러야 반영됩니다. 저장하지 않고 다른 역할을 고르면 저장할지 물어봅니다.<br>'
     + '※ 메뉴는 상위 · 하위가 함께 움직입니다(상위를 끄면 하위도 꺼지고, 하위를 켜면 상위도 켜짐). 하위 일부만 켜진 상위는 ▣ 로 표시합니다. 줄에 마우스를 올리면 나오는 [역할 보기]로 그 대상을 쓸 수 있는 역할을 한 번에 봅니다. 화면 목록은 [메뉴 · 화면 관리 > 화면]과 같습니다.<br>'
-    + '※ AS-IS 는 [저장]을 IP접근제어에 등록된 IP에서만 보여 줍니다. AS-IS 의 \'탭\' 설정 대상은 탭 관리를 옮기지 않아 뺐습니다. 역할 자체(추가 · 사용 여부)와 역할별 사용자는 [사용자 역할] 탭에서 관리합니다.</div>';
+    + '※ AS-IS 는 [저장]을 IP접근제어에 등록된 IP에서만 보여 줍니다. AS-IS 의 \'탭\' 설정 대상은 탭 관리를 옮기지 않아 제외했습니다. 역할 자체(추가 · 사용 여부)와 역할별 사용자는 [사용자 역할] 탭에서 관리합니다.</div>';
 }
 function aasConfirmAar(title, msg, ok, call) {
   admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>' + title + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
@@ -346,14 +346,14 @@ function aasConfirmAar(title, msg, ok, call) {
 
 // ════ ② 사용자 역할 ════
 // [2026.12.01] UI/UX 개편 + AS-IS 맞춤
-//   A. 저장은 한 곳 — 역할 등록 · 수정, 사용자 추가 · 빼기 · 대표 · 사용 · 담당 조직을 바꾸면 '저장 전'으로 모이고
+//   A. 저장은 한 곳 — 역할 등록 · 수정, 사용자 추가 · 제외 · 대표 · 사용 · 담당 조직을 바꾸면 '저장 전'으로 모이고
 //      아래 '저장하지 않은 변경 N건 [되돌리기] [저장]'. 바뀐 역할 · 사람 줄에 ● 표시. (예전: 역할 [수정]→[저장] · [사용자 목록 저장] 두 군데)
 //      화면은 AAR 을 바로 고치고, 마지막 저장값은 AAR_SNAP — 되돌리기 = AAR_SNAP 복원, 저장 = AAR_SNAP 갱신 + localStorage.
 //      역할을 옮겨 다녀도 변경은 그대로 남음(모든 역할 변경을 한 번에 저장)
 //   B. 역할 수정 모드 없앰 — [＋ 역할 등록] 하나(팝업에서 상위 역할 고름) · 줄에 마우스를 올리면 [수정](역할명 · 식별값 · 사용 여부).
 //      사용 칸은 빼고 미사용 역할만 배지. 저장 전 새 역할만 [수정] 팝업에서 [삭제](aarRoleDelNew) — 저장한 역할은 AS-IS 처럼 삭제 없음
 //   C. 버튼 줄임 — 엑셀 3개 → [엑셀 ▾] · 구성원 추가 · 계정 추가 → [＋ 사용자 추가](팝업 안 탭: HR 구성원 | 시스템 계정) ·
-//      삭제 → 체크하면 'N명 선택 [역할에서 빼기]'(계정이 지워지는 게 아니라 이 역할에서 빠짐)
+//      삭제 → 체크하면 'N명 선택 [역할에서 제외]'(계정이 지워지는 게 아니라 이 역할에서 빠짐)
 //   D. AS-IS 빠진 칸 — 대표 · 사용 체크 칸(AS-IS userGridColumns default · used), '하위 역할 포함' 스위치(AS-IS subroleSearch —
 //      하위 역할 사람까지 · 역할 칸 · 보기 전용), 담당 조직 '○○ 외 N' / '조직 추가'(AS-IS orgTitle)
 //   E. 사용자목록 조회(이름 · 사번 / 조직, [조회]로 적용)
@@ -464,7 +464,7 @@ function aarRoleHtml() {
       + '<div class="aas-sf"><label>조직</label><input class="adm-search" value="' + aarE(aarUQD.org) + '" oninput="aarUSetQ(\'org\',this.value)" onkeydown="if(event.key===\'Enter\')aarUSearch()"></div>'
       + '<div class="aas-sbtns"><button class="adm-btn" onclick="aarUReset()">초기화</button><button class="adm-btn pri" onclick="aarUSearch()">조회</button></div></div>';
     var info = ro ? '<div class="aar-ro aar-ro-top">하위 역할 포함 보기는 <b>보기만</b> 됩니다 — 하위 역할에 든 사람까지 함께 보여 줍니다. 고치려면 끄세요.</div>'
-      : picked.length ? '<div class="aar-selbar"><b>' + picked.length + '명 선택</b><span class="aas-sp"></span><button class="adm-btn sm" onclick="aarChkClear()">선택 해제</button><button class="adm-btn sm del" onclick="aarDelUsers()">역할에서 빼기</button></div>' : '';
+      : picked.length ? '<div class="aar-selbar"><b>' + picked.length + '명 선택</b><span class="aas-sp"></span><button class="adm-btn sm" onclick="aarChkClear()">선택 해제</button><button class="adm-btn sm del" onclick="aarDelUsers()">역할에서 제외</button></div>' : '';
     var allOn = view.length && view.every(function (x) { return aarUserChk[x.u.emp]; });
     var rows = view.length ? view.map(function (x, n) {
       var u = x.u, c = (chg.users[x.rid] || {})[u.emp], hit = aarFindQ && aarFindMatch(u);
@@ -488,7 +488,7 @@ function aarRoleHtml() {
   var bar = '<div class="aar-pbar' + (chg.n ? ' dirty' : '') + '"><span>' + (chg.n ? '저장하지 않은 변경 <b>' + chg.n + '건</b> <span class="adm-muted">(역할 · 사용자 합계)</span>' : '<span class="adm-muted">바뀐 것 없음</span>') + '</span><span class="aas-sp"></span>'
     + '<button class="adm-btn"' + (chg.n ? '' : ' disabled') + ' onclick="aarRoleRevert()">되돌리기</button><button class="adm-btn pri"' + (chg.n ? '' : ' disabled') + ' onclick="aarRoleSaveAll()">저장</button></div>';
   return '<div class="aas-split aar-split">' + left + right + '</div>' + bar
-    + '<div class="adm-note">※ 역할 등록 · 수정, 사용자 추가 · 빼기 · 대표 · 사용 · 담당 조직은 바로 저장되지 않습니다. 바뀐 줄에 ● 표시가 붙고, 아래 [저장]을 눌러야 반영됩니다(여러 역할을 고친 뒤 한 번에 저장).<br>'
+    + '<div class="adm-note">※ 역할 등록 · 수정, 사용자 추가 · 제외 · 대표 · 사용 · 담당 조직은 바로 저장되지 않습니다. 바뀐 줄에 ● 표시가 붙고, 아래 [저장]을 눌러야 반영됩니다(여러 역할을 고친 뒤 한 번에 저장).<br>'
     + '※ 역할은 트리로 관리합니다. 줄에 마우스를 올리면 나오는 [수정]으로 역할명 · 식별값(중복 불가) · 사용 여부를 고칩니다. 저장한 역할은 지울 수 없고 미사용으로 정리합니다(AS-IS 와 같음). 저장 전 새 역할만 [수정] 팝업에서 지울 수 있습니다. 사용자가 있는 역할은 끌 수 없습니다.<br>'
     + '※ [＋ 사용자 추가] — HR 구성원(직책자만 보기 가능) 또는 시스템 계정(HR 에 없는 임시사용자 · 관리자 계정 포함)에서 고릅니다. 담당 조직은 담당 조직 칸을 눌러 여러 개 지정합니다.<br>'
     + '※ 대표 · 사용은 AS-IS 사용자목록에 있는 칸입니다(대표의 정확한 뜻은 현업 확인 필요). [하위 역할 포함]을 켜면 하위 역할 사람까지 함께 보며, 이때는 보기만 됩니다.<br>'
@@ -640,11 +640,11 @@ function aarOrgSave(emp) {
 function aarDelUsers() {
   var del = Object.keys(aarUserChk).filter(function (k) { return aarUserChk[k]; });
   if (!del.length) { admToast('선택된 사용자가 없습니다.'); return; }
-  aasConfirmAar('역할에서 빼기', '「' + aarE(aarRole(aarRoleSel).name) + '」 역할에서 <b>' + del.length + '명</b>을 뺍니다.<br><span class="adm-muted">계정은 지워지지 않습니다. 아래 [저장]을 눌러야 반영됩니다.</span>', '빼기', 'aarDelUsersDo()');
+  aasConfirmAar('역할에서 제외', '「' + aarE(aarRole(aarRoleSel).name) + '」 역할에서 <b>' + del.length + '명</b>을 제외합니다.<br><span class="adm-muted">계정은 지워지지 않습니다. 아래 [저장]을 눌러야 반영됩니다.</span>', '제외', 'aarDelUsersDo()');
 }
 function aarDelUsersDo() {
   AAR.roleUsers[aarRoleSel] = (AAR.roleUsers[aarRoleSel] || []).filter(function (u) { return !aarUserChk[u.emp]; });
-  aarUserChk = {}; admCloseModal(); asiteRender(); admToast('역할에서 뺐습니다. 아래 [저장]을 눌러야 반영됩니다.');
+  aarUserChk = {}; admCloseModal(); asiteRender(); admToast('역할에서 제외했습니다. 아래 [저장]을 눌러야 반영됩니다.');
 }
 // 사용자별 역할 조회 — AS-IS 는 팝업, 목업은 역할 목록 위 칸에서 바로. 그 사람이 든 역할을 트리에 표시
 var aarFindQ = '';

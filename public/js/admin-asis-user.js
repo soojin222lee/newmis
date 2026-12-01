@@ -209,7 +209,7 @@ function ausEditHtml() {
       + (r._new ? cell(r, 'pw', '영문 · 숫자 · 특수문자 8자 이상', 'password')
         : '<td><button class="adm-btn sm" onclick="ausEdPw(\'' + r.emp + '\')"' + (r._del ? ' disabled' : '') + ' title="비밀번호 초기화">초기화</button></td>')
       + '<td>' + (r._del ? '<span class="aus-del-tag">삭제 예정</span> <button class="adm-btn sm" onclick="ausEdDel(\'' + r._key + '\')">되살리기</button>'
-        : '<button class="adm-btn sm del" onclick="ausEdDel(\'' + r._key + '\')">' + (r._new ? '빼기' : '삭제') + '</button>') + '</td></tr>';
+        : '<button class="adm-btn sm del" onclick="ausEdDel(\'' + r._key + '\')">' + '삭제' + '</button>') + '</td></tr>';
   }).join('') : '<tr><td colspan="10" class="aas-empty">임시사용자가 없습니다. [＋ 행 추가]로 등록하세요.</td></tr>';
   return '<div class="aus-edbar"><b>수정 중</b> <span>임시사용자만 고칠 수 있습니다. HR 사람은 HR 에서 바뀝니다.</span><span class="aas-sp"></span>'
     + '<span class="adm-muted">바뀐 것 <b id="aus-ed-cnt">' + ausEdDirty() + '</b>건</span>'
