@@ -442,6 +442,22 @@ AS-IS 화면 관리(`admin/page/PageManagement.vue` · `Page.ts`)와 칸 단위�
 - 그대로 둔 것: 데이터 · 코드 이름(Role · identity · aarRole*), AS-IS 화면 이름(사용자 역할 관리) 표기.
 - 이 문서의 위쪽 기록(2026.12.01 이전)은 그때 이름(역할 · 사용자 역할 · 권한 관리 탭)으로 남겨 둠.
 
+## 결재라인 — 고르기 팝업을 AS-IS 대로 (2026.12.01)
+
+AS-IS 결재선 관리(`shared/approvalLine/ApprovalLineManagement.vue` onIconClick)는 무엇을 고르느냐에 따라 다른 팝업을 띄움 → 목업의 단순 목록 팝업을 같은 구성으로 바꿈.
+
+| 고르는 것 | 상황 | 팝업 (AS-IS 컴포넌트) |
+|---|---|---|
+| 유형 상세 | 조직_구성원 · 조직_직책자 | **조직 검색** — 조직명 검색 + 본부 → 팀 트리 (BizBaseOrganizationSearchPopup). 맨 위 '기안자의 조직' |
+| 유형 상세 | 권한 그룹 | **권한 그룹 선택** — 그룹 트리 (BizBaseRoleSearchPopup) |
+| 결재자 | 조직 유형 + 특정 조직 | **그 조직 구성원** — 이름/사번 검색, 직책자면 팀원 제외 (BizBaseMemberSearchByOranizationPopup) |
+| 결재자 | 권한 그룹 | **그 그룹 사용자** — 이름/사번 검색 (BizBaseUserSearchByRolePopup) |
+| 결재자 | 개인 · 기안자의 조직 · 상세 없음 | **구성원 검색** — 이름/사번 + 왼쪽 조직 트리 + 고른 사람 상세 (BizBaseMemberSearchPopup) |
+
+- 공통: 줄을 누르면 고름(아래 칸에 이름), 두 번 누르면 바로 선택, [선택]으로 확정. 결재자 팝업은 [지정 해제]로 비울 수 있음(기안할 때 정함).
+- AS-IS 의 사용자그룹 팝업은 2차에서 쓰지 않아 제외.
+- 코드: `public/js/admin-asis-apv.js`(aavPickDetail · aavPickApprover · aavPopRender) · 원천 데이터: `rawdata/screens/admin-apvline.yaml`
+
 ## 화면별 핵심
 
 - **구성원 조회** (3차에서 사용자 탭에 합침, 화면 코드는 남김): 왼쪽 조직(본부 → 팀)을 누르면 그 조직 사람만 봅니다. 본부를 누르면 아래 팀까지 함께 봅니다.

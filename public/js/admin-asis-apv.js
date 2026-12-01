@@ -313,12 +313,124 @@ function aavMove(i, d) {
   var t = s[i]; s[i] = s[j]; s[j] = t; aavTouch();
 }
 // 유형 상세 고르기 — 역할: 권한 그룹 / 조직: 조직(+ 기안자의 조직)
+// ── 고르기 팝업 — AS-IS 결재선 관리(ApprovalLineManagement.vue onIconClick)의 팝업대로 ──
+// [2026.12.01] 단순 목록 → AS-IS 팝업 구성으로 바꿈
+//   유형 상세: 조직 유형 → 조직 검색(조직명 검색 + 조직 트리, BizBaseOrganizationSearchPopup) / 권한 그룹 → 권한 그룹 트리(BizBaseRoleSearchPopup)
+//   결재자 지정: 조직 유형 + 조직 있음 → 그 조직 구성원(이름/사번 검색, 직책자면 팀원 제외 — BizBaseMemberSearchByOranizationPopup)
+//               권한 그룹 + 그룹 있음 → 그 그룹 사용자(이름/사번 검색 — BizBaseUserSearchByRolePopup)
+//               그 밖(개인 · 기안자의 조직 · 상세 없음) → 구성원 검색(이름/사번 + 왼쪽 조직 트리 + 상세 — BizBaseMemberSearchPopup)
+//   공통: 줄을 누르면 고름(아래에 고른 이름), 두 번 누르면 바로 선택, [선택]으로 확정. 결재자는 [지정 해제]로 비울 수 있음(기안할 때 정함)
+var aavPop = null;   // { kind: 'org'|'role'|'mem'|'orgmem'|'rolemem', i, by, q, qOn, org, pick, items }
+function aavOrgs() { return ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).filter(function (o) { return o.lv > 0; }); }   // '전체'(lv 0)는 조직이 아님
+function aavMembers() {
+  var acc = (typeof ADM !== 'undefined' && ADM.user) || [];
+  return ((typeof AAS !== 'undefined' && AAS.member) || []).map(function (m) {
+    var u = acc.find(function (x) { return x.emp === m.emp; }) || {};
+    return { emp: m.emp, name: m.name, dept: m.dept, pos: m.pos, duty: m.duty, email: u.email || '', phone: u.phone || '' };
+  });
+}
+function aavInOrg(dept, org) {
+  if (!org || org === '전체') return true;
+  if (dept === org) return true;
+  var d = aavOrgs().find(function (o) { return o.name === dept; });
+  return !!(d && d.up === org);
+}
 function aavPickDetail(i) {
   var s = aavCur().steps[i]; if (!s) return;
-  var opts = s.aType === '권한 그룹'
-    ? ((typeof AAR !== 'undefined' && AAR.roles) || []).filter(function (r) { return r.used; }).map(function (r) { return r.name; })
-    : ['기안자의 조직'].concat(((typeof AAS !== 'undefined' && AAS.memberOrg) || []).map(function (o) { return o.name; }));
-  aavPicker(s.aType === '권한 그룹' ? '권한 그룹 선택' : '조직 선택', opts, 'aavPickDetailSave(' + i + ',', s.detail, false);
+  aavPop = { kind: s.aType === '권한 그룹' ? 'role' : 'org', i: i, q: '', qOn: '', pick: null };
+  aavPopRender();
+}
+function aavPickApprover(i) {
+  var s = aavCur().steps[i]; if (!s) return;
+  var kind = 'mem';
+  if (s.aType === '권한 그룹') {
+    if (!s.detail) { aavToast('유형 상세(권한 그룹)를 먼저 고르세요.'); return; }
+    kind = 'rolemem';
+  } else if (s.aType.indexOf('조직') === 0 && s.detail && s.detail !== '기안자의 조직') kind = 'orgmem';
+  aavPop = { kind: kind, i: i, by: 'name', q: '', qOn: '', org: '전체', pick: null };
+  aavPopRender();
+}
+function aavPopSearch() {
+  var el = document.getElementById('aav-pop-q'); aavPop.q = el ? el.value : aavPop.q;
+  var q = (aavPop.q || '').trim();
+  if (!q && (aavPop.kind === 'mem')) { aavToast('검색어를 입력하세요.'); return; }
+  aavPop.qOn = q; aavPop.pick = null; aavPopRender();
+}
+function aavPopBy(v) { aavPop.by = v; }
+function aavPopOrg(name) { aavPop.org = name; aavPop.q = ''; aavPop.qOn = ''; aavPop.pick = null; aavPopRender(); }
+function aavPopPick(n) { aavPop.pick = n; aavPopRender(); }
+function aavPopOk() {
+  var it = aavPop.pick != null ? aavPop.items[aavPop.pick] : null;
+  if (!it) { aavToast('선택된 항목이 없습니다.'); return; }
+  var i = aavPop.i, k = aavPop.kind; aavPop = null;
+  if (k === 'org' || k === 'role') aavPickDetailSave(i, it.name);
+  else aavPickApproverSave(i, it.name + ' (' + it.emp + ')');
+}
+function aavPopClear() { var i = aavPop.i; aavPop = null; aavPickApproverSave(i, ''); }
+function aavPopClose() { aavPop = null; admCloseModal(); }
+function aavPopRender() {
+  var P = aavPop, s = aavCur().steps[P.i], items = [], title, body, picked = P.pick != null ? P.pick : -1;
+  var by = function (m) { var v = P.by === 'emp' ? m.emp : m.name; return !P.qOn || String(v).indexOf(P.qOn) >= 0; };
+  var row = function (n, cells, extraCls) { return '<tr class="aav-pr' + (n === picked ? ' on' : '') + (extraCls || '') + '" onclick="aavPopPick(' + n + ')" ondblclick="aavPopPick(' + n + ');aavPopOk()">' + cells + '</tr>'; };
+  var radio = '<span class="aav-pop-lbl">조회</span>' + [['name', '이름'], ['emp', '사번']].map(function (o) {
+    return '<label class="aav-pop-radio"><input type="radio" name="aav-pop-by"' + (P.by === o[0] ? ' checked' : '') + ' onchange="aavPopBy(\'' + o[0] + '\')"> ' + o[1] + '</label>';
+  }).join('');
+  var searchBox = function (ph, withRadio) {
+    return '<div class="aav-pop-top">' + (withRadio ? radio : '') + '<div class="aav-pop-q"><input id="aav-pop-q" maxlength="50" value="' + aavE(P.q) + '" placeholder="' + ph + '" onkeydown="if(event.key===\'Enter\')aavPopSearch()"><button class="adm-btn" onclick="aavPopSearch()">검색</button></div></div>';
+  };
+  if (P.kind === 'org') {
+    title = '조직 검색';
+    var orgs = aavOrgs(), q = (P.qOn || '').trim(), keep = {};
+    orgs.forEach(function (o) { if (!q || o.name.indexOf(q) >= 0) { keep[o.name] = 1; var u = o.up; while (u) { keep[u] = 1; var p = orgs.find(function (x) { return x.name === u; }); u = p ? p.up : ''; } } });
+    items.push({ name: '기안자의 조직', special: true });
+    orgs.forEach(function (o) { if (keep[o.name]) items.push({ name: o.name, lv: o.lv }); });
+    body = searchBox('조직명', false) + '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th>조직명</th></tr></thead><tbody>'
+      + items.map(function (o, n) { return row(n, '<td>' + (o.special ? '<b>기안자의 조직</b> <span class="adm-muted">— 기안하는 사람의 조직</span>' : '<span style="padding-left:' + ((o.lv - 1) * 18) + 'px">' + (o.lv === 1 ? '<b>' + aavE(o.name) + '</b>' : aavE(o.name)) + '</span>') + '</td>'); }).join('')
+      + '</tbody></table></div>';
+  } else if (P.kind === 'role') {
+    title = '권한 그룹 선택';
+    var tree = typeof aarTree === 'function' ? aarTree().filter(function (x) { return x.r.used; }) : [];
+    items = tree.map(function (x) { return { name: x.r.name, lv: x.lv, ident: x.r.identity }; });
+    body = '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th>그룹명</th><th>식별값</th></tr></thead><tbody>'
+      + (items.length ? items.map(function (o, n) { return row(n, '<td><span style="padding-left:' + (o.lv * 18) + 'px">' + aavE(o.name) + '</span></td><td class="adm-code">' + aavE(o.ident) + '</td>'); }).join('') : '<tr><td colspan="2" class="aas-empty">사용 중인 권한 그룹이 없습니다.</td></tr>')
+      + '</tbody></table></div>';
+  } else if (P.kind === 'rolemem') {
+    title = '결재자 지정 — ' + s.detail + ' 그룹';
+    if (typeof aarSeedUsers === 'function') aarSeedUsers();
+    var r = ((typeof AAR !== 'undefined' && AAR.roles) || []).find(function (x) { return x.name === s.detail; });
+    items = (r ? ((AAR.roleUsers || {})[r.id] || []) : []).filter(by).map(function (u) { return { emp: u.emp, name: u.name, dept: u.dept, grp: r.name }; });
+    body = searchBox('', true) + '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="num">No.</th><th>권한 그룹</th><th>사번</th><th>이름</th></tr></thead><tbody>'
+      + (items.length ? items.map(function (m, n) { return row(n, '<td class="num adm-muted">' + (n + 1) + '</td><td>' + aavE(m.grp) + '</td><td class="adm-code">' + aavE(m.emp) + '</td><td><b>' + aavE(m.name) + '</b></td>'); }).join('') : '<tr><td colspan="4" class="aas-empty">조회된 데이터가 없습니다.</td></tr>')
+      + '</tbody></table></div>';
+  } else if (P.kind === 'orgmem') {
+    var leader = s.aType === '조직_직책자';
+    title = '결재자 지정 — ' + s.detail + (leader ? ' 직책자' : ' 구성원');
+    items = aavMembers().filter(function (m) { return m.dept === s.detail && (!leader || m.duty !== '팀원') && by(m); });
+    body = searchBox('', true) + '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="num">No</th><th>이름</th><th>사번</th><th>직책</th></tr></thead><tbody>'
+      + (items.length ? items.map(function (m, n) { return row(n, '<td class="num adm-muted">' + (n + 1) + '</td><td><b>' + aavE(m.name) + '</b></td><td class="adm-code">' + aavE(m.emp) + '</td><td>' + aavE(m.duty) + '</td>'); }).join('') : '<tr><td colspan="4" class="aas-empty">조회된 데이터가 없습니다.</td></tr>')
+      + '</tbody></table></div>';
+  } else {
+    title = '결재자 지정';
+    var all = aavMembers();
+    items = P.qOn ? all.filter(by) : all.filter(function (m) { return aavInOrg(m.dept, P.org); });
+    var sel = picked >= 0 ? items[picked] : null;
+    var tree = '<button class="aav-tree-i' + (!P.qOn && P.org === '전체' ? ' on' : '') + '" onclick="aavPopOrg(\'전체\')"><b>전체</b></button>' + aavOrgs().map(function (o) {
+      return '<button class="aav-tree-i lv' + o.lv + (!P.qOn && P.org === o.name ? ' on' : '') + '" onclick="aavPopOrg(\'' + aavE(o.name).replace(/'/g, "\\'") + '\')">' + aavE(o.name) + '</button>';
+    }).join('');
+    body = searchBox('', true) + '<div class="aav-pop-body"><div class="aav-pop-tree">' + tree + '</div><div class="aav-pop-main">'
+      + (sel ? '<div class="aav-pop-card"><div><b>' + aavE(sel.name) + '</b> ' + aavE(sel.pos || '') + '<div class="adm-muted">' + aavE(sel.dept) + '</div></div><div class="aav-pop-card-r"><span>' + aavE(sel.email || '-') + '</span><span>' + aavE(sel.phone || '-') + '</span></div></div>' : '')
+      + '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="num">No</th><th>이름</th><th>사번</th><th>직위</th><th>직책</th><th>부서</th></tr></thead><tbody>'
+      + (items.length ? items.map(function (m, n) { return row(n, '<td class="num adm-muted">' + (n + 1) + '</td><td><b>' + aavE(m.name) + '</b></td><td class="adm-code">' + aavE(m.emp) + '</td><td>' + aavE(m.pos) + '</td><td>' + aavE(m.duty) + '</td><td>' + aavE(m.dept) + '</td>'); }).join('') : '<tr><td colspan="6" class="aas-empty">조회된 데이터가 없습니다.</td></tr>')
+      + '</tbody></table></div></div></div>';
+  }
+  P.items = items;
+  var it = picked >= 0 ? items[picked] : null;
+  var approver = P.kind !== 'org' && P.kind !== 'role';
+  admModal('<div class="adm-modal' + (P.kind === 'mem' ? ' aav-pop-wide' : '') + '" style="' + (P.kind === 'mem' ? '' : 'width:520px') + '"><div class="adm-modal-head"><b>' + aavE(title) + '</b><button class="adm-modal-x" onclick="aavPopClose()">✕</button></div>'
+    + '<div class="aav-pop">' + body + '<input class="aav-pop-picked" readonly value="' + aavE(it ? it.name + (it.emp ? ' (' + it.emp + ')' : '') : '') + '" placeholder="목록에서 고르세요 (두 번 누르면 바로 선택)"></div>'
+    + '<div class="adm-modal-foot">' + (approver ? '<button class="adm-btn" style="margin-right:auto" onclick="aavPopClear()" title="결재자를 비우면 기안할 때 정합니다">지정 해제</button>' : '')
+    + '<button class="adm-btn" onclick="aavPopClose()">취소</button><button class="adm-btn pri" onclick="aavPopOk()">선택</button></div></div>');
+  setTimeout(function () { var q = document.getElementById('aav-pop-q'); if (q && document.activeElement !== q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 20);
 }
 function aavPickDetailSave(i, v) {
   var s = aavCur().steps[i];
@@ -326,32 +438,7 @@ function aavPickDetailSave(i, v) {
   if (!s.title || s.title === s.detail) s.title = v;
   s.detail = v; admCloseModal(); aavTouch();
 }
-// 결재자 지정 — 개인: 구성원 전체 / 역할: 그 권한 그룹 사람 / 조직: 그 조직 구성원(직책자면 팀원 제외)
-//   '기안자의 조직'이면 정해진 조직이 없으므로 AS-IS 처럼 구성원 전체에서 고름(BizBaseMemberSearchPopup)
-function aavPickApprover(i) {
-  var s = aavCur().steps[i]; if (!s) return;
-  var mem = (typeof AAS !== 'undefined' && AAS.member) || [], opts;
-  var nm = function (m) { return m.name + ' (' + m.emp + ')'; };
-  if (s.aType === '권한 그룹') {
-    if (typeof aarSeedUsers === 'function') aarSeedUsers();
-    var r = ((typeof AAR !== 'undefined' && AAR.roles) || []).find(function (x) { return x.name === s.detail; });
-    if (!r) { aavToast('유형 상세(권한 그룹)를 먼저 고르세요.'); return; }
-    opts = ((AAR.roleUsers || {})[r.id] || []).map(nm);
-  } else if (s.aType === '개인' || !s.detail || s.detail === '기안자의 조직') {
-    opts = mem.map(nm);
-  } else {
-    opts = mem.filter(function (m) { return m.dept === s.detail && (s.aType === '조직_구성원' || m.duty !== '팀원'); }).map(nm);
-  }
-  aavPicker('결재자 지정', [''].concat(opts), 'aavPickApproverSave(' + i + ',', s.approver, true);
-}
 function aavPickApproverSave(i, v) { aavCur().steps[i].approver = v; admCloseModal(); aavTouch(); }
-function aavPicker(title, opts, call, cur, blankLbl) {
-  admModal('<div class="adm-modal" style="width:420px"><div class="adm-modal-head"><b>' + aavE(title) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aas-pick">' + (opts.length ? opts.map(function (o) {
-      return '<div class="aas-pick-i' + (o === cur ? ' aav-on' : '') + '" onclick="' + call + '\'' + String(o).replace(/'/g, "\\'") + '\')">' + (o ? aavE(o) : '<span class="adm-muted">(지정 안 함 — 기안할 때 정함)</span>') + '</div>';
-    }).join('') : '<div class="adm-muted" style="padding:14px 0">고를 수 있는 대상이 없습니다.</div>') + '</div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
-}
 
 // ── 전결기준 ──
 function aavSetRegName(v) { aavRegName = v; asiteRender(); }
@@ -399,6 +486,12 @@ function aavSave() {
   if (document.getElementById('aav-style')) return;
   var st = document.createElement('style'); st.id = 'aav-style';
   st.textContent = ''
+    + '.aav-pop{padding:12px 18px 4px}.aav-pop-top{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}.aav-pop-lbl{font-size:12.5px;font-weight:800;color:#475569}.aav-pop-radio{display:inline-flex;gap:4px;align-items:center;font-size:13.5px;cursor:pointer}.aav-pop-q{display:flex;gap:6px;margin-left:auto;flex:1;min-width:220px;max-width:340px}.aav-pop-q input{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--sk-border,#d6dbe4);border-radius:8px;font-size:14px}'
+    + '.aav-pop-grid{max-height:340px;overflow:auto;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px}.aav-pop-grid .adm-table{margin:0}.aav-pr{cursor:pointer}.aav-pr:hover td{background:#f1f5fd}.aav-pr.on td{background:#dbeafe!important}'
+    + '.aav-pop-picked{width:100%;box-sizing:border-box;margin-top:10px;padding:8px 10px;border:1px solid var(--sk-border,#d6dbe4);border-radius:8px;background:#f8fafc;font-weight:700;color:#1d4ed8;font-size:14px}'
+    + '.aav-pop-wide{width:900px;max-width:96vw}.aav-pop-body{display:flex;gap:12px}.aav-pop-tree{flex:0 0 200px;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px;padding:6px;max-height:390px;overflow:auto}.aav-pop-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}'
+    + '.aav-tree-i{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:6px;font:inherit;font-size:13.5px;cursor:pointer;color:#0f172a}.aav-tree-i.lv2{padding-left:24px}.aav-tree-i:hover{background:#f1f5f9}.aav-tree-i.on{background:#dbeafe;font-weight:700}'
+    + '.aav-pop-card{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px;padding:8px 12px;font-size:13.5px}.aav-pop-card-r{display:flex;flex-direction:column;align-items:flex-end;color:#475569;font-size:13px}'
     + '.aav-side{flex:0 0 210px;padding:10px}'
     + '.aav-svc select{width:100%;margin-bottom:8px}'
     + '.aav-li{border:1px solid transparent;border-radius:10px;padding:9px 10px;cursor:pointer;margin-bottom:4px}'
