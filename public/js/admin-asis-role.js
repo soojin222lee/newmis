@@ -109,7 +109,7 @@ function aarTreeTable(sel, pick, edit, hits) {
       + '<td class="adm-code">' + aarE(r.identity) + '</td>'
       + '<td style="text-align:center">' + (r.used ? '<span class="adm-pill green">사용</span>' : '<span class="adm-pill gray">미사용</span>') + '</td></tr>';
   }).join('');
-  return '<table class="adm-table aas-table"><thead><tr><th>그룹명</th><th>식별값</th><th style="text-align:center">사용</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  return '<table class="adm-table aas-table"><thead><tr><th>그룹명</th><th>그룹 코드</th><th style="text-align:center">사용</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
 // ════ ① 권한 관리 ════
@@ -255,7 +255,7 @@ function aarWhoOpen(id) {
       + '<td style="text-align:center">' + (on ? '<span class="adm-pill green">허용</span>' : '<span class="adm-muted">-</span>') + '</td></tr>';
   }).join('');
   admModal('<div class="adm-modal"><div class="adm-modal-head"><b>「' + aarE(x.name) + '」 ' + attrName + ' — 쓸 수 있는 권한 그룹 ' + n + '개</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aar-who-pop"><table class="adm-table aas-table"><thead><tr><th>권한 그룹</th><th>식별값</th><th style="text-align:center;width:80px">허용</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<div class="aar-who-pop"><table class="adm-table aas-table"><thead><tr><th>권한 그룹</th><th>그룹 코드</th><th style="text-align:center;width:80px">허용</th></tr></thead><tbody>' + rows + '</tbody></table>'
     + '<div class="adm-muted aar-xl-note">저장된 권한 기준입니다. 권한 그룹 줄을 누르면 그 권한 그룹의 허용 설정으로 이동해 바꿀 수 있습니다.</div></div>'
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
 }
@@ -433,10 +433,10 @@ function aarRoleTree(chg, hits) {
       + (n ? ' <span class="adm-muted">' + n + '명</span>' : '') + (r.used ? '' : ' <span class="adm-pill gray">미사용</span>')
       + (c ? ' <span class="aar-chg-tag">● ' + (c === 'new' ? '새 그룹' : '바뀜') + '</span>' : '')
       + (hit ? ' <span class="aar-hit">● ' + aarE(hit.join(', ')) + '</span>' : '')
-      + ' <button class="aar-who" onclick="event.stopPropagation();aarRoleForm(\'edit\',' + r.id + ')" title="그룹명 · 식별값 · 사용 여부 수정">수정</button></td>'
+      + ' <button class="aar-who" onclick="event.stopPropagation();aarRoleForm(\'edit\',' + r.id + ')" title="그룹명 · 그룹 코드 · 사용 여부 수정">수정</button></td>'
       + '<td class="adm-code">' + aarE(r.identity) + '</td></tr>';
   }).join('');
-  return '<table class="adm-table aas-table aar-rtable"><thead><tr><th>그룹명</th><th style="width:130px">식별값</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  return '<table class="adm-table aas-table aar-rtable"><thead><tr><th>그룹명</th><th style="width:130px">그룹 코드</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
 function aarRoleHtml() {
@@ -489,7 +489,7 @@ function aarRoleHtml() {
     + '<button class="adm-btn"' + (chg.n ? '' : ' disabled') + ' onclick="aarRoleRevert()">되돌리기</button><button class="adm-btn pri"' + (chg.n ? '' : ' disabled') + ' onclick="aarRoleSaveAll()">저장</button></div>';
   return '<div class="aas-split aar-split">' + left + right + '</div>' + bar
     + '<div class="adm-note">※ 권한 그룹 등록 · 수정, 사용자 추가 · 제외 · 대표 · 사용 · 담당 조직은 바로 저장되지 않습니다. 바뀐 줄에 ● 표시가 붙고, 아래 [저장]을 눌러야 반영됩니다(여러 권한 그룹을 고친 뒤 한 번에 저장).<br>'
-    + '※ 권한 그룹은 트리로 관리합니다. 줄에 마우스를 올리면 나오는 [수정]으로 그룹명 · 식별값(중복 불가) · 사용 여부를 고칩니다. 저장한 권한 그룹은 지울 수 없고 미사용으로 정리합니다(AS-IS 와 같음). 저장 전 새 그룹만 [수정] 팝업에서 지울 수 있습니다. 사용자가 있는 권한 그룹은 끌 수 없습니다.<br>'
+    + '※ 권한 그룹은 트리로 관리합니다. 줄에 마우스를 올리면 나오는 [수정]으로 그룹명 · 그룹 코드(중복 불가) · 사용 여부를 고칩니다. 저장한 권한 그룹은 지울 수 없고 미사용으로 정리합니다(AS-IS 와 같음). 저장 전 새 그룹만 [수정] 팝업에서 지울 수 있습니다. 사용자가 있는 권한 그룹은 끌 수 없습니다.<br>'
     + '※ [＋ 사용자 추가] — HR 구성원(직책자만 보기 가능) 또는 시스템 계정(HR 에 없는 임시사용자 · 관리자 계정 포함)에서 고릅니다. 담당 조직은 담당 조직 칸을 눌러 여러 개 지정합니다.<br>'
     + '※ 대표 · 사용은 AS-IS 사용자목록에 있는 칸입니다(대표의 정확한 뜻은 현업 확인 필요). [하위 그룹 포함]을 켜면 하위 그룹 사람까지 함께 보며, 이때는 보기만 됩니다.<br>'
     + '※ 권한 그룹 목록 위 칸에 이름 · 사번을 넣고 조회하면, 그 사람이 들어 있는 권한 그룹이 표시됩니다.</div>';
@@ -505,7 +505,7 @@ function aarRoleForm(mode, id) {
   admModal('<div class="adm-modal"><div class="adm-modal-head"><b>' + (mode === 'edit' ? '권한 그룹 수정 — ' + aarE(r.name) : '권한 그룹 등록') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="adm-form"><div class="adm-field full"><label>상위 그룹</label>' + parentField + '</div>'
     + '<div class="adm-field"><label>그룹명<span class="req">*</span></label><input id="aar-r-name" value="' + aarE(r ? r.name : '') + '"></div>'
-    + '<div class="adm-field"><label>식별값<span class="req">*</span></label><input id="aar-r-id" value="' + aarE(r ? r.identity : '') + '" placeholder="영문 대문자 · _"></div>'
+    + '<div class="adm-field"><label>그룹 코드<span class="req">*</span></label><input id="aar-r-id" value="' + aarE(r ? r.identity : '') + '" placeholder="영문 대문자 · _"></div>'
     + (mode === 'edit' ? '<div class="adm-field"><label>사용 여부</label><select id="aar-r-used"><option' + (r.used ? ' selected' : '') + '>사용</option><option' + (r.used ? '' : ' selected') + '>미사용</option></select></div>' : '')
     + (mode === 'edit' && aarRoleIsNew(r.id) ? '<div class="aar-new-note">아직 저장하지 않은 새 그룹이라 지울 수 있습니다. 저장한 권한 그룹은 지울 수 없고 사용 여부를 \'미사용\'으로 바꿔 정리합니다(AS-IS 와 같음).</div>' : '')
     + '</div><div class="adm-modal-foot">'
@@ -529,9 +529,9 @@ function aarRoleDelNewDo(id) {
 }
 function aarRoleFormSave(mode, id) {
   var name = document.getElementById('aar-r-name').value.trim(), ident = document.getElementById('aar-r-id').value.trim().toUpperCase();
-  if (!name || !ident) { admToast('그룹명과 식별값을 입력해 주세요.'); return; }
+  if (!name || !ident) { admToast('그룹명과 그룹 코드를 입력해 주세요.'); return; }
   var self = mode === 'edit' ? aarRole(id) : null;
-  if (AAR.roles.some(function (r) { return r.identity === ident && r !== self; })) { admToast('중복된 식별자 값이 존재합니다.'); return; }
+  if (AAR.roles.some(function (r) { return r.identity === ident && r !== self; })) { admToast('중복된 그룹 코드가 존재합니다.'); return; }
   if (self) {
     var used = document.getElementById('aar-r-used').value === '사용';
     if (!used && self.used && (AAR.roleUsers[self.id] || []).length) { admToast('해당 권한 그룹의 사용자를 모두 삭제하세요.'); return; }
@@ -670,7 +670,7 @@ function aarFindUser(q) {
 (function aarRegister() {
   if (typeof ADMIN_SECTIONS === 'undefined' || typeof admSectionBody !== 'function') return;
   if (!ADMIN_SECTIONS.some(function (x) { return x.key === 'role'; }))
-    ADMIN_SECTIONS.push({ key: 'role', icon: '🧩', title: '권한 그룹', group: 'access', desc: '권한 그룹 트리(그룹명 · 식별값 · 사용 여부)와 권한 그룹마다 들어갈 사용자를 관리합니다.', src: '관리자 직접 관리 (AS-IS 사용자 역할 관리)' });
+    ADMIN_SECTIONS.push({ key: 'role', icon: '🧩', title: '권한 그룹', group: 'access', desc: '권한 그룹 트리(그룹명 · 그룹 코드 · 사용 여부)와 권한 그룹마다 들어갈 사용자를 관리합니다.', src: '관리자 직접 관리 (AS-IS 사용자 역할 관리)' });
   var p = ADMIN_SECTIONS.find(function (x) { return x.key === 'perm'; });
   if (p) { p.desc = '권한 그룹을 고르고 메뉴 · 화면 · 프로그램마다 허용여부를 정합니다.'; p.src = '관리자 직접 설정 (AS-IS 권한 관리 — 역할 × 대상 허용여부)'; }
   var before = admSectionBody;

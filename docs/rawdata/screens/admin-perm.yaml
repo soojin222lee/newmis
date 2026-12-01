@@ -29,7 +29,7 @@ screen:
 
 
 elements:
-  - { id: grid-perm-role, label: "권한 그룹 목록 (그룹명 · 식별값 · 사용, 트리)", type: grid, crud: R, area: "왼쪽", event: none,
+  - { id: grid-perm-role, label: "권한 그룹 목록 (그룹명 · 그룹 코드 · 사용, 트리)", type: grid, crud: R, area: "왼쪽", event: none,
       front: { handler: "aarTreeTable", file: "admin-asis-role.js:aarTreeTable", logic: "권한 그룹 트리. 그룹명 옆에 소속 사용자 수. 미사용 권한 그룹은 회색" }, backend: null, result: "권한 그룹 트리" }
   - { id: row-perm-role, label: "권한 그룹 줄 클릭 (선택)", type: grid-row, crud: R, area: "왼쪽", event: onclick,
       front: { handler: "aarPermPick(id)", file: "admin-asis-role.js:aarPermPick", logic: "오른쪽에 그 권한 그룹의 권한. 저장하지 않은 변경이 있으면 '저장하지 않은 변경' 확인 창. 고르기 전에는 '선택된 권한 그룹이 없습니다.'" }, backend: null, result: "권한 표 / 확인 창" }

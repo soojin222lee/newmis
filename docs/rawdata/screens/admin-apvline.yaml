@@ -77,7 +77,7 @@ elements:
       front: { handler: "aavPickDetail(i) → aavPickDetailSave(i,값)", file: "admin-asis-apv.js:aavPickDetail", logic: "권한 그룹이면 권한 그룹 트리 팝업(AS-IS BizBaseRoleSearchPopup), 조직이면 조직 검색 팝업(조직명 검색 + 조직 트리, 맨 위 '기안자의 조직' — AS-IS BizBaseOrganizationSearchPopup). 결재자 이름이 비었으면 같은 이름으로 채움. 기본 결재자(전결권자)도 고를 수 있음 — AS-IS 관리 화면이 막지 않고, 결재 컴포넌트(base-front BizBaseApproval.vue:getApproverOrgId)가 이 조직(없으면 기안자 조직)과 그 상위 조직에서 직책자를 찾음" }, backend: null, result: 선택 팝업 }
   - { id: pop-apv-org, label: "조직 검색 팝업 (조직명 검색 · 조직 트리 · 고른 조직)", type: modal, crud: R, area: "팝업", event: "onclick",
       front: { handler: "aavPickDetail(i) — kind 'org'", file: "admin-asis-apv.js:aavPopRender", logic: "맨 위 '기안자의 조직'(기안하는 사람의 조직) + 본부 → 팀 트리. 조직명을 넣고 [검색]/Enter 하면 맞는 조직과 그 상위만" }, backend: null, result: "조직 선택" }
-  - { id: pop-apv-role, label: "권한 그룹 선택 팝업 (그룹명 · 식별값 트리)", type: modal, crud: R, area: "팝업", event: "onclick",
+  - { id: pop-apv-role, label: "권한 그룹 선택 팝업 (그룹명 · 그룹 코드 트리)", type: modal, crud: R, area: "팝업", event: "onclick",
       front: { handler: "aavPickDetail(i) — kind 'role'", file: "admin-asis-apv.js:aavPopRender", logic: "사용 중인 권한 그룹만 트리로" }, backend: null, result: "권한 그룹 선택" }
   - { id: pop-apv-orgmem, label: "결재자 지정 — 조직 구성원 팝업 (No · 이름 · 사번 · 직책)", type: modal, crud: R, area: "팝업", event: "onclick",
       front: { handler: "aavPickApprover(i) — kind 'orgmem'", file: "admin-asis-apv.js:aavPopRender", logic: "유형 상세 조직의 구성원. 조직_직책자면 팀원 제외. 이름/사번 라디오 + 검색" }, backend: null, result: "결재자 선택" }

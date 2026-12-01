@@ -391,7 +391,7 @@ function aavPopRender() {
     title = '권한 그룹 선택';
     var tree = typeof aarTree === 'function' ? aarTree().filter(function (x) { return x.r.used; }) : [];
     items = tree.map(function (x) { return { name: x.r.name, lv: x.lv, ident: x.r.identity }; });
-    body = '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th>그룹명</th><th>식별값</th></tr></thead><tbody>'
+    body = '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th>그룹명</th><th>그룹 코드</th></tr></thead><tbody>'
       + (items.length ? items.map(function (o, n) { return row(n, '<td><span style="padding-left:' + (o.lv * 18) + 'px">' + aavE(o.name) + '</span></td><td class="adm-code">' + aavE(o.ident) + '</td>'); }).join('') : '<tr><td colspan="2" class="aas-empty">사용 중인 권한 그룹이 없습니다.</td></tr>')
       + '</tbody></table></div>';
   } else if (P.kind === 'rolemem') {

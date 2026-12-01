@@ -3,6 +3,7 @@
 # [2026.11.27 남주] AS-IS 사용자 역할 관리(RoleManagement.vue)를 옮김.
 # [2026.12.01 남주] UI/UX 개편 — 저장 한 곳(되돌리기/저장 줄) · 역할 수정 모드 없앰(＋ 역할 등록 · 줄 [수정]) · 버튼 줄임(엑셀 ▾ · ＋ 사용자 추가 · 역할에서 제외) · AS-IS 빠진 대표 · 사용 칸 · 하위 역할 포함 · 사용자목록 조회
 # [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹', 권한 관리 메뉴의 탭 [사용자 역할] → [권한 그룹] · [권한 관리] → [허용 설정] (탭 순서: 권한 그룹 → 허용 설정 → IP접근제어). 데이터 · 코드 이름(Role · identity · aarRole*)은 그대로
+# [2026.12.01 남주] 화면 말 '식별값' → '그룹 코드'(AS-IS 칸 이름은 식별값, 값은 identity)
 
 screen:
   id: s-admin-role
@@ -18,7 +19,7 @@ screen:
     - public/js/admin-asis.js         # 구성원 · 직책자 고르기(AAS.member)
     - public/js/admin-asis-user.js    # 계정 추가 목록(ausAll — 사용자 탭의 한 목록)
   purpose: >
-    권한 그룹을 트리로 관리하고(그룹명 · 식별값 · 사용 여부), 권한 그룹마다 들어갈 사용자를 넣고 뺀다.
+    권한 그룹을 트리로 관리하고(그룹명 · 그룹 코드 · 사용 여부), 권한 그룹마다 들어갈 사용자를 넣고 뺀다.
   asis_diff: >
     권한 그룹 삭제는 AS-IS 처럼 없음(코드에서 막혀 있음) — 사용 여부로 끔. 그리드 바로 입력 → 등록/수정 팝업.
     엑셀 목록 다운로드 · 양식 다운로드 · 양식 업로드는 목업 스텁. AS-IS 의 테스트용 팝업 버튼 3개는 뺌.
@@ -38,23 +39,23 @@ screen:
 
 elements:
   - { id: btn-role-add, label: "＋ 권한 그룹 등록", type: button, crud: C, area: "권한 그룹 목록 머리", event: onclick,
-      front: { handler: "aarRoleForm('new')", file: "admin-asis-role.js:aarRoleForm", logic: "권한 그룹 등록 팝업 — 상위 그룹(최상위 또는 권한 그룹 아래, 지금 고른 권한 그룹이 미리 선택) · 그룹명 · 식별값" }, backend: null, result: "권한 그룹 등록 팝업" }
+      front: { handler: "aarRoleForm('new')", file: "admin-asis-role.js:aarRoleForm", logic: "권한 그룹 등록 팝업 — 상위 그룹(최상위 또는 권한 그룹 아래, 지금 고른 권한 그룹이 미리 선택) · 그룹명 · 그룹 코드" }, backend: null, result: "권한 그룹 등록 팝업" }
   - { id: inp-role-find, label: "이름 또는 사번으로 권한 그룹 찾기", type: input, crud: R, area: "권한 그룹 목록 위", event: onclick,
       front: { handler: "Enter=aarFindUser(값)", file: "admin-asis-role.js:aarFindUser", logic: "AS-IS [사용자별 권한 그룹 검색] 팝업을 칸으로" }, backend: null, result: "조회 조건" }
   - { id: btn-role-find, label: "사람별 그룹 조회", type: button, crud: R, area: "권한 그룹 목록 위", event: onclick,
       front: { handler: "aarFindUser(값)", file: "admin-asis-role.js:aarFindUser", logic: "그 사람이 든 권한 그룹을 트리에 노란색 표시 + 첫 권한 그룹을 엶" }, backend: null, result: "권한 그룹 표시" }
   - { id: btn-role-find-clear, label: "지우기", type: button, crud: N, area: "권한 그룹 목록 위", event: onclick,
       front: { handler: "aarFindUser('')", file: "admin-asis-role.js:aarFindUser", logic: "사람 찾기 표시 지움" }, backend: null, result: "표시 없음" }
-  - { id: grid-role-tree, label: "권한 그룹 목록 (그룹명 · 식별값, 트리)", type: grid, crud: R, area: "왼쪽", event: none,
+  - { id: grid-role-tree, label: "권한 그룹 목록 (그룹명 · 그룹 코드, 트리)", type: grid, crud: R, area: "왼쪽", event: none,
       front: { handler: "aarRoleTree", file: "admin-asis-role.js:aarRoleTree", logic: "그룹명 옆에 사용자 수 · 미사용 배지 · 바뀐/새 그룹 ● 표시. 사용 칸은 뺌(미사용만 배지)" }, backend: null, result: "권한 그룹 트리" }
   - { id: row-role-pick, label: "권한 그룹 줄 클릭 (선택)", type: grid-row, crud: R, area: "왼쪽", event: onclick,
       front: { handler: "aarRolePick(id)", file: "admin-asis-role.js:aarRolePick", logic: "오른쪽에 그 권한 그룹의 사용자목록. 저장 안 한 변경은 그대로 남음" }, backend: null, result: "사용자목록" }
   - { id: btn-role-edit, label: "수정 (권한 그룹 줄에 마우스를 올리면)", type: button, crud: U, area: "권한 그룹 줄", event: onclick,
-      front: { handler: "aarRoleForm('edit',id)", file: "admin-asis-role.js:aarRoleForm", logic: "권한 그룹 수정 팝업 — 상위 그룹(보기만) · 그룹명 · 식별값 · 사용 여부" }, backend: null, result: "권한 그룹 수정 팝업" }
+      front: { handler: "aarRoleForm('edit',id)", file: "admin-asis-role.js:aarRoleForm", logic: "권한 그룹 수정 팝업 — 상위 그룹(보기만) · 그룹명 · 그룹 코드 · 사용 여부" }, backend: null, result: "권한 그룹 수정 팝업" }
   - { id: pop-role-form, label: "권한 그룹 등록 / 수정 팝업", type: modal, crud: U, area: "팝업", event: onclick,
-      front: { handler: "aarRoleForm", file: "admin-asis-role.js:aarRoleForm", logic: "필수: 그룹명 · 식별값(영문 대문자로 바꿈)" }, backend: null, result: "팝업" }
+      front: { handler: "aarRoleForm", file: "admin-asis-role.js:aarRoleForm", logic: "필수: 그룹명 · 그룹 코드(영문 대문자로 바꿈)" }, backend: null, result: "팝업" }
   - { id: btn-role-form-save, label: "등록 / 수정 (팝업)", type: button, crud: C, area: "팝업 아래", event: onclick,
-      front: { handler: "aarRoleFormSave(mode,id)", file: "admin-asis-role.js:aarRoleFormSave", logic: "식별값 중복이면 '중복된 식별자 값이 존재합니다.' · 사용자가 있는 권한 그룹을 미사용으로 하면 '해당 권한 그룹의 사용자를 모두 삭제하세요.' · 통과하면 저장 전 변경으로 반영" }, backend: null, result: "권한 그룹 트리 다시 그림" }
+      front: { handler: "aarRoleFormSave(mode,id)", file: "admin-asis-role.js:aarRoleFormSave", logic: "그룹 코드 중복이면 '중복된 그룹 코드가 존재합니다.' · 사용자가 있는 권한 그룹을 미사용으로 하면 '해당 권한 그룹의 사용자를 모두 삭제하세요.' · 통과하면 저장 전 변경으로 반영" }, backend: null, result: "권한 그룹 트리 다시 그림" }
   - { id: btn-role-del-new, label: "삭제 (저장 전 새 그룹의 수정 팝업)", type: button, crud: D, area: "권한 그룹 수정 팝업 왼쪽 아래", event: onclick,
       front: { handler: "aarRoleDelNew(id)", file: "admin-asis-role.js:aarRoleDelNew", logic: "아직 저장하지 않은 새 그룹에만 보임(aarRoleIsNew). 하위 그룹이 있으면 '하위 그룹을 먼저 지워 주세요.' · 확인 창 뒤 삭제(넣어 둔 사람도 함께 빠짐). 저장한 권한 그룹은 AS-IS 처럼 삭제 없음 — 사용 여부를 미사용으로" }, backend: null, result: "새 그룹 삭제 확인 창" }
   - { id: btn-role-del-new-ok, label: "삭제 (새 그룹 삭제 확인 창)", type: button, crud: D, area: "확인 창 아래", event: onclick,
@@ -126,7 +127,7 @@ elements:
 
 requirements:
   - { id: FR-ROL-01, text: "관리자는 권한 그룹을 트리로 보고, 권한 그룹을 골라 그 권한 그룹의 사용자목록을 볼 수 있어야 한다" }
-  - { id: FR-ROL-02, text: "관리자는 [＋ 권한 그룹 등록]으로 상위 그룹을 골라 권한 그룹을 등록하고, 권한 그룹 줄의 [수정]으로 그룹명 · 식별값 · 사용 여부를 고칠 수 있어야 한다(식별값 중복 불가)" }
+  - { id: FR-ROL-02, text: "관리자는 [＋ 권한 그룹 등록]으로 상위 그룹을 골라 권한 그룹을 등록하고, 권한 그룹 줄의 [수정]으로 그룹명 · 그룹 코드 · 사용 여부를 고칠 수 있어야 한다(그룹 코드 중복 불가)" }
   - { id: FR-ROL-03, text: "사용자가 있는 권한 그룹은 미사용으로 바꿀 수 없어야 하고, 저장한 권한 그룹은 삭제할 수 없어야 한다(저장 전 새 그룹만 삭제 가능)" }
   - { id: FR-ROL-04, text: "관리자는 [＋ 사용자 추가]에서 HR 구성원 또는 시스템 계정을 골라 권한 그룹에 사용자를 넣을 수 있어야 한다(사용 중인 권한 그룹만)" }
   - { id: FR-ROL-05, text: "관리자는 사용자를 골라 [그룹에서 제외]로 그룹에서 제외할 수 있어야 한다(계정은 지워지지 않음)" }
