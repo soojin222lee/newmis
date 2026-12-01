@@ -179,7 +179,7 @@ function aarPermList(attr) {
     (function w(up, lv) { aarMenuKids(up).forEach(function (m) { list.push({ id: m.id, svc: m.svc, name: m.name, lv: lv }); w(m.id, lv + 1); }); })('', 0);
     return list;
   }
-  if (attr === 'pages') return ((typeof AAS !== 'undefined' && AAS.page) || []).map(function (p) { return { id: p.name, svc: p.svc, name: p.name, cols: [p.route, p.path] }; });
+  if (attr === 'pages') return ((typeof AAS !== 'undefined' && AAS.page) || []).map(function (p) { return { id: p.name, svc: '', name: p.name, cols: [p.route, p.file] }; });   // 화면은 서비스 구분 없음(통일)
   return AAR.programs.map(function (p) { return { id: p.id, svc: p.svc, name: AAR_PROG_KR[p.id] || p.title, cols: [p.name, p.title] }; });
 }
 function aarPermTargets() {
@@ -309,7 +309,7 @@ function aarPermHtml() {
     + '<div class="aas-sf"><label>' + AAR_QLABEL[aarPermAttr] + '</label><input class="adm-search" value="' + aarE(aarPermQD.q) + '" oninput="aarPermSetQ(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')aarPermSearch()"></div>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="aarPermReset()">초기화</button><button class="adm-btn pri" onclick="aarPermSearch()">조회</button></div></div>';
   var t = aarPermTargets(), chg = aarPermChanged(aarPermAttr);
-  var hs = { menus: ['메뉴명'], pages: ['화면명', '라우팅경로', '서비스경로'], programs: ['기능', '프로그램 ID', '영문 타이틀'] }[aarPermAttr];
+  var hs = { menus: ['메뉴명'], pages: ['화면명', '라우팅경로', '파일 경로'], programs: ['기능', '프로그램 ID', '영문 타이틀'] }[aarPermAttr];
   var allSt = !t.length ? 'off' : t.every(function (x) { return aarPermState(x.id) === 'on'; }) ? 'on' : t.some(function (x) { return aarPermState(x.id) !== 'off'; }) ? 'part' : 'off';
   var body = t.length ? t.map(function (x) {
     var st = aarPermState(x.id), id = aarE(String(x.id).replace(/'/g, "\\'"));

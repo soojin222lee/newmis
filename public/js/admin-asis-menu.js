@@ -129,13 +129,9 @@ function amnHiddenBy(m) {
 function amnSel2(id, val, opts, k) {
   return '<select class="amn-in' + (amnErrs[id + ':' + k] ? ' asg-bad' : '') + '" onchange="amnSet(\'' + id + '\',\'' + k + '\',this.value)">' + opts.map(function (o) { return '<option' + (o === val ? ' selected' : '') + '>' + amnE(o) + '</option>'; }).join('') + '</select>';
 }
-// [2026.12.01] 페이지: AS-IS 처럼 모든 서비스의 화면을 서비스별로 묶어 보여 줌(메뉴의 서비스를 맨 위로). 예전 목업은 같은 서비스 화면만
+// [2026.12.01] 페이지: 화면 관리의 모든 화면을 한 목록으로(화면은 서비스가 하나로 통일되어 서비스 구분이 없음)
 function amnPageSel(m) {
-  var all = amnPages(), svcs = [m.svc].concat(amnSvcList().filter(function (s) { return s !== m.svc; }));
-  var groups = svcs.map(function (s) {
-    var ps = all.filter(function (p) { return p.svc === s; }); if (!ps.length) return '';
-    return '<optgroup label="' + amnE(s) + (s === m.svc ? ' (이 메뉴의 서비스)' : '') + '">' + ps.map(function (p) { return '<option value="' + amnE(p.name) + '"' + (p.name === m.page ? ' selected' : '') + '>' + amnE(p.name) + '</option>'; }).join('') + '</optgroup>';
-  }).join('');
+  var groups = amnPages().map(function (p) { return '<option value="' + amnE(p.name) + '"' + (p.name === m.page ? ' selected' : '') + '>' + amnE(p.name) + '</option>'; }).join('');
   return '<select class="amn-in amn-in-page" onchange="amnSet(\'' + m.id + '\',\'page\',this.value)"><option value=""' + (m.page ? '' : ' selected') + '>(없음)</option>' + groups + '</select>';
 }
 // 아이콘 고르기 팝업 — AS-IS 는 표 안 드롭다운에 아이콘 + 파일 이름

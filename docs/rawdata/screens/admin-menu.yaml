@@ -56,8 +56,8 @@ elements:
       front: { handler: "amnSet(id, 칸, 값)", file: "admin-asis-menu.js:amnSet", logic: "칸 값을 작업본(amnEdit)에 반영" }, backend: null, result: 칸 갱신 }
   - { id: txt-menu-inherit, label: "메뉴 구분 · 서비스 구분 (수정 모드 하위 줄 — 글자로만, 상위를 따름)", type: text, crud: N, area: "표(수정 모드)", event: none,
       front: { handler: "amnHtml · amnSet", file: "admin-asis-menu.js:amnSet", logic: "하위 메뉴는 추가할 때 상위 값을 받으므로 최상위 줄에서만 드롭다운. 최상위를 바꾸면 하위 전체가 함께 바뀜. 메뉴명 칸(No. 다음)은 옆으로 넘겨도 왼쪽에 고정, 메뉴아이콘은 그림만(파일 이름은 툴팁) — 1366 에서 옆으로 넘기지 않게" }, backend: null, result: 칸 표시 }
-  - { id: sel-menu-page, label: "페이지 (수정 모드 — 모든 서비스의 화면을 서비스별로 묶음, 메뉴의 서비스가 맨 위)", type: select, crud: U, area: "표 페이지 칸(수정 모드)", event: onchange,
-      front: { handler: "amnPageSel(메뉴) → amnSet(id,'page',값)", file: "admin-asis-menu.js:amnPageSel", logic: "AS-IS MenuManagement.vue 페이지 칸(EnumMenu 서비스별 묶음)과 같이 다른 서비스 화면도 고를 수 있음. (없음) 가능. 페이지를 고르면 운영 모드를 그 화면 값으로 맞춤(목업이 더한 동작 — 현업 확인 중)" }, backend: null, result: 칸 갱신 }
+  - { id: sel-menu-page, label: "페이지 (수정 모드 — 화면 관리의 모든 화면)", type: select, crud: U, area: "표 페이지 칸(수정 모드)", event: onchange,
+      front: { handler: "amnPageSel(메뉴) → amnSet(id,'page',값)", file: "admin-asis-menu.js:amnPageSel", logic: "화면은 서비스가 하나로 통일되어 한 목록(예전: 서비스별 묶음 — AS-IS EnumMenu). (없음) 가능. 페이지를 고르면 운영 모드를 그 화면 값으로 맞춤(목업이 더한 동작 — 현업 확인 중)" }, backend: null, result: 칸 갱신 }
   - { id: btn-menu-icon, label: "메뉴아이콘 (수정 모드 — 아이콘 고르기 팝업 열기)", type: button, crud: N, area: "표 메뉴아이콘 칸(수정 모드)", event: onclick,
       front: { handler: "amnIconPick(id)", file: "admin-asis-menu.js:amnIconPick", logic: "AS-IS 아이콘 파일 21개(public/images/portal/lnb/menuIcon/*.svg)를 그림 + 파일 이름으로 보여 줌. 목업 서버가 svg 를 그림으로 내보내지 않아 data URI(AMN_ICON)로 넣음" }, backend: null, result: 아이콘 팝업 }
   - { id: btn-menu-icon-set, label: "아이콘 선택 (아이콘 팝업 — 없음 · 아이콘 21개)", type: button, crud: U, area: 아이콘 팝업, event: onclick,
