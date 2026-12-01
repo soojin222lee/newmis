@@ -13,6 +13,7 @@
 //   · 그리드 바로 입력 → 등록/수정 팝업. AS-IS 처럼 역할 삭제는 없음(코드에서 막혀 있음), 사용 여부로 끔
 //   · AS-IS 는 [저장] · 사용자 추가 버튼을 'IP접근제어에 등록된 IP' 에서만 보여 준다 → 목업은 안내 문구로만 표시
 //   · [2026.12.01] 권한 관리 화면 UI/UX 개편(A~G + 메뉴 상위 · 하위 연동) — 아래 ① 권한 관리 머리 주석 참고
+//   · [2026.12.01] 사용자 역할 화면 UI/UX 개편(저장 한 곳 · 역할 수정 모드 없앰 · 버튼 줄임 · AS-IS 대표 · 사용 · 하위 역할 포함 · 사용자 조회) — ② 머리 주석 참고
 
 // ── 목업 데이터 ──
 var AAR_SVC = ['기반관리 서비스', '수주형 서비스', '플랫폼 서비스', '추정 서비스', '투자 서비스', '데이터 인사이트', 'UI 가이드'];
@@ -71,7 +72,12 @@ var AAR = {};
   try { s = JSON.parse(localStorage.getItem(AAR_KEY) || '{}') || {}; } catch (e) { s = {}; }
   Object.keys(AAR_DEF).forEach(function (k) { AAR[k] = s[k] != null ? s[k] : JSON.parse(JSON.stringify(AAR_DEF[k])); });
 })();
-function aarPersist() { try { localStorage.setItem(AAR_KEY, JSON.stringify(AAR)); } catch (e) {} }
+// 사용자 역할 탭의 저장 안 한 변경(역할 · 역할별 사용자)은 저장값(AAR_SNAP)으로 대신 써서, 권한 관리 [저장]이 섞어 저장하지 않게 함
+function aarPersist() {
+  var o = AAR;
+  if (typeof AAR_SNAP !== 'undefined' && AAR_SNAP) o = Object.assign({}, AAR, { roles: AAR_SNAP.roles, roleUsers: AAR_SNAP.roleUsers });
+  try { localStorage.setItem(AAR_KEY, JSON.stringify(o)); } catch (e) {}
+}
 function aarE(s) { return (typeof admEsc === 'function') ? admEsc(s) : String(s == null ? '' : s); }
 function aarRole(id) { return AAR.roles.find(function (r) { return r.id === id; }); }
 function aarKids(pid) { return AAR.roles.filter(function (r) { return r.parent === pid; }); }
@@ -93,7 +99,7 @@ function aarSyncRoleNames() {
 }
 aarSyncRoleNames();
 
-// 역할 트리 표(두 화면 공통) — sel: 선택 역할 id, pick: 클릭 핸들러 이름, edit: 사용자 역할 화면 수정 모드
+// 역할 트리 표(권한 관리 화면) — sel: 선택 역할 id, pick: 클릭 핸들러 이름. 사용자 역할 화면은 aarRoleTree 를 씀(2026.12.01 수정 모드 없앰)
 function aarTreeTable(sel, pick, edit, hits) {
   var rows = aarTree().map(function (x) {
     var r = x.r, n = (AAR.roleUsers && AAR.roleUsers[r.id] || []).length;
@@ -101,10 +107,9 @@ function aarTreeTable(sel, pick, edit, hits) {
     return '<tr class="' + (sel === r.id ? 'aas-on' : '') + (r.used ? '' : ' aas-ended') + (hit ? ' aar-hitrow' : '') + '" onclick="' + pick + '(' + r.id + ')" style="cursor:pointer">'
       + '<td><span style="padding-left:' + (x.lv * 18) + 'px">' + (aarKids(r.id).length ? '▾ ' : '') + '<b>' + aarE(r.name) + '</b></span>' + (n ? ' <span class="adm-muted">' + n + '명</span>' : '') + (hit ? ' <span class="aar-hit">● ' + aarE(hit.join(', ')) + '</span>' : '') + '</td>'
       + '<td class="adm-code">' + aarE(r.identity) + '</td>'
-      + '<td style="text-align:center">' + (edit ? '<input type="checkbox"' + (r.used ? ' checked' : '') + ' onclick="event.stopPropagation();aarRoleUsed(' + r.id + ',this.checked)">' : (r.used ? '<span class="adm-pill green">사용</span>' : '<span class="adm-pill gray">미사용</span>')) + '</td>'
-      + (edit ? '<td style="text-align:center"><button class="adm-btn sm" onclick="event.stopPropagation();aarRoleForm(\'edit\',' + r.id + ')">수정</button></td>' : '') + '</tr>';
+      + '<td style="text-align:center">' + (r.used ? '<span class="adm-pill green">사용</span>' : '<span class="adm-pill gray">미사용</span>') + '</td></tr>';
   }).join('');
-  return '<table class="adm-table aas-table"><thead><tr><th>역할명</th><th>식별값</th><th style="text-align:center">사용</th>' + (edit ? '<th style="text-align:center">관리</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table>';
+  return '<table class="adm-table aas-table"><thead><tr><th>역할명</th><th>식별값</th><th style="text-align:center">사용</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
 // ════ ① 권한 관리 ════
@@ -340,72 +345,208 @@ function aasConfirmAar(title, msg, ok, call) {
 }
 
 // ════ ② 사용자 역할 ════
-var aarRoleSel = null, aarRoleEdit = false, aarUserChk = {};
-function aarRolePick(id) { aarRoleSel = id; aarUserChk = {}; asiteRender(); }
-function aarRoleToggleEdit() { aarRoleEdit = !aarRoleEdit; asiteRender(); }
-function aarRoleUsed(id, on) {
-  var r = aarRole(id); if (!r) return;
-  if (!on && (AAR.roleUsers[id] || []).length) { admToast('해당 역할의 사용자를 모두 삭제하세요.'); asiteRender(); return; }
-  r.used = on; asiteRender();
+// [2026.12.01] UI/UX 개편 + AS-IS 맞춤
+//   A. 저장은 한 곳 — 역할 등록 · 수정, 사용자 추가 · 빼기 · 대표 · 사용 · 담당 조직을 바꾸면 '저장 전'으로 모이고
+//      아래 '저장하지 않은 변경 N건 [되돌리기] [저장]'. 바뀐 역할 · 사람 줄에 ● 표시. (예전: 역할 [수정]→[저장] · [사용자 목록 저장] 두 군데)
+//      화면은 AAR 을 바로 고치고, 마지막 저장값은 AAR_SNAP — 되돌리기 = AAR_SNAP 복원, 저장 = AAR_SNAP 갱신 + localStorage.
+//      역할을 옮겨 다녀도 변경은 그대로 남음(모든 역할 변경을 한 번에 저장)
+//   B. 역할 수정 모드 없앰 — [＋ 역할 등록] 하나(팝업에서 상위 역할 고름) · 줄에 마우스를 올리면 [수정](역할명 · 식별값 · 사용 여부).
+//      사용 칸은 빼고 미사용 역할만 배지. 저장 전 새 역할만 [수정] 팝업에서 [삭제](aarRoleDelNew) — 저장한 역할은 AS-IS 처럼 삭제 없음
+//   C. 버튼 줄임 — 엑셀 3개 → [엑셀 ▾] · 구성원 추가 · 계정 추가 → [＋ 사용자 추가](팝업 안 탭: HR 구성원 | 시스템 계정) ·
+//      삭제 → 체크하면 'N명 선택 [역할에서 빼기]'(계정이 지워지는 게 아니라 이 역할에서 빠짐)
+//   D. AS-IS 빠진 칸 — 대표 · 사용 체크 칸(AS-IS userGridColumns default · used), '하위 역할 포함' 스위치(AS-IS subroleSearch —
+//      하위 역할 사람까지 · 역할 칸 · 보기 전용), 담당 조직 '○○ 외 N' / '조직 추가'(AS-IS orgTitle)
+//   E. 사용자목록 조회(이름 · 사번 / 조직, [조회]로 적용)
+var aarRoleSel = null, aarUserChk = {}, aarSubOn = false, aarXlOpen = false;
+var aarUQ = { who: '', org: '' }, aarUQD = { who: '', org: '' };
+var AAR_SNAP = null;   // 마지막으로 저장한 { roles, roleUsers }
+function aarNormUsers() {
+  Object.keys(AAR.roleUsers || {}).forEach(function (k) {
+    AAR.roleUsers[k].forEach(function (u) { if (u.used == null) u.used = true; if (u.def == null) u.def = false; if (u.orgs == null) u.orgs = ''; });
+  });
 }
+function aarSnapTake() { AAR_SNAP = aarClone({ roles: AAR.roles, roleUsers: AAR.roleUsers }); }
+function aarRoleInit() { aarSeedUsers(); aarNormUsers(); if (!AAR_SNAP) aarSnapTake(); }
+function aarRoleChg() {     // { roles: {id: 'new'|'chg'}, users: {역할id: {사번: 'new'|'chg'}}, n }
+  var out = { roles: {}, users: {}, n: 0 };
+  if (!AAR_SNAP) return out;
+  AAR.roles.forEach(function (r) {
+    var s = AAR_SNAP.roles.find(function (x) { return x.id === r.id; });
+    if (!s) { out.roles[r.id] = 'new'; out.n++; } else if (JSON.stringify(s) !== JSON.stringify(r)) { out.roles[r.id] = 'chg'; out.n++; }
+  });
+  var keys = {};
+  Object.keys(AAR.roleUsers || {}).concat(Object.keys(AAR_SNAP.roleUsers || {})).forEach(function (k) { keys[k] = 1; });
+  Object.keys(keys).forEach(function (k) {
+    var s = AAR_SNAP.roleUsers[k] || [], d = AAR.roleUsers[k] || [], m = out.users[k] = {};
+    d.forEach(function (u) {
+      var o = s.find(function (x) { return x.emp === u.emp; });
+      if (!o) { m[u.emp] = 'new'; out.n++; } else if (JSON.stringify(o) !== JSON.stringify(u)) { m[u.emp] = 'chg'; out.n++; }
+    });
+    s.forEach(function (o) { if (!d.some(function (u) { return u.emp === o.emp; })) out.n++; });   // 뺀 사람
+  });
+  return out;
+}
+function aarRoleSaveAll() {
+  var n = aarRoleChg().n;
+  if (!n) { admToast('바뀐 것이 없습니다.'); return; }
+  aarSnapTake(); aarPersist(); aarSyncRoleNames(); asiteRender();
+  admToast('역할 · 사용자 변경 ' + n + '건을 저장했습니다.');
+}
+function aarRoleRevert() {
+  var s = aarClone(AAR_SNAP); AAR.roles = s.roles; AAR.roleUsers = s.roleUsers;
+  if (aarRoleSel != null && !aarRole(aarRoleSel)) aarRoleSel = null;
+  aarUserChk = {}; asiteRender(); admToast('저장 전 상태로 되돌렸습니다.');
+}
+
+function aarRolePick(id) { aarRoleSel = id; aarUserChk = {}; aarXlOpen = false; asiteRender(); }
+function aarSubToggle(on) { aarSubOn = on; aarUserChk = {}; asiteRender(); }
+function aarXlToggle() { aarXlOpen = !aarXlOpen; asiteRender(); }
+function aarXlStub(what) { aarXlOpen = false; asiteRender(); admToast('목업: ' + what + '는 동작하지 않습니다.'); }
+function aarUSetQ(k, v) { aarUQD[k] = v; }
+function aarUSearch() { aarUQ = aarClone(aarUQD); aarUserChk = {}; asiteRender(); }
+function aarUReset() { aarUQ = { who: '', org: '' }; aarUQD = { who: '', org: '' }; asiteRender(); }
+function aarUserPick(emp, on) { if (on) aarUserChk[emp] = true; else delete aarUserChk[emp]; asiteRender(); }
+function aarUserPickAll(on) { aarUserChk = {}; if (on) aarRoleUsersView(aarRole(aarRoleSel)).forEach(function (x) { aarUserChk[x.u.emp] = true; }); asiteRender(); }
+function aarChkClear() { aarUserChk = {}; asiteRender(); }
+function aarRoleUser(emp) { return (AAR.roleUsers[aarRoleSel] || []).find(function (x) { return x.emp === emp; }); }
+function aarUserDef(emp) { var u = aarRoleUser(emp); if (!u) return; u.def = !u.def; asiteRender(); }
+function aarUserUsed(emp) { var u = aarRoleUser(emp); if (!u) return; u.used = !u.used; asiteRender(); }
+function aarOrgText(s) { var a = (s || '').split(', ').filter(Boolean); return a.length ? a[0] + (a.length > 1 ? ' 외 ' + (a.length - 1) : '') : ''; }
+// 보이는 사람 = 고른 역할(+ 하위 역할 포함이면 하위 역할까지) 중 조회 조건에 맞는 사람
+function aarRoleUsersView(role) {
+  if (!role) return [];
+  var ids = [role.id];
+  if (aarSubOn) (function w(pid) { aarKids(pid).forEach(function (k) { ids.push(k.id); w(k.id); }); })(role.id);
+  var out = [];
+  ids.forEach(function (rid) { (AAR.roleUsers[rid] || []).forEach(function (u) { out.push({ u: u, rid: rid }); }); });
+  var w = aarUQ.who.trim(), o = aarUQ.org.trim();
+  return out.filter(function (x) {
+    return (!w || x.u.name.indexOf(w) >= 0 || x.u.emp.indexOf(w) >= 0) && (!o || (x.u.dept || '').indexOf(o) >= 0 || (x.u.orgs || '').indexOf(o) >= 0);
+  });
+}
+
+function aarRoleTree(chg, hits) {
+  var rows = aarTree().map(function (x) {
+    var r = x.r, n = (AAR.roleUsers[r.id] || []).length, hit = hits && hits[r.id], c = chg.roles[r.id];
+    return '<tr class="' + (aarRoleSel === r.id ? 'aas-on' : '') + (r.used ? '' : ' aas-ended') + (hit ? ' aar-hitrow' : '') + (c ? ' aar-chg' : '') + '" onclick="aarRolePick(' + r.id + ')" style="cursor:pointer">'
+      + '<td><span style="padding-left:' + (x.lv * 18) + 'px">' + (aarKids(r.id).length ? '▾ ' : '') + '<b>' + aarE(r.name) + '</b></span>'
+      + (n ? ' <span class="adm-muted">' + n + '명</span>' : '') + (r.used ? '' : ' <span class="adm-pill gray">미사용</span>')
+      + (c ? ' <span class="aar-chg-tag">● ' + (c === 'new' ? '새 역할' : '바뀜') + '</span>' : '')
+      + (hit ? ' <span class="aar-hit">● ' + aarE(hit.join(', ')) + '</span>' : '')
+      + ' <button class="aar-who" onclick="event.stopPropagation();aarRoleForm(\'edit\',' + r.id + ')" title="역할명 · 식별값 · 사용 여부 수정">수정</button></td>'
+      + '<td class="adm-code">' + aarE(r.identity) + '</td></tr>';
+  }).join('');
+  return '<table class="adm-table aas-table aar-rtable"><thead><tr><th>역할명</th><th style="width:130px">식별값</th></tr></thead><tbody>' + rows + '</tbody></table>';
+}
+
 function aarRoleHtml() {
-  aarSeedUsers();
-  var role = aarRole(aarRoleSel);
-  var users = role ? (AAR.roleUsers[role.id] || []) : [];
-  var hits = aarFindHits();
-  var hitN = hits ? Object.keys(hits).length : 0;
+  aarRoleInit();
+  var role = aarRole(aarRoleSel), chg = aarRoleChg();
+  var hits = aarFindHits(), hitN = hits ? Object.keys(hits).length : 0;
   var find = '<div class="aar-find"><div class="aar-xl-row"><input class="adm-search" id="aar-find-q" placeholder="이름 또는 사번으로 역할 찾기" value="' + aarE(aarFindQ) + '" onkeydown="if(event.key===\'Enter\')aarFindUser(this.value)">'
-    + '<button class="adm-btn" onclick="aarFindUser(document.getElementById(\'aar-find-q\').value)">🔍 사용자별 역할 조회</button>' + (aarFindQ ? '<button class="adm-btn ghost" onclick="aarFindUser(\'\')">지우기</button>' : '') + '</div>'
+    + '<button class="adm-btn" onclick="aarFindUser(document.getElementById(\'aar-find-q\').value)">사용자별 역할 조회</button>' + (aarFindQ ? '<button class="adm-btn ghost" onclick="aarFindUser(\'\')">지우기</button>' : '') + '</div>'
     + (aarFindQ ? '<div class="aar-find-res">' + (hitN ? '「' + aarE(aarFindQ) + '」 — <b>' + hitN + '개 역할</b>에 있음: ' + Object.keys(hits).map(function (rid) { return aarE(aarRole(Number(rid)).name) + '(' + aarE(hits[rid].join(', ')) + ')'; }).join(' · ') : '조회된 데이터가 없습니다.') + '</div>' : '') + '</div>';
   var left = '<div class="aar-left"><div class="adm-toolbar aas-bar"><b class="aar-h0">역할 목록</b><span class="aas-sp"></span>'
-    + (aarRoleEdit ? '<button class="adm-btn sm" onclick="aarRoleForm(\'top\')">＋ 최상위 역할 등록</button><button class="adm-btn sm" onclick="aarRoleForm(\'child\')">＋ 하위 역할 등록</button>'
-      + '<button class="adm-btn sm" onclick="aarRoleToggleEdit()">취소</button><button class="adm-btn sm pri" onclick="aarRoleSave()">저장</button>'
-      : '<button class="adm-btn sm" onclick="aarRoleToggleEdit()">수정</button>') + '</div>'
-    + find + aarTreeTable(aarRoleSel, 'aarRolePick', aarRoleEdit, hits) + '</div>';
-  var rows = users.length ? users.map(function (u, n) {
-    var hit = aarFindQ && aarFindMatch(u);
-    return '<tr' + (hit ? ' class="aar-hitrow"' : '') + '><td style="text-align:center"><input type="checkbox"' + (aarUserChk[u.emp] ? ' checked' : '') + ' onclick="aarUserChk[\'' + u.emp + '\']=this.checked"></td><td class="num adm-muted">' + (n + 1) + '</td>'
-      + '<td>' + aarE(role.name) + '</td><td>' + aarE(u.type) + '</td><td class="adm-code">' + aarE(u.emp) + '</td><td><b>' + aarE(u.name) + '</b></td><td>' + aarE(u.dept) + '</td>'
-      + '<td><button class="aar-org-btn' + (u.orgs ? '' : ' empty') + '" onclick="aarOrgPick(\'' + u.emp + '\')" title="담당 조직 지정">' + (u.orgs ? aarE(u.orgs) : '＋ 지정') + '</button></td></tr>';
-  }).join('') : '<tr><td colspan="8" class="aas-empty">' + (role ? '이 역할에 사용자가 없습니다. [＋ 구성원 추가] · [＋ 계정 추가]로 넣으세요.' : '') + '</td></tr>';
-  var right = role ? '<div class="aas-main"><div class="adm-toolbar aas-bar"><b class="aar-h0">사용자목록</b> <span class="adm-muted">' + aarE(role.name) + ' · ' + users.length + '명</span><span class="aas-sp"></span>'
-    + '<button class="adm-btn sm ghost" onclick="aarXlStub(\'목록 다운로드\')">⬇ 목록 다운로드</button><button class="adm-btn sm ghost" onclick="aarXlStub(\'엑셀 양식 다운로드\')">⬇ 엑셀 양식 다운로드</button><button class="adm-btn sm ghost" onclick="aarXlStub(\'엑셀 양식 업로드\')">⬆ 엑셀 양식 업로드</button></div>'
-    + '<div class="adm-toolbar aas-bar"><span class="aas-sp"></span><button class="adm-btn sm" onclick="aarAddUsers(\'member\')">＋ 구성원 추가</button><button class="adm-btn sm" onclick="aarAddUsers(\'user\')">＋ 계정 추가</button>'
-    + '<button class="adm-btn sm del" onclick="aarDelUsers()">삭제</button><button class="adm-btn sm pri" onclick="aarUsersSave()">사용자 목록 저장</button></div>'
-    + '<table class="adm-table aas-table"><thead><tr><th style="width:34px"></th><th class="num">No.</th><th>역할</th><th>사용자 유형</th><th>사번</th><th>이름</th><th>조직</th><th>담당 조직</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    : '<div class="aas-main aar-empty">왼쪽에서 역할을 고르면 그 역할의 사용자목록이 보입니다.</div>';
-  return '<div class="aas-split aar-split">' + left + right + '</div>'
-    + '<div class="adm-note">※ 역할은 트리로 관리합니다. [수정]을 누르면 역할 등록 · 이름 · 식별값 · 사용 여부를 고칠 수 있습니다(식별값은 중복 불가). 역할 삭제는 없고, 사용자가 있는 역할은 끌 수 없습니다(AS-IS 와 같음).<br>'
-    + '※ [＋ 구성원 추가] = HR 구성원에서(직책자만 보기 가능 — AS-IS 의 직책자 추가 · 구성원 추가를 합침), [＋ 계정 추가] = 시스템 계정에서(HR 에 없는 임시사용자 · 관리자 계정 포함 — AS-IS 의 사용자 추가). 담당 조직은 사용자목록의 담당 조직 칸을 눌러 여러 개 지정합니다.<br>'
-    + '※ 역할 목록 위 칸에 이름 · 사번을 넣고 조회하면, 그 사람이 들어 있는 역할이 표시됩니다. 사용 중인 역할에만 사용자를 넣을 수 있습니다.</div>';
+    + '<button class="adm-btn sm" onclick="aarRoleForm(\'new\')">＋ 역할 등록</button></div>'
+    + find + aarRoleTree(chg, hits) + '</div>';
+
+  var right;
+  if (!role) right = '<div class="aas-main aar-empty">왼쪽에서 역할을 고르면 그 역할의 사용자목록이 보입니다.</div>';
+  else {
+    var ro = aarSubOn, view = aarRoleUsersView(role), own = (AAR.roleUsers[role.id] || []).length;
+    var picked = Object.keys(aarUserChk).filter(function (k) { return aarUserChk[k]; });
+    var head = '<div class="adm-toolbar aas-bar"><b class="aar-h0">사용자목록</b> <span class="adm-muted">' + aarE(role.name) + (ro ? ' + 하위 역할 · ' + view.length : ' · ' + own) + '명</span><span class="aas-sp"></span>'
+      + '<label class="aar-hchk aar-sub"><input type="checkbox"' + (aarSubOn ? ' checked' : '') + ' onclick="aarSubToggle(this.checked)"> 하위 역할 포함</label>'
+      + '<span class="aar-xl-wrap"><button class="adm-btn sm" onclick="aarXlToggle()">엑셀 ▾</button>'
+      + (aarXlOpen ? '<div class="aar-xl-menu"><button onclick="aarXlStub(\'목록 다운로드\')">목록 다운로드</button><button onclick="aarXlStub(\'엑셀 양식 다운로드\')">엑셀 양식 다운로드</button><button onclick="aarXlStub(\'엑셀 양식 업로드\')">엑셀 양식 업로드</button></div>' : '') + '</span>'
+      + (ro ? '' : '<button class="adm-btn sm pri" onclick="aarAddOpen()">＋ 사용자 추가</button>') + '</div>';
+    var box = '<div class="aas-searchbox aar-ubox"><div class="aas-sf"><label>이름 · 사번</label><input class="adm-search" value="' + aarE(aarUQD.who) + '" oninput="aarUSetQ(\'who\',this.value)" onkeydown="if(event.key===\'Enter\')aarUSearch()"></div>'
+      + '<div class="aas-sf"><label>조직</label><input class="adm-search" value="' + aarE(aarUQD.org) + '" oninput="aarUSetQ(\'org\',this.value)" onkeydown="if(event.key===\'Enter\')aarUSearch()"></div>'
+      + '<div class="aas-sbtns"><button class="adm-btn" onclick="aarUReset()">초기화</button><button class="adm-btn pri" onclick="aarUSearch()">조회</button></div></div>';
+    var info = ro ? '<div class="aar-ro aar-ro-top">하위 역할 포함 보기는 <b>보기만</b> 됩니다 — 하위 역할에 든 사람까지 함께 보여 줍니다. 고치려면 끄세요.</div>'
+      : picked.length ? '<div class="aar-selbar"><b>' + picked.length + '명 선택</b><span class="aas-sp"></span><button class="adm-btn sm" onclick="aarChkClear()">선택 해제</button><button class="adm-btn sm del" onclick="aarDelUsers()">역할에서 빼기</button></div>' : '';
+    var allOn = view.length && view.every(function (x) { return aarUserChk[x.u.emp]; });
+    var rows = view.length ? view.map(function (x, n) {
+      var u = x.u, c = (chg.users[x.rid] || {})[u.emp], hit = aarFindQ && aarFindMatch(u);
+      return '<tr class="' + (c ? 'aar-chg' : '') + (u.used ? '' : ' aar-off') + (hit ? ' aar-hitrow' : '') + '">'
+        + (ro ? '' : '<td style="text-align:center"><input type="checkbox"' + (aarUserChk[u.emp] ? ' checked' : '') + ' onclick="aarUserPick(\'' + u.emp + '\',this.checked)"></td>')
+        + '<td class="num adm-muted">' + (n + 1) + '</td>'
+        + '<td class="aar-cbcol">' + aarCb(u.def ? 'on' : 'off', 'aarUserDef(\'' + u.emp + '\')', ro) + '</td>'
+        + (ro ? '<td>' + aarE(aarRole(x.rid).name) + '</td>' : '')
+        + '<td>' + aarE(u.type) + '</td><td class="adm-code">' + aarE(u.emp) + '</td>'
+        + '<td><b>' + aarE(u.name) + '</b>' + (c ? ' <span class="aar-chg-tag">● ' + (c === 'new' ? '추가' : '바뀜') + '</span>' : '') + '</td><td>' + aarE(u.dept) + '</td>'
+        + '<td>' + (ro ? aarE(aarOrgText(u.orgs) || '-')
+          : '<button class="aar-org-btn' + (u.orgs ? '' : ' empty') + '" onclick="aarOrgPick(\'' + u.emp + '\')" title="' + aarE(u.orgs || '담당 조직 지정') + '">' + (u.orgs ? aarE(aarOrgText(u.orgs)) : '＋ 조직 추가') + '</button>') + '</td>'
+        + '<td class="aar-cbcol">' + aarCb(u.used ? 'on' : 'off', 'aarUserUsed(\'' + u.emp + '\')', ro) + '</td></tr>';
+    }).join('') : '<tr><td colspan="11" class="aas-empty">' + (aarUQ.who || aarUQ.org ? '조건에 맞는 사용자가 없습니다.' : !role.used ? '미사용 역할입니다. 사용 중인 역할에만 사용자를 넣을 수 있습니다.' : '이 역할에 사용자가 없습니다. [＋ 사용자 추가]로 넣으세요.') + '</td></tr>';
+    var table = '<table class="adm-table aas-table aar-utable"><thead><tr>'
+      + (ro ? '' : '<th style="width:34px;text-align:center"><input type="checkbox"' + (allOn ? ' checked' : '') + ' onclick="aarUserPickAll(this.checked)" title="보이는 사용자 모두 선택"></th>')
+      + '<th class="num">No.</th><th class="aar-cbcol" title="대표 역할 (AS-IS 와 같은 칸 — 뜻은 현업 확인 필요)">대표</th>' + (ro ? '<th>역할</th>' : '')
+      + '<th>사용자 유형</th><th>사번</th><th>이름</th><th>조직</th><th>담당 조직</th><th class="aar-cbcol">사용</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    right = '<div class="aas-main">' + head + box + info + table + '</div>';
+  }
+  var bar = '<div class="aar-pbar' + (chg.n ? ' dirty' : '') + '"><span>' + (chg.n ? '저장하지 않은 변경 <b>' + chg.n + '건</b> <span class="adm-muted">(역할 · 사용자 합계)</span>' : '<span class="adm-muted">바뀐 것 없음</span>') + '</span><span class="aas-sp"></span>'
+    + '<button class="adm-btn"' + (chg.n ? '' : ' disabled') + ' onclick="aarRoleRevert()">되돌리기</button><button class="adm-btn pri"' + (chg.n ? '' : ' disabled') + ' onclick="aarRoleSaveAll()">저장</button></div>';
+  return '<div class="aas-split aar-split">' + left + right + '</div>' + bar
+    + '<div class="adm-note">※ 역할 등록 · 수정, 사용자 추가 · 빼기 · 대표 · 사용 · 담당 조직은 바로 저장되지 않습니다. 바뀐 줄에 ● 표시가 붙고, 아래 [저장]을 눌러야 반영됩니다(여러 역할을 고친 뒤 한 번에 저장).<br>'
+    + '※ 역할은 트리로 관리합니다. 줄에 마우스를 올리면 나오는 [수정]으로 역할명 · 식별값(중복 불가) · 사용 여부를 고칩니다. 저장한 역할은 지울 수 없고 미사용으로 정리합니다(AS-IS 와 같음). 저장 전 새 역할만 [수정] 팝업에서 지울 수 있습니다. 사용자가 있는 역할은 끌 수 없습니다.<br>'
+    + '※ [＋ 사용자 추가] — HR 구성원(직책자만 보기 가능) 또는 시스템 계정(HR 에 없는 임시사용자 · 관리자 계정 포함)에서 고릅니다. 담당 조직은 담당 조직 칸을 눌러 여러 개 지정합니다.<br>'
+    + '※ 대표 · 사용은 AS-IS 사용자목록에 있는 칸입니다(대표의 정확한 뜻은 현업 확인 필요). [하위 역할 포함]을 켜면 하위 역할 사람까지 함께 보며, 이때는 보기만 됩니다.<br>'
+    + '※ 역할 목록 위 칸에 이름 · 사번을 넣고 조회하면, 그 사람이 들어 있는 역할이 표시됩니다.</div>';
 }
 function aarRoleForm(mode, id) {
-  var sel = aarRole(mode === 'edit' ? id : aarRoleSel);
-  if (mode === 'child' && !sel) { admToast('상위 역할을 먼저 선택해 주세요.'); return; }
-  var r = mode === 'edit' ? sel : { name: '', identity: '', used: true };
-  admModal('<div class="adm-modal"><div class="adm-modal-head"><b>' + (mode === 'edit' ? '역할 수정' : '역할 등록') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="adm-form"><div class="adm-field full"><label>상위 역할</label><input readonly value="' + aarE(mode === 'top' ? '최상위' : mode === 'child' ? sel.name : (aarRole(r.parent) || { name: '최상위' }).name) + '"></div>'
-    + '<div class="adm-field"><label>역할명<span class="req">*</span></label><input id="aar-r-name" value="' + aarE(r.name) + '"></div>'
-    + '<div class="adm-field"><label>식별값<span class="req">*</span></label><input id="aar-r-id" value="' + aarE(r.identity) + '" placeholder="영문 대문자 · _"></div></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aarRoleFormSave(\'' + mode + '\',' + (id || 'null') + ')">' + (mode === 'edit' ? '수정' : '등록') + '</button></div></div>');
+  var r = mode === 'edit' ? aarRole(id) : null;
+  if (mode === 'edit' && !r) return;
+  var parentField = mode === 'edit'
+    ? '<input readonly value="' + aarE((aarRole(r.parent) || { name: '최상위' }).name) + '">'
+    : '<select id="aar-r-parent"><option value="0">최상위 (맨 위 역할)</option>' + aarTree().map(function (x) {
+      return '<option value="' + x.r.id + '"' + (aarRoleSel === x.r.id ? ' selected' : '') + '>' + new Array(x.lv + 1).join('　') + aarE(x.r.name) + ' 아래</option>';
+    }).join('') + '</select>';
+  admModal('<div class="adm-modal"><div class="adm-modal-head"><b>' + (mode === 'edit' ? '역할 수정 — ' + aarE(r.name) : '역할 등록') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="adm-form"><div class="adm-field full"><label>상위 역할</label>' + parentField + '</div>'
+    + '<div class="adm-field"><label>역할명<span class="req">*</span></label><input id="aar-r-name" value="' + aarE(r ? r.name : '') + '"></div>'
+    + '<div class="adm-field"><label>식별값<span class="req">*</span></label><input id="aar-r-id" value="' + aarE(r ? r.identity : '') + '" placeholder="영문 대문자 · _"></div>'
+    + (mode === 'edit' ? '<div class="adm-field"><label>사용 여부</label><select id="aar-r-used"><option' + (r.used ? ' selected' : '') + '>사용</option><option' + (r.used ? '' : ' selected') + '>미사용</option></select></div>' : '')
+    + (mode === 'edit' && aarRoleIsNew(r.id) ? '<div class="aar-new-note">아직 저장하지 않은 새 역할이라 지울 수 있습니다. 저장한 역할은 지울 수 없고 사용 여부를 \'미사용\'으로 바꿔 정리합니다(AS-IS 와 같음).</div>' : '')
+    + '</div><div class="adm-modal-foot">'
+    + (mode === 'edit' && aarRoleIsNew(r.id) ? '<button class="adm-btn aar-del" onclick="aarRoleDelNew(' + r.id + ')">삭제</button>' : '')
+    + '<button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aarRoleFormSave(\'' + mode + '\',' + (id || 'null') + ')">' + (mode === 'edit' ? '수정' : '등록') + '</button></div></div>');
+}
+// 저장 전 새 역할만 삭제 — 아직 권한 · 메일링리스트 등 어디에도 연결되지 않아 안전. 저장한 역할은 AS-IS 처럼 삭제 없음(미사용으로 정리)
+function aarRoleIsNew(id) { return !!AAR_SNAP && !AAR_SNAP.roles.some(function (r) { return r.id === id; }); }
+function aarRoleDelNew(id) {
+  var r = aarRole(id); if (!r || !aarRoleIsNew(id)) return;
+  if (aarKids(id).length) { admToast('하위 역할을 먼저 지워 주세요.'); return; }
+  var n = (AAR.roleUsers[id] || []).length;
+  aasConfirmAar('새 역할 삭제', '아직 저장하지 않은 새 역할 「' + aarE(r.name) + '」을(를) 지웁니다.' + (n ? '<br><span class="adm-muted">이 역할에 넣은 ' + n + '명도 함께 빠집니다.</span>' : ''), '삭제', 'aarRoleDelNewDo(' + id + ')');
+}
+function aarRoleDelNewDo(id) {
+  var r = aarRole(id); if (!r) return;
+  AAR.roles = AAR.roles.filter(function (x) { return x.id !== id; });
+  delete AAR.roleUsers[id];
+  if (aarRoleSel === id) aarRoleSel = r.parent || null;
+  aarUserChk = {}; admCloseModal(); asiteRender(); admToast('새 역할을 지웠습니다.');
 }
 function aarRoleFormSave(mode, id) {
   var name = document.getElementById('aar-r-name').value.trim(), ident = document.getElementById('aar-r-id').value.trim().toUpperCase();
   if (!name || !ident) { admToast('역할명과 식별값을 입력해 주세요.'); return; }
   var self = mode === 'edit' ? aarRole(id) : null;
   if (AAR.roles.some(function (r) { return r.identity === ident && r !== self; })) { admToast('중복된 식별자 값이 존재합니다.'); return; }
-  if (self) { self.name = name; self.identity = ident; }
-  else {
+  if (self) {
+    var used = document.getElementById('aar-r-used').value === '사용';
+    if (!used && self.used && (AAR.roleUsers[self.id] || []).length) { admToast('해당 역할의 사용자를 모두 삭제하세요.'); return; }
+    self.name = name; self.identity = ident; self.used = used;
+  } else {
     var nid = Math.max.apply(null, AAR.roles.map(function (r) { return r.id; })) + 1;
-    AAR.roles.push({ id: nid, name: name, identity: ident, used: true, parent: mode === 'child' ? aarRoleSel : 0 }); aarRoleSel = nid;
+    AAR.roles.push({ id: nid, name: name, identity: ident, used: true, parent: Number(document.getElementById('aar-r-parent').value) || 0 });
+    aarRoleSel = nid; aarUserChk = {};
   }
-  admCloseModal(); asiteRender(); admToast('역할을 ' + (self ? '수정' : '등록') + '했습니다. [저장]으로 확정하세요.');
+  admCloseModal(); asiteRender(); admToast('역할을 ' + (self ? '수정' : '등록') + '했습니다. 아래 [저장]을 눌러야 반영됩니다.');
 }
-function aarRoleSave() { aarPersist(); aarSyncRoleNames(); aarRoleEdit = false; asiteRender(); admToast('저장했습니다.'); }
-function aarXlStub(what) { admToast('목업: ' + what + '는 동작하지 않습니다.'); }
-// 사용자 넣기 — 버튼 2개
-//   · member(＋ 구성원 추가): HR 구성원에서. '직책자만 보기'로 직책 있는 사람만 — AS-IS 의 직책자 추가 · 구성원 추가(같은 처리 bindMember, 목록 범위만 다름)를 합침
-//   · user(＋ 계정 추가): 시스템 계정에서. 사용자 유형으로 거름 — AS-IS 의 사용자 추가(BaseUserSearchPopup → bindUser). HR 에 없는 임시 · 관리자 계정을 넣을 때 씀
+// 사용자 넣기 — [＋ 사용자 추가] 하나, 팝업 안 탭 2개
+//   · member(HR 구성원): '직책자만 보기'로 직책 있는 사람만 — AS-IS 의 직책자 추가 · 구성원 추가(같은 처리 bindMember, 목록 범위만 다름)를 합침
+//   · user(시스템 계정): 사용자 유형으로 거름 — AS-IS 의 사용자 추가(BaseUserSearchPopup → bindUser). HR 에 없는 임시 · 관리자 계정을 넣을 때 씀
+//   두 탭에서 고른 사람은 함께 담김
 var AAR_ACCT_TYPES = ['일반사용자', '시스템운영자', '시스템관리자', '임시사용자'];
 var aarAddKind = 'member', aarAddQV = '', aarAddPick = {}, aarAddLeader = false, aarAddType = '';
 // 시스템 계정 = 사용자 탭의 한 목록(admin-asis-user.js:ausAll — HR 구성원 + 사용자 계정 + 직접 등록 계정). 없으면 ADM.user
@@ -425,17 +566,25 @@ function aarAddSrc() {
   }
   return src.filter(function (m) { return !q || m.name.indexOf(q) >= 0 || m.emp.indexOf(q) >= 0 || (m.dept || '').indexOf(q) >= 0; });
 }
-function aarAddUsers(kind) {
+function aarAddOpen() {
   var role = aarRole(aarRoleSel);
   if (!role) { admToast('선택된 사용자 역할이 없습니다.'); return; }
   if (!role.used) { admToast('사용 중인 역할에만 사용자 등록이 가능합니다.'); return; }
-  aarAddKind = kind; aarAddQV = ''; aarAddPick = {}; aarAddLeader = false; aarAddType = '';
+  aarAddKind = 'member'; aarAddQV = ''; aarAddPick = {}; aarAddLeader = false; aarAddType = '';
+  aarAddModal();
+}
+function aarAddSetKind(k) { aarAddKind = k; aarAddQV = ''; aarAddLeader = false; aarAddType = ''; aarAddModal(); }
+function aarAddModal() {
+  var role = aarRole(aarRoleSel), kind = aarAddKind;
+  var tabs = '<div class="aar-ptabs aar-add-tabs">' + [['member', 'HR 구성원'], ['user', '시스템 계정']].map(function (t) {
+    return '<button class="aar-ptab' + (t[0] === kind ? ' on' : '') + '" onclick="aarAddSetKind(\'' + t[0] + '\')">' + t[1] + '</button>';
+  }).join('') + '</div>';
   var filter = kind === 'user'
     ? '<select class="adm-filter" onchange="aarAddSetType(this.value)"><option value="">사용자 유형 전체</option>' + AAR_ACCT_TYPES.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select>'
     : '<label class="aar-hchk aar-leader-chk"><input type="checkbox" onclick="aarAddSetLeader(this.checked)"> 직책자만 보기</label>';
   var guide = kind === 'user' ? '시스템 계정 목록입니다. HR 에 없는 임시사용자 · 관리자 계정도 여기서 넣습니다.' : 'HR 구성원 목록입니다. [직책자만 보기]를 켜면 팀원이 아닌 직책(팀장 · PM 등)만 보입니다.';
-  admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>' + (kind === 'user' ? '계정 추가' : '구성원 추가') + ' — ' + aarE(role.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aar-add-top">' + filter + '<input class="adm-search" id="aar-add-q" placeholder="이름 · 사번 · 조직 검색" oninput="aarAddFilter(this.value)"></div>'
+  admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>사용자 추가 — ' + aarE(role.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + tabs + '<div class="aar-add-top">' + filter + '<input class="adm-search" id="aar-add-q" placeholder="이름 · 사번 · 조직 검색" oninput="aarAddFilter(this.value)"></div>'
     + '<div class="aar-add-guide">' + guide + '</div>'
     + '<div class="aas-pick" id="aar-add-list"></div>'
     + '<div class="adm-modal-foot"><span class="adm-muted" id="aar-add-n" style="margin-right:auto"></span><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aarAddUsersSave()">추가</button></div></div>');
@@ -468,13 +617,13 @@ function aarAddUsersSave() {
     var a = aarAccts().find(function (x) { return x.emp === emp; });
     var m = ((typeof AAS !== 'undefined' && AAS.member) || []).find(function (x) { return x.emp === emp; });
     var base = (aarAddKind === 'user' ? a || m : m || a) || { emp: emp, name: emp, dept: '' };
-    list.push({ emp: emp, name: base.name, type: aarAcctType(emp), dept: base.dept, orgs: '' }); n++;
+    list.push({ emp: emp, name: base.name, type: aarAcctType(emp), dept: base.dept, orgs: '', used: true, def: false }); n++;
   });
-  admCloseModal(); asiteRender(); admToast(n + '명을 넣었습니다. 담당 조직은 담당 조직 칸에서 지정하고 [사용자 목록 저장]으로 확정하세요.');
+  admCloseModal(); asiteRender(); admToast(n + '명을 넣었습니다. 아래 [저장]을 눌러야 반영됩니다.');
 }
 // 담당 조직 지정 — AS-IS 처럼 사용자 줄의 담당 조직 칸을 눌러 조직을 여러 개 고름(직책자가 아니어도 지정 가능)
 function aarOrgPick(emp) {
-  var u = (AAR.roleUsers[aarRoleSel] || []).find(function (x) { return x.emp === emp; }); if (!u) return;
+  var u = aarRoleUser(emp); if (!u) return;
   var cur = (u.orgs || '').split(', ').filter(Boolean);
   var orgs = ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).filter(function (o) { return o.lv > 0; });
   admModal('<div class="adm-modal"><div class="adm-modal-head"><b>담당 조직 지정 — ' + aarE(u.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
@@ -484,20 +633,19 @@ function aarOrgPick(emp) {
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aarOrgSave(\'' + emp + '\')">적용</button></div></div>');
 }
 function aarOrgSave(emp) {
-  var u = (AAR.roleUsers[aarRoleSel] || []).find(function (x) { return x.emp === emp; }); if (!u) return;
+  var u = aarRoleUser(emp); if (!u) return;
   u.orgs = Array.prototype.slice.call(document.querySelectorAll('.aar-org-cand:checked')).map(function (el) { return el.value; }).join(', ');
-  admCloseModal(); asiteRender(); admToast('담당 조직을 바꿨습니다. [사용자 목록 저장]으로 확정하세요.');
+  admCloseModal(); asiteRender(); admToast('담당 조직을 바꿨습니다. 아래 [저장]을 눌러야 반영됩니다.');
 }
 function aarDelUsers() {
   var del = Object.keys(aarUserChk).filter(function (k) { return aarUserChk[k]; });
-  if (!del.length) { admToast('삭제할 사용자를 선택해 주세요.'); return; }
-  aasConfirmAar('사용자 삭제', '삭제 하시겠습니까?<br><span class="adm-muted">' + del.length + '명을 이 역할에서 뺍니다.</span>', '삭제', 'aarDelUsersDo()');
+  if (!del.length) { admToast('선택된 사용자가 없습니다.'); return; }
+  aasConfirmAar('역할에서 빼기', '「' + aarE(aarRole(aarRoleSel).name) + '」 역할에서 <b>' + del.length + '명</b>을 뺍니다.<br><span class="adm-muted">계정은 지워지지 않습니다. 아래 [저장]을 눌러야 반영됩니다.</span>', '빼기', 'aarDelUsersDo()');
 }
 function aarDelUsersDo() {
   AAR.roleUsers[aarRoleSel] = (AAR.roleUsers[aarRoleSel] || []).filter(function (u) { return !aarUserChk[u.emp]; });
-  aarUserChk = {}; admCloseModal(); asiteRender(); admToast('삭제했습니다.');
+  aarUserChk = {}; admCloseModal(); asiteRender(); admToast('역할에서 뺐습니다. 아래 [저장]을 눌러야 반영됩니다.');
 }
-function aarUsersSave() { aarPersist(); admToast('저장했습니다.'); }
 // 사용자별 역할 조회 — AS-IS 는 팝업, 목업은 역할 목록 위 칸에서 바로. 그 사람이 든 역할을 트리에 표시
 var aarFindQ = '';
 function aarFindMatch(u) { return u.name.indexOf(aarFindQ) >= 0 || u.emp.indexOf(aarFindQ) >= 0; }
@@ -555,6 +703,10 @@ function aarFindUser(q) {
     + '.aar-ro{margin-top:12px;padding:10px 14px;border-radius:10px;background:#f1f5f9;color:#475569;font-size:13px}'
     + '.aar-who{margin-left:8px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:1px 8px;font:inherit;font-size:12px;font-weight:600;color:#1d4ed8;cursor:pointer;opacity:0;transition:opacity .12s}.aar-ptable tr:hover .aar-who,.aar-rtable tr:hover .aar-who,.aar-who:focus{opacity:1}.aar-who:hover{background:#eff6ff;border-color:#93c5fd}'
     + '.aar-who-pop{padding:12px 20px 4px;max-height:60vh;overflow:auto}.aar-who-row{cursor:pointer}.aar-who-row:hover td{background:#f8fafc}.aar-who-row.aar-off td:first-child{color:#94a3b8}.aar-who-row:not(.aar-off) td:first-child{font-weight:700;color:#0f172a}'
+    + '.aar-selbar{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:13.5px}.aar-ro-top{margin:0 0 10px}'
+    + '.aar-xl-wrap{position:relative;display:inline-block}.aar-xl-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.12);padding:6px;min-width:170px}.aar-xl-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px;font:inherit;font-size:13.5px;cursor:pointer;color:#0f172a}.aar-xl-menu button:hover{background:#f1f5f9}'
+    + '.aar-ubox{padding:10px 12px;margin-bottom:10px}.aar-ubox .adm-search{width:170px}.aar-sub{font-size:13px;white-space:nowrap;margin-right:4px}.aar-add-tabs{padding:6px 18px 0;margin:0}'
+    + '.aar-new-note{grid-column:1/-1;font-size:12.5px;color:#64748b;background:#f8fafc;border-radius:8px;padding:8px 10px}.aar-del{margin-right:auto;color:#dc2626;border-color:#fecaca}.aar-del:hover{background:#fef2f2}'
     + '.aar-xl-pop{padding:12px 20px 4px}.aar-xl-lbl{font-size:12.5px;font-weight:800;color:#475569;margin:8px 0 6px}.aar-xl-roles{max-height:240px}.aar-xl-attrs{display:flex;gap:16px;font-size:13.5px}.aar-xl-note{font-size:12.5px;margin:12px 0 4px}'
     + '.aar-add-guide{padding:0 18px 4px;font-size:12.5px;color:#64748b}.aar-leader-chk{white-space:nowrap;font-size:13px}';
   document.head.appendChild(st);
