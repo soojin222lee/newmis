@@ -69,7 +69,7 @@ function abpDetail(key, i) {
 })();
 
 // ════════════════════════════════════════
-//  [환율] 탭 — 하루치만 보기 (admin.js 의 admTable('fx') 위에 덮어씀)
+//  [환율] 탭 — 기간 · 통화로 조회, 처음엔 최근 고시일 하루치 (admin.js 의 admTable('fx') 위에 덮어씀)
 // ════════════════════════════════════════
 // [2026.12.01] 20일 × 4통화 = 80줄을 한 번에 보여주던 표 → 기준일 하나를 골라 그날 환율(통화 4개)만 보기
 //   · AS-IS 「환율 조회」처럼 날짜를 고르고 [조회] — 처음 열면 가장 최근 고시일 (조회 조건 통일 규칙: 회색 박스 + [초기화] · [조회])
@@ -80,14 +80,31 @@ function abpDetail(key, i) {
 //   · [＋ 통화 등록] → [＋ 환율 등록]을 '○○ 기준' 줄 오른쪽으로
 //   · 등록 팝업: 통화는 드롭다운(통화명 자동) · 같은 날 같은 통화가 있으면 덮어쓸지 물어봄
 // [2026.12.01] 줄마다 있던 [수정][삭제] 없앰 → 줄을 누르면 수정 팝업(통화명 링크 모양), [삭제]는 수정 팝업 왼쪽 아래 — 고객사 · 협력사와 같은 '줄 누르면 팝업'
-var AFX = { draft: '', q: '' };          // '' = 가장 최근 고시일
+// [2026.12.01] 기준일 하나 → 기간(시작일 ~ 종료일) + 통화 — 처음엔 시작 = 종료 = 가장 최근 고시일이라 지금처럼 하루치,
+//   기간을 넓히고 통화를 고르면 그 통화의 날짜별 흐름. 칸 머리 필터 · 날짜 드롭다운은 쓰지 않음(날짜가 매일 쌓여 드롭다운이 끝없이 길어짐)
+//   · 하루: 적용일 칸 없음(표 위 'OOOO-OO-OO 기준') / 기간 + 통화 전체: 날짜마다 묶음 줄 / 기간 + 통화 하나: 적용일 칸
+var AFX = { from: '', to: '', cur: '' }, AFX_D = { from: '', to: '', cur: '' };   // 적용된 조건 / 입력 중 ('' = 가장 최근 고시일 · 전체)
 function afxLatest() {
   return (ADM.fx || []).reduce(function (m, r) { return r.apply > m ? r.apply : m; }, '');
 }
-function afxDate() { return AFX.q || afxLatest(); }
-function afxSetDraft(v) { AFX.draft = v; }
-function afxSearch() { AFX.q = AFX.draft; asiteRender(); }
-function afxReset() { AFX.draft = ''; AFX.q = ''; asiteRender(); }
+function afxRange() {
+  var f = AFX.from || afxLatest(), t = AFX.to || f;
+  return f <= t ? [f, t] : [t, f];
+}
+function afxDate() { return afxRange()[1]; }   // 등록 팝업 기본 적용일 = 보고 있는 기간의 끝 날짜
+function afxSetDraft(k, v) { AFX_D[k] = v; }
+function afxSearch() {
+  if (AFX_D.from && AFX_D.to && AFX_D.from > AFX_D.to) { var x = AFX_D.from; AFX_D.from = AFX_D.to; AFX_D.to = x; admToast('시작일이 종료일보다 늦어 서로 바꿨습니다.'); }
+  AFX = JSON.parse(JSON.stringify(AFX_D)); asiteRender();
+}
+function afxReset() { AFX = { from: '', to: '', cur: '' }; AFX_D = { from: '', to: '', cur: '' }; asiteRender(); }
+// 등록 · 수정한 줄이 지금 조건 밖이면 그 날짜 하루치로 넘어가 바로 보이게
+function afxShow(apply, cur) {
+  var r = afxRange();
+  if (apply < r[0] || apply > r[1]) { AFX.from = AFX.to = AFX_D.from = AFX_D.to = apply; }
+  if (AFX.cur && AFX.cur !== cur) { AFX.cur = AFX_D.cur = ''; }
+}
+function afxDow(d) { var t = new Date(d + 'T00:00:00'); return isNaN(t) ? '' : '일월화수목금토'.charAt(t.getDay()); }
 
 (function afxSchema() {
   if (typeof ADM_SCHEMA === 'undefined' || !ADM_SCHEMA.fx) return;
@@ -105,7 +122,7 @@ function afxReset() { AFX.draft = ''; AFX.q = ''; asiteRender(); }
   sc.note = '※ 등록 · 수정 · 삭제는 누르는 즉시 반영됩니다. 따로 저장할 필요가 없습니다.<br>※ 매매기준율은 외화 포함 계약 · 경비 환산에 사용됩니다.';
   if (typeof ADMIN_SECTIONS !== 'undefined') {
     var sec = ADMIN_SECTIONS.find(function (s) { return s.key === 'fx'; });
-    if (sec) sec.desc = '기준일을 골라 그날 통화별 매매기준율을 봅니다.';
+    if (sec) sec.desc = '기간 · 통화를 골라 매매기준율을 봅니다. 처음 열면 가장 최근 고시일 하루치입니다.';
   }
 })();
 
@@ -118,13 +135,14 @@ function afxCurList() {
 function afxCurName(cur) { var c = afxCurList().find(function (x) { return x[0] === cur; }); return c ? c[1] : ''; }
 function afxCurPick(cur) { var el = document.getElementById('adm-f-name'); if (el) el.value = afxCurName(cur); }
 
-// 표에는 고른 날짜의 줄만 (원본 인덱스 i 는 그대로 — 수정 · 삭제가 맞는 줄을 가리킴)
+// 표에는 고른 기간 · 통화의 줄만, 최근 날짜부터 · 날짜 안에선 통화 순서대로 (원본 인덱스 i 는 그대로 — 수정 · 삭제가 맞는 줄을 가리킴)
 var afxFilteredBefore = admFilteredRows;
 admFilteredRows = function (key) {
   var rows = afxFilteredBefore(key);
   if (key !== 'fx') return rows;
-  var d = afxDate();
-  return rows.filter(function (x) { return x.r.apply === d; });
+  var r = afxRange(), order = afxCurList().map(function (c) { return c[0]; });
+  return rows.filter(function (x) { return x.r.apply >= r[0] && x.r.apply <= r[1] && (!AFX.cur || x.r.cur === AFX.cur); })
+    .sort(function (a, b) { return a.r.apply !== b.r.apply ? (a.r.apply < b.r.apply ? 1 : -1) : order.indexOf(a.r.cur) - order.indexOf(b.r.cur); });
 };
 
 // 등록 팝업: 적용일 = 지금 보는 날짜, 통화 = 그날 아직 없는 첫 통화(통화명 자동)
@@ -172,7 +190,7 @@ admSaveForm = function (key, idx) {
       return;
     }
   }
-  if (apply) { AFX.draft = apply; AFX.q = apply; }
+  if (apply) afxShow(apply, cur);
   return afxSaveFormBefore(key, idx);
 };
 function afxOverwrite() {
@@ -180,7 +198,7 @@ function afxOverwrite() {
   var row = ADM.fx[p.j];
   row.rate = p.rate;
   if (p.idx != null && p.idx !== p.j) ADM.fx.splice(p.idx, 1);   // 다른 줄을 고치다 겹친 경우 — 그 줄은 합쳐서 없앰
-  AFX.draft = row.apply; AFX.q = row.apply; AFX_PENDING = null;
+  afxShow(row.apply, row.cur); AFX_PENDING = null;
   admPersist(); admCloseModal(); asiteRender();
   admToast('환율 수정됨');
 }
@@ -188,26 +206,37 @@ function afxOverwrite() {
 var afxBodyBefore = admSectionBody;
 admSectionBody = function (key) {
   if (key !== 'fx') return afxBodyBefore(key);
-  var d = afxDate(), latest = afxLatest(), n = admFilteredRows('fx').length;
-  var box = '<div class="aas-searchbox"><div class="aas-sf"><label>기준일</label>'
-    + '<input type="date" class="adm-search afx-date" value="' + admEsc(AFX.draft || d) + '" onchange="afxSetDraft(this.value)" onkeydown="if(event.key===\'Enter\'){afxSetDraft(this.value);afxSearch()}"></div>'
+  var rg = afxRange(), one = rg[0] === rg[1], latest = afxLatest(), list = admFilteredRows('fx'), n = list.length;
+  var dateIn = function (k, v) { return '<input type="date" class="adm-search afx-date" value="' + admEsc(v) + '" onchange="afxSetDraft(\'' + k + '\',this.value)" onkeydown="if(event.key===\'Enter\'){afxSetDraft(\'' + k + '\',this.value);afxSearch()}">'; };
+  var box = '<div class="aas-searchbox"><div class="aas-sf"><label>기준일</label><div class="afx-range">'
+    + dateIn('from', AFX_D.from || rg[0]) + '<span class="afx-tilde">~</span>' + dateIn('to', AFX_D.to || AFX_D.from || rg[1]) + '</div></div>'
+    + '<div class="aas-sf"><label>통화</label><select class="adm-filter" onchange="afxSetDraft(\'cur\',this.value)"><option value="">전체</option>'
+    + afxCurList().map(function (c) { return '<option value="' + c[0] + '"' + (AFX_D.cur === c[0] ? ' selected' : '') + '>' + c[0] + ' · ' + admEsc(c[1]) + '</option>'; }).join('') + '</select></div>'
     + '<span class="afx-latest">가장 최근 고시일 <b>' + admEsc(latest || '-') + '</b></span>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="afxReset()">초기화</button>'
     + '<button class="adm-btn pri" onclick="afxSearch()">조회</button></div></div>';
   // 표는 여기서 직접 그림 — 공통 admTable 의 도구줄([＋ 등록] · [저장] · 건수)과 줄마다 [수정][삭제] 칸을 뺌
-  //   줄을 누르면 수정 팝업(admOpenForm), [삭제]는 그 팝업 안에 · '○○ 기준' 줄에 건수 · [＋ 환율 등록]
+  //   줄을 누르면 수정 팝업(admOpenForm), [삭제]는 그 팝업 안에 · 표 위 제목 줄에 건수 · [＋ 환율 등록]
   var sc = ADM_SCHEMA.fx;
-  var heads = sc.cols.map(function (c) { return '<th class="' + (c.align === 'num' ? 'num' : '') + '">' + c.label + '</th>'; }).join('');
-  var body = n ? admFilteredRows('fx').map(function (x) {
-    return '<tr class="afx-row" tabindex="0" title="눌러서 수정 · 삭제" onclick="admOpenForm(\'fx\',' + x.i + ')" onkeydown="if(event.key===\'Enter\')admOpenForm(\'fx\',' + x.i + ')">'
-      + sc.cols.map(function (c) { return '<td class="' + (c.align === 'num' ? 'num' : '') + '">' + admCell(c, x.r) + '</td>'; }).join('') + '</tr>';
-  }).join('') : '<tr><td colspan="' + sc.cols.length + '" style="text-align:center;color:#94a3b8;padding:22px">'
-    + admEsc(d) + ' 에는 고시된 환율이 없습니다. 주말 · 공휴일에는 고시되지 않습니다.'
+  var showDate = !one && !!AFX.cur, group = !one && !AFX.cur;
+  var cols = (showDate ? [{ k: 'apply', label: '적용일', fmt: function (v) { return admEsc(v) + ' <span class="adm-muted">(' + afxDow(v) + ')</span>'; } }] : []).concat(sc.cols);
+  var heads = cols.map(function (c) { return '<th class="' + (c.align === 'num' ? 'num' : '') + '">' + c.label + '</th>'; }).join('');
+  var lastD = null;
+  var body = n ? list.map(function (x) {
+    var g = '';
+    if (group && x.r.apply !== lastD) { lastD = x.r.apply; g = '<tr class="afx-grp"><td colspan="' + cols.length + '">' + admEsc(lastD) + ' <span class="adm-muted">(' + afxDow(lastD) + ')</span>' + (lastD === latest ? ' <span class="afx-new">최신</span>' : '') + '</td></tr>'; }
+    return g + '<tr class="afx-row" tabindex="0" title="눌러서 수정 · 삭제" onclick="admOpenForm(\'fx\',' + x.i + ')" onkeydown="if(event.key===\'Enter\')admOpenForm(\'fx\',' + x.i + ')">'
+      + cols.map(function (c) { return '<td class="' + (c.align === 'num' ? 'num' : '') + '">' + admCell(c, x.r) + '</td>'; }).join('') + '</tr>';
+  }).join('') : '<tr><td colspan="' + cols.length + '" style="text-align:center;color:#94a3b8;padding:22px">'
+    + (one ? admEsc(rg[0]) + ' 에는 고시된 환율이 없습니다. 주말 · 공휴일에는 고시되지 않습니다.' : admEsc(rg[0]) + ' ~ ' + admEsc(rg[1]) + ' 기간에 조건에 맞는 환율이 없습니다.')
     + (latest ? '<br><button class="adm-btn sm" style="margin-top:8px" onclick="afxReset()">가장 최근 고시일(' + admEsc(latest) + ') 보기</button>' : '') + '</td></tr>';
   var html = '<table class="adm-table afx-table"><thead><tr>' + heads + '</tr></thead><tbody id="adm-tbody-fx">' + body + '</tbody></table>'
     + (sc.note ? '<div class="adm-note">' + sc.note + '</div>' : '');
-  var head = '<div class="afx-day"><span>' + admEsc(d) + ' 기준' + (d === latest ? ' <span class="afx-new">최신</span>' : '') + '</span>'
-    + '<span class="afx-cnt">' + n + '개 통화</span>'
+  var days = {}; list.forEach(function (x) { days[x.r.apply] = 1; });
+  var title = one ? admEsc(rg[0]) + ' 기준' + (rg[0] === latest ? ' <span class="afx-new">최신</span>' : '')
+    : admEsc(rg[0]) + ' ~ ' + admEsc(rg[1]) + (AFX.cur ? ' · ' + admEsc(AFX.cur) + ' ' + admEsc(afxCurName(AFX.cur)) : '');
+  var cnt = one ? n + '개 통화' : Object.keys(days).length + '일 · ' + n + '건';
+  var head = '<div class="afx-day"><span>' + title + '</span><span class="afx-cnt">' + cnt + '</span>'
     + '<button class="adm-btn pri" onclick="admOpenForm(\'fx\',null)">＋ 환율 등록</button></div>';
   return box + head + html;
 };
@@ -216,7 +245,8 @@ admSectionBody = function (key) {
   if (document.getElementById('afx-style')) return;
   var s = document.createElement('style');
   s.id = 'afx-style';
-  s.textContent = '.afx-date{width:170px}'
+  s.textContent = '.afx-date{width:160px}.afx-range{display:flex;align-items:center;gap:6px}.afx-tilde{color:#64748b}'
+    + '.afx-table tr.afx-grp td{background:#f1f5f9;font-weight:700;color:#0f172a;font-size:13.5px;padding-top:7px;padding-bottom:7px}'
     + '.afx-latest{align-self:flex-end;padding-bottom:9px;font-size:13px;color:#64748b}.afx-latest b{color:#334155}'
     + '.afx-day{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:15px;font-weight:700;color:#0f172a}.afx-day .adm-btn{margin-left:auto}.afx-cnt{font-size:13px;font-weight:600;color:#64748b}'
     + '.afx-table tbody tr.afx-row{cursor:pointer}.afx-table tbody tr.afx-row:hover td{background:#f8fafc}.afx-table tbody tr.afx-row:focus{outline:2px solid #93c5fd;outline-offset:-2px}.afx-table tbody tr.afx-row:hover .abp-name{text-decoration-color:#1d4ed8}.afx-table tbody tr.afx-row:hover .abp-name::after{content:" ›";font-weight:700}.afx-table th:first-child{width:140px}.afx-del{margin-right:auto;color:#dc2626;border-color:#fecaca}.afx-del:hover{background:#fef2f2}'
