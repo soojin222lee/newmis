@@ -29,8 +29,8 @@ var AMG_GROUPS = [
   { key: 'bp',      icon: '🤝', title: '거래처 · 환율 조회', group: 'master', tabs: ['client', 'partner', 'fx'],
     desc: 'ERP · 구매 시스템에서 받는 고객사 · 협력사 · 환율을 조회합니다.' },
   { key: 'apvline', icon: '🧾', title: '결재라인 관리',   group: 'master', tabs: ['apvline'] },
-  { key: 'perm',    icon: '🔑', title: '권한 관리',       group: 'access', tabs: ['perm', 'role', 'ip'],
-    desc: '역할마다 메뉴 · 화면 · 프로그램 허용여부, 역할별 사용자, 운영모드 접속 허용 IP를 관리합니다.' },
+  { key: 'perm',    icon: '🔑', title: '권한 관리',       group: 'access', tabs: ['role', 'perm', 'ip'],   // [2026.12.01] 권한 그룹(만들기 + 사람) → 허용 설정 → IP 순서
+    desc: '권한 그룹을 만들어 사람을 넣고, 그룹마다 메뉴 · 화면 · 프로그램을 허용하며, 운영모드 접속 허용 IP를 관리합니다.' },
   { key: 'menu',    icon: '🗂', title: '메뉴 · 화면 관리', group: 'ops',    tabs: ['menu', 'page'],
     desc: '메뉴 노출 · 순서와 메뉴가 연결하는 화면(페이지)을 관리합니다.' },
   // [2026.11.30 4차] 메일 관련 3개(메일링리스트 · 메일 템플릿 · 발송 현황)를 「메일 관리」로 따로 뺌 · 운영 알림은 단독
@@ -56,7 +56,7 @@ var AMG_SUB = {
   org:    { title: '조직도',  desc: '본부 · 사업부 · 팀 조직 구조를 조회합니다.', src: 'HR 조직 마스터 연동 (조회 전용)' },
   user:   { title: '사용자', desc: 'HR 구성원과 임시사용자를 한 목록으로 보고, HR 에 없는 사람을 임시사용자로 등록합니다.', src: 'HR 인사 마스터 연동 + 관리자 직접 등록(임시사용자)' }, sgna: { title: 'SG&A 조직' },
   code:   { title: '공통코드' }, acct: { title: '계정과목' }, price: { title: 'P단가' }, fx: { title: '환율' }, closedate: { title: '회계결산일자' },
-  client: { title: '고객사' }, partner: { title: '협력사' }, perm: { title: '권한 관리' }, role: { title: '사용자 역할' }, ip: { title: 'IP접근제어' },
+  client: { title: '고객사' }, partner: { title: '협력사' }, perm: { title: '허용 설정' }, role: { title: '권한 그룹' }, ip: { title: 'IP접근제어' },
   menu:   { title: '메뉴' }, page: { title: '화면' }, notify: { title: '운영 알림', desc: '운영 이벤트별 알림 채널 · 수신 대상 · 사용여부를 설정합니다.' }, mailing: { title: '메일링리스트' }, mailtpl: { title: '메일 템플릿' }, mail: { title: '발송 현황' },
   log:    { title: '로그 · 이력' }, integ: { title: '외부 연동' }, batch: { title: '배치 / 스케줄' }, file: { title: '첨부파일' },
 };

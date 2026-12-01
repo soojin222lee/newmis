@@ -17,7 +17,7 @@
 // ── 선택지(AS-IS Mailing.ts) ──
 var AMS_SVC = ['기반', '수주', '플랫폼', '손익추정', '투자', 'Data Insight', 'UI/UX'];
 var AMS_SEND = ['이벤트 수신 시', '수동'];
-var AMS_RCV = ['개인', '사용자 역할'];   // [2026.11.27] 사용자 그룹은 쓰지 않아 제외
+var AMS_RCV = ['개인', '권한 그룹'];   // [2026.11.27] 사용자 그룹은 쓰지 않아 제외
 // 연결 이벤트(AS-IS 는 서버 업무 이벤트 목록 skcc-mis-bizevents) — 목업 이벤트
 var AMS_EVENTS = ['예산 승인요청 도착', '예산 승인완료', '예산 반려', '프로젝트 종료 임박', 'ERP 전송 실패', '월마감 인건비 반영', 'P단가 변경', '권한 변경'];
 
@@ -30,11 +30,11 @@ var AMS_DEF = {
     { id: 'T-101', title: '[안내] ${마감월} 인건비 실적 생성 완료', date: '2026-10-28', body: '${마감월} 월마감 인건비 실적이 생성되었습니다.' },
   ],
   mailing: [
-    { id: 'ML-21', svc: '수주', title: '실행예산 결재요청 알림',   event: '예산 승인요청 도착', rcvType: '사용자 역할', rcvDetail: '팀장',            rcv: '',              key: 'BUDGET_APPROVAL', tpl: 'T-105', page: '실행예산 원가조정', send: '이벤트 수신 시' },
+    { id: 'ML-21', svc: '수주', title: '실행예산 결재요청 알림',   event: '예산 승인요청 도착', rcvType: '권한 그룹', rcvDetail: '팀장',            rcv: '',              key: 'BUDGET_APPROVAL', tpl: 'T-105', page: '실행예산 원가조정', send: '이벤트 수신 시' },
     { id: 'ML-20', svc: '수주', title: '실행예산 승인완료 통지',   event: '예산 승인완료',     rcvType: '개인',        rcvDetail: '',                rcv: '21043,21055',   key: 'BUDGET_DONE',     tpl: 'T-104', page: '실행예산 원가현황', send: '이벤트 수신 시' },
-    { id: 'ML-19', svc: '수주', title: '프로젝트 종료 30일 전 안내', event: '프로젝트 종료 임박', rcvType: '사용자 역할', rcvDetail: 'PM',              rcv: '',              key: 'PJT_CLOSE_D30',   tpl: 'T-103', page: '프로젝트 현황',     send: '이벤트 수신 시' },
-    { id: 'ML-18', svc: '기반', title: 'ERP 전송 실패 경보',       event: 'ERP 전송 실패',     rcvType: '사용자 역할', rcvDetail: '시스템관리자',     rcv: '',              key: 'ERP_FAIL',        tpl: 'T-102', page: '',                  send: '이벤트 수신 시' },
-    { id: 'ML-17', svc: '수주', title: '월마감 인건비 반영 안내(수동)', event: '월마감 인건비 반영', rcvType: '사용자 역할', rcvDetail: '담당자',          rcv: '',            key: 'MONTH_CLOSE_LABOR', tpl: 'T-101', page: '실행예산 원가현황', send: '수동' },
+    { id: 'ML-19', svc: '수주', title: '프로젝트 종료 30일 전 안내', event: '프로젝트 종료 임박', rcvType: '권한 그룹', rcvDetail: 'PM',              rcv: '',              key: 'PJT_CLOSE_D30',   tpl: 'T-103', page: '프로젝트 현황',     send: '이벤트 수신 시' },
+    { id: 'ML-18', svc: '기반', title: 'ERP 전송 실패 경보',       event: 'ERP 전송 실패',     rcvType: '권한 그룹', rcvDetail: '시스템관리자',     rcv: '',              key: 'ERP_FAIL',        tpl: 'T-102', page: '',                  send: '이벤트 수신 시' },
+    { id: 'ML-17', svc: '수주', title: '월마감 인건비 반영 안내(수동)', event: '월마감 인건비 반영', rcvType: '권한 그룹', rcvDetail: '담당자',          rcv: '',            key: 'MONTH_CLOSE_LABOR', tpl: 'T-101', page: '실행예산 원가현황', send: '수동' },
   ],
 };
 var AMS_KEY = 'budgetai.admin.asismail.v1';
@@ -45,9 +45,10 @@ var AMS = {};
   Object.keys(AMS_DEF).forEach(function (k) { AMS[k] = s[k] != null ? s[k] : JSON.parse(JSON.stringify(AMS_DEF[k])); });
   // [2026.11.27] 사용자 그룹 수신자유형 제외 — 예전에 저장된 줄은 기본 데이터의 수신자로 되돌리고, 없으면 역할 미지정으로
   (AMS.mailing || []).forEach(function (r) {
+    if (r.rcvType === '사용자 역할') r.rcvType = '권한 그룹';   // [2026.12.01] 화면 말 '사용자 역할' → '권한 그룹' — 예전에 저장된 값도 바꿈
     if (r.rcvType !== '사용자 그룹') return;
     var d = AMS_DEF.mailing.find(function (x) { return x.id === r.id; });
-    r.rcvType = '사용자 역할'; r.rcvDetail = d && d.rcvType === '사용자 역할' ? d.rcvDetail : '';
+    r.rcvType = '권한 그룹'; r.rcvDetail = d && d.rcvType === '권한 그룹' ? d.rcvDetail : '';
   });
 })();
 function amsPersist() { try { localStorage.setItem(AMS_KEY, JSON.stringify(AMS)); } catch (e) {} }
@@ -105,7 +106,7 @@ function amsMailingHtml() {
     + '<button class="adm-btn" onclick="amsSave(\'메일링리스트\')">저장</button><button class="adm-btn pri" onclick="amsMailingForm(null)">＋ 메일링 등록</button></div>'
     + '<div class="aas-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr>' + head.map(function (h) { return '<th' + (h === '관리' ? ' class="ams-stick"' : '') + '>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
     + '<div class="adm-note">※ 연결 이벤트가 생기면(발송형식 = 이벤트 수신 시) 템플릿으로 메일을 만들어 수신자에게 자동 발송합니다. 발송형식 = 수동 은 [전송]을 눌러 보냅니다.<br>'
-    + '※ 수신자는 수신자유형에 따라 개인(사람 여러 명) · 사용자 역할(권한 관리 > 사용자 역할) 중 하나로 지정합니다. 발송 결과 확인 · 재발송은 [발송 현황] 탭에서 합니다.</div>';
+    + '※ 수신자는 수신자유형에 따라 개인(사람 여러 명) · 권한 그룹(권한 관리 > 권한 그룹) 중 하나로 지정합니다. 발송 결과 확인 · 재발송은 [발송 현황] 탭에서 합니다.</div>';
 }
 function amsSave(noun) { amsPersist(); admToast(noun + ' 변경 내용을 저장했습니다.'); }
 
@@ -122,13 +123,13 @@ function amsRcvField(type, r) {
     }).join('') + '</div>';
   }
   if (type === '사용자 그룹') return amsSel('ams-f-rcvDetail', amsGroups().map(function (g) { return g.name; }), r.rcvDetail, '사용자 그룹 선택');
-  return amsSel('ams-f-rcvDetail', amsRoles(), r.rcvDetail, '사용자 역할 선택');
+  return amsSel('ams-f-rcvDetail', amsRoles(), r.rcvDetail, '권한 그룹 선택');
 }
 function amsRcvTypeChange(i) {
   var t = document.getElementById('ams-f-rcvType').value;
   var r = i != null ? AMS.mailing[i] : {};
   document.getElementById('ams-rcv-box').innerHTML = amsRcvField(t, r.rcvType === t ? r : {});
-  document.getElementById('ams-rcv-lbl').textContent = t === '개인' ? '수신자 (여러 명 선택)' : t === '사용자 그룹' ? '수신자유형상세 (사용자 그룹)' : '수신자유형상세 (사용자 역할)';
+  document.getElementById('ams-rcv-lbl').textContent = t === '개인' ? '수신자 (여러 명 선택)' : t === '사용자 그룹' ? '수신자유형상세 (사용자 그룹)' : '수신자유형상세 (권한 그룹)';
 }
 function amsMailingForm(i) {
   i = (i == null || i === 'null') ? null : Number(i);
@@ -151,7 +152,7 @@ function amsMailingForm(i) {
 function amsRcvCheck(o) {
   if (o.rcvType === '개인' && !o.rcv) return '수신자 정보를 선택해 주세요.';
   if (o.rcvType === '사용자 그룹' && !o.rcvDetail) return '사용자 그룹 정보를 선택해 주세요.';
-  if (o.rcvType === '사용자 역할' && !o.rcvDetail) return '사용자 역할 정보를 선택해 주세요.';
+  if (o.rcvType === '권한 그룹' && !o.rcvDetail) return '권한 그룹 정보를 선택해 주세요.';
   return '';
 }
 function amsMailingSave(i) {

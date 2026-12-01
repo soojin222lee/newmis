@@ -12,7 +12,7 @@
 // 목업에서 더한 것: 왼쪽 조직 트리(구성원 조회에서 옮김) · 직위 · 직책 · 역할(사용자 역할) · 출처 · 상태 칸
 // admin.js(수진)의 사용자 화면(admTable('user'))은 고치지 않고 'user' 키를 이 화면으로 덮는다. 계정 데이터(ADM.user)는 그대로 읽는다.
 
-var AUS_TYPES = ['일반사용자', '시스템운영자', '시스템관리자', '임시사용자'];   // 계정 데이터의 유형(사용자 역할 탭 [＋ 사용자 추가] 시스템 계정 거르기에서 씀) — 사용자 탭 화면에는 안 보임
+var AUS_TYPES = ['일반사용자', '시스템운영자', '시스템관리자', '임시사용자'];   // 계정 데이터의 유형(권한 그룹 탭 [＋ 사용자 추가] 시스템 계정 거르기에서 씀) — 사용자 탭 화면에는 안 보임
 var AUS_DEF = {
   // 관리자가 직접 만든 계정(HR 에 없음)
   accts: [
@@ -125,9 +125,9 @@ function ausHtml() {
     + '<div class="aas-split"><div class="aas-side"><div class="aas-side-h">조직</div>' + orgs + '</div>'
     + '<div class="aas-main"><div class="adm-toolbar aas-bar"><span class="adm-muted">' + list.length + '명</span><span class="aas-sp"></span>'
     + '<button class="adm-btn" onclick="ausEditStart(false)">수정</button><button class="adm-btn pri" onclick="ausEditStart(true)">＋ 임시사용자 등록</button></div>'
-    + '<div class="aas-scroll aus-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr><th class="num">No.</th><th>사번</th><th>이름</th><th>조직</th><th>직위 · 직책</th><th>이메일</th><th>연락처</th><th>역할</th><th>구분</th></tr></thead><tbody>' + body + '</tbody></table></div></div></div>'
+    + '<div class="aas-scroll aus-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr><th class="num">No.</th><th>사번</th><th>이름</th><th>조직</th><th>직위 · 직책</th><th>이메일</th><th>연락처</th><th>권한 그룹</th><th>구분</th></tr></thead><tbody>' + body + '</tbody></table></div></div></div>'
     + '<div class="adm-note">※ HR 구성원과 임시사용자를 한 목록으로 봅니다. HR = 인사 마스터 연동(입 · 퇴사 · 소속 · 직위 · 직책 · 연락처는 HR 에서 반영, 여기서 고치지 않음), 임시사용자 = HR 에 없는 사람을 여기서 직접 등록한 계정.<br>'
-    + '※ 관리자 같은 권한은 [권한 관리 > 사용자 역할]에서 역할로 넣습니다. [수정]을 누르면 임시사용자만 그 자리에서 고칠 수 있습니다. 조건은 [조회] 또는 Enter 로 적용됩니다.</div>';
+    + '※ 관리자 같은 권한은 [권한 관리 > 권한 그룹]에서 그룹에 넣어 줍니다. [수정]을 누르면 임시사용자만 그 자리에서 고칠 수 있습니다. 조건은 [조회] 또는 Enter 로 적용됩니다.</div>';
 }
 
 // ── 수정 모드 (임시사용자만, 목록에서 바로) ──
@@ -216,7 +216,7 @@ function ausEditHtml() {
     + '<button class="adm-btn" onclick="ausEdAdd()">＋ 행 추가</button><button class="adm-btn" onclick="ausEdCancel()">취소</button><button class="adm-btn pri" onclick="ausEdSave()">저장</button></div>'
     + '<div class="aas-scroll aus-scroll"><table class="adm-table aas-table aus-edtable"><thead><tr><th>사번 <span class="req">*</span></th><th>이름 <span class="req">*</span></th><th>조직</th><th>직위</th><th>직책</th><th>이메일 <span class="req">*</span></th><th>연락처</th><th>상태</th><th>비밀번호</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     + '<div class="adm-note">※ 사번이 그대로 Login ID(사번@skcc.com)가 되며, 등록 뒤에는 사번을 바꿀 수 없습니다. 이름 · 이메일은 필수, 조직 · 직위 · 직책 · 연락처는 선택입니다.<br>'
-    + '※ 새 줄의 비밀번호는 영문 · 숫자 · 특수문자(! @ # $ % ^ * + = -)를 모두 넣어 8자 이상입니다(AS-IS 규칙). [삭제]는 \'삭제 예정\'으로 표시되고 [저장]할 때 지워지며, 들어 있던 역할에서도 빠집니다. 역할은 [권한 관리 > 사용자 역할]에서 넣습니다.</div>';
+    + '※ 새 줄의 비밀번호는 영문 · 숫자 · 특수문자(! @ # $ % ^ * + = -)를 모두 넣어 8자 이상입니다(AS-IS 규칙). [삭제]는 \'삭제 예정\'으로 표시되고 [저장]할 때 지워지며, 들어 있던 권한 그룹에서도 빠집니다. 권한 그룹은 [권한 관리 > 권한 그룹]에서 넣습니다.</div>';
 }
 function ausDel(emp) {
   AUS.accts = AUS.accts.filter(function (x) { return x.emp !== emp; });

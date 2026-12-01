@@ -12,6 +12,7 @@
 # [2026.12.01 남주] 고치는 곳을 상세 팝업 [수정] 하나로 — 목록 [수정] 모드 없앰, 사용자 유형(모든 사용자)도 상세 [수정]에서. 등록 팝업의 구성원 검색 뺌(HR 구성원은 이미 목록에 있음)
 # [2026.12.01 남주] 다시 정리 — 사용자 유형 구분 뺌(관리자 같은 권한은 권한 관리 > 사용자 역할에서), 구분은 HR / 임시사용자만 · 고칠 수 있는 건 임시사용자뿐 ·
 #   상세 · 등록 · 확인 팝업 모두 없앰 → 목록 [수정]에서 임시사용자 줄을 그 자리에서 고치고 [저장], [＋ 임시사용자 등록] = 수정 모드 + 빈 줄. 연락처 · 직위 · 직책은 선택 입력
+# [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹', 권한 관리 메뉴의 탭 [사용자 역할] → [권한 그룹] · [권한 관리] → [허용 설정] (탭 순서: 권한 그룹 → 허용 설정 → IP접근제어). 데이터 · 코드 이름(Role · identity · aarRole*)은 그대로
 
 screen:
   id: s-admin-user
@@ -25,17 +26,17 @@ screen:
     - public/js/admin-asis-user.js    # 렌더 · 핸들러 · 직접 등록 계정(AUS_DEF.accts) · 전용 CSS(.aus-*) — admin.js 의 사용자 표를 'user' 키로 덮음
     - public/js/admin.js              # 사용자 계정(ADM.user — 이메일 · 연락처 · 상태 · 최근 접속) — 수정하지 않음
     - public/js/admin-asis.js         # HR 구성원(AAS.member — 직위 · 직책 · 조직) · 조직 트리(AAS.memberOrg)
-    - public/js/admin-asis-role.js    # 역할 칸(AAR.roleUsers — 권한 관리 > 사용자 역할)
+    - public/js/admin-asis-role.js    # 권한 그룹 칸(AAR.roleUsers — 권한 관리 > 권한 그룹)
   purpose: >
     HR 구성원과 임시사용자를 한 목록으로 보고, HR 에 없는 사람을 임시사용자로 등록 · 수정 · 삭제한다.
-    관리자 같은 권한은 이 화면이 아니라 [권한 관리 > 사용자 역할]에서 역할로 준다.
+    관리자 같은 권한은 이 화면이 아니라 [권한 관리 > 권한 그룹]에서 권한 그룹으로 준다.
   asis_diff: >
-    [2026.12.01] AS-IS 사용자 유형(일반사용자 · 시스템운영자 · 시스템관리자 · 임시사용자) 칸 · 조회 조건 · 등록 선택지를 뺌 — 구분은 HR / 임시사용자만, 권한은 사용자 역할에서.
+    [2026.12.01] AS-IS 사용자 유형(일반사용자 · 시스템운영자 · 시스템관리자 · 임시사용자) 칸 · 조회 조건 · 등록 선택지를 뺌 — 구분은 HR / 임시사용자만, 권한은 권한 그룹에서.
     AS-IS 등록 · 상세 팝업 대신 목록 [수정] 모드에서 그 자리 입력(AS-IS setEditFlag 처럼), 새 임시사용자는 빈 줄로. 연락처 · 직위 · 직책 입력칸을 더함(선택).
-    AS-IS 목록 칸(사용자 유형 · 사번 · 이름 · 조직 · 이메일 · 상세조회)에 직위 · 직책(구성원 조회에서) · 역할 · 출처 · 상태를 더함.
+    AS-IS 목록 칸(사용자 유형 · 사번 · 이름 · 조직 · 이메일 · 상세조회)에 직위 · 직책(구성원 조회에서) · 권한 그룹 · 출처 · 상태를 더함.
     구성원 조회의 왼쪽 조직 트리를 옮김. 조회 조건에 출처를 더함.
     AS-IS 의 줄마다 [상세조회] 버튼 대신 줄을 누르면 상세가 열림.
-    상세 팝업에 계정 정보(사용자 유형 · Login ID · 역할 · 상태 · 최근 접속)와 활성/비활성 변경을 더함.
+    상세 팝업에 계정 정보(사용자 유형 · Login ID · 권한 그룹 · 상태 · 최근 접속)와 활성/비활성 변경을 더함.
     비밀번호 초기화는 목업 스텁.
 
 
@@ -54,8 +55,8 @@ elements:
       front: { handler: "ausReset()", file: "admin-asis-user.js:ausReset", logic: "조건 · 왼쪽 조직을 비움" }, backend: null, result: "전체 목록" }
   - { id: tree-user-org, label: "조직 트리 (전체 · 본부 · 팀, 인원 수)", type: tree, crud: R, area: "왼쪽", event: "onclick",
       front: { handler: "ausOrgPick(조직명)", file: "admin-asis-user.js:ausOrgPick", logic: "그 조직(하위 포함) 사람만, 누르면 바로 적용" }, backend: null, result: "사용자 목록" }
-  - { id: grid-user, label: "사용자 목록 (No. · 사번 · 이름 · 조직 · 직위 · 직책(한 칸) · 이메일 · 연락처 · 역할 · 구분)", type: grid, crud: R, area: "오른쪽", event: "none",
-      front: { handler: "ausHtml", file: "admin-asis-user.js:ausHtml", logic: "보기 전용(줄을 눌러도 팝업 없음). 비활성은 이름 옆 '비활성' + 회색 줄. 구분 = HR / 임시사용자. 역할은 사용자 역할 탭에서 넣은 역할" }, backend: null, result: "목록" }
+  - { id: grid-user, label: "사용자 목록 (No. · 사번 · 이름 · 조직 · 직위 · 직책(한 칸) · 이메일 · 연락처 · 권한 그룹 · 구분)", type: grid, crud: R, area: "오른쪽", event: "none",
+      front: { handler: "ausHtml", file: "admin-asis-user.js:ausHtml", logic: "보기 전용(줄을 눌러도 팝업 없음). 비활성은 이름 옆 '비활성' + 회색 줄. 구분 = HR / 임시사용자. 권한 그룹은 권한 그룹 탭에서 넣은 권한 그룹" }, backend: null, result: "목록" }
   - { id: btn-user-edit, label: "수정 (목록 위)", type: button, crud: N, area: "목록 위 툴바", event: "onclick",
       front: { handler: "ausEditStart(false)", file: "admin-asis-user.js:ausEditStart", logic: "수정 모드 — 임시사용자 줄만 보이고 그 자리에서 입력칸으로 바뀜. 위에 '수정 중 — 임시사용자만 고칠 수 있습니다' 줄과 바뀐 건수 · [＋ 행 추가] · [취소] · [저장]" }, backend: null, result: "수정 모드" }
   - { id: btn-user-add, label: "＋ 임시사용자 등록", type: button, crud: C, area: "목록 위 툴바", event: "onclick",
@@ -83,7 +84,7 @@ elements:
   - { id: btn-user-ed-pw, label: "초기화 (비밀번호, 있던 사람)", type: button, crud: U, area: "수정 표", event: "onclick",
       front: { handler: "ausEdPw(사번)", file: "admin-asis-user.js:ausEdPw", logic: "목업 스텁, 동작 없음 — 비밀번호 초기화 안내를 보냈다고 토스트" }, backend: null, result: "토스트" }
   - { id: btn-user-ed-del, label: "삭제 (줄 끝)", type: button, crud: D, area: "수정 표", event: "onclick",
-      front: { handler: "ausEdDel(줄)", file: "admin-asis-user.js:ausEdDel", logic: "있던 사람은 '삭제 예정'(빨간 줄 · 줄 긋기)으로 표시했다가 [저장] 때 지우고 역할에서도 뺌. 새 줄은 바로 빠짐" }, backend: null, result: "삭제 예정 표시" }
+      front: { handler: "ausEdDel(줄)", file: "admin-asis-user.js:ausEdDel", logic: "있던 사람은 '삭제 예정'(빨간 줄 · 줄 긋기)으로 표시했다가 [저장] 때 지우고 권한 그룹에서도 뺌. 새 줄은 바로 빠짐" }, backend: null, result: "삭제 예정 표시" }
   - { id: btn-user-ed-undel, label: "되살리기 (삭제 예정 줄)", type: button, crud: N, area: "수정 표", event: "onclick",
       front: { handler: "ausEdDel(줄)", file: "admin-asis-user.js:ausEdDel", logic: "삭제 예정을 취소" }, backend: null, result: "원래 줄" }
   - { id: btn-user-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "수정 중 줄", event: "onclick",
@@ -97,9 +98,9 @@ requirements:
   - { id: FR-USR-01, text: "관리자는 HR 구성원과 임시사용자를 한 목록에서 볼 수 있어야 한다" }
   - { id: FR-USR-02, text: "관리자는 구분(HR · 임시사용자) · 이름 · 이메일 · 사번으로 사용자를 조회할 수 있어야 하며, 조건은 [조회] 또는 Enter 로 적용되어야 한다" }
   - { id: FR-USR-03, text: "관리자는 왼쪽 조직을 눌러 그 조직(하위 포함) 사용자만 볼 수 있어야 한다" }
-  - { id: FR-USR-04, text: "목록은 사번 · 이름 · 조직 · 직위 · 직책(한 칸) · 이메일 · 연락처 · 역할 · 구분을 보여야 한다" }
+  - { id: FR-USR-04, text: "목록은 사번 · 이름 · 조직 · 직위 · 직책(한 칸) · 이메일 · 연락처 · 권한 그룹 · 구분을 보여야 한다" }
   - { id: FR-USR-05, text: "HR 사람의 정보는 이 화면에서 고칠 수 없어야 하며, 임시사용자만 목록 [수정]에서 그 자리에서 고칠 수 있어야 한다(팝업 없음)" }
   - { id: FR-USR-06, text: "관리자는 [＋ 임시사용자 등록]으로 새 줄에 사번 · 이름 · 이메일 · 비밀번호(필수)와 조직 · 직위 · 직책 · 연락처(선택)를 넣어 등록할 수 있어야 하며, Login ID 는 사번이어야 한다" }
-  - { id: FR-USR-07, text: "관리자는 임시사용자를 비활성으로 바꾸고, 비밀번호를 초기화하고, 삭제할 수 있어야 한다(삭제는 저장 때 반영, 역할에서도 빠짐)" }
+  - { id: FR-USR-07, text: "관리자는 임시사용자를 비활성으로 바꾸고, 비밀번호를 초기화하고, 삭제할 수 있어야 한다(삭제는 저장 때 반영, 권한 그룹에서도 빠짐)" }
   - { id: FR-USR-08, text: "수정 모드의 추가 · 수정 · 삭제는 [저장]으로 한 번에 반영되고, 틀린 칸은 칸 아래에 안내되어야 한다" }
-  - { id: FR-USR-09, text: "관리자 같은 권한은 이 화면이 아니라 [권한 관리 > 사용자 역할]에서 주어야 한다" }
+  - { id: FR-USR-09, text: "관리자 같은 권한은 이 화면이 아니라 [권한 관리 > 권한 그룹]에서 주어야 한다" }

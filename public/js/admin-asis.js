@@ -965,7 +965,7 @@ function aasPgUseText(u) {
   var t = [];
   if (u.menus.length) t.push('메뉴 ' + u.menus.length + '개(' + u.menus.slice(0, 3).map(function (m) { return m.name || '이름 없음'; }).join(', ') + (u.menus.length > 3 ? ' 외' : '') + ')');
   if (u.mails.length) t.push('메일링리스트 ' + u.mails.length + '건');
-  if (u.roles.length) t.push('화면 권한 ' + u.roles.length + '개 역할');
+  if (u.roles.length) t.push('허용 설정 ' + u.roles.length + '개 권한 그룹');
   return t.join(' · ');
 }
 // 이름이 바뀌면 새 이름으로, 지우면(newN='') 연결을 비움

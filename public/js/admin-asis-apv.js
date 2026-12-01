@@ -14,7 +14,7 @@
 var AAV_SVC = ['기반관리', '수주관리', '플랫폼관리', '추정관리', '투자관리', '데이터 인사이트'];
 var AAV_ACT = ['실행예산 상신', '사내 프로젝트 개설 신청', 'W/G 프로젝트 개설 신청', '프로젝트 종료 신청', '원가 조정 상신'];
 var AAV_STEP_TYPES = ['기안', '협조', '검토', '참조', '승인', '회람'];
-var AAV_APPROVER_TYPES = ['개인', '역할', '조직_구성원', '조직_직책자'];   // AS-IS 의 '사용자그룹'은 제외
+var AAV_APPROVER_TYPES = ['개인', '권한 그룹', '조직_구성원', '조직_직책자'];   // AS-IS 의 '사용자그룹'은 제외
 var AAV_ADT = ['팀리더', '본부장', '부문장', '총괄', '대표이사'];          // 전결권자(기본 결재자) — AS-IS ArbitraryDecisionTypes(CoE장은 AS-IS 도 주석 처리)
 
 function aavDefaultSteps() {
@@ -35,7 +35,7 @@ var AAV_DEF = {
       regs: aavDefaultRegs().concat([aavReg('사내 개설', { 본부장: true })]) },
     { id: 3, svc: '기반관리', name: 'PJT_OPEN_WG', title: 'W/G 프로젝트 개설', activity: 'W/G 프로젝트 개설 신청',
       steps: aavWith([
-        { par: false, org: true,  type: '협조', aType: '역할', detail: '담당자', title: 'Account WG담당자', alias: '', approver: '', req: true, def: false, adt: '' },
+        { par: false, org: true,  type: '협조', aType: '권한 그룹', detail: '담당자', title: 'Account WG담당자', alias: '', approver: '', req: true, def: false, adt: '' },
         { par: true,  org: false, type: '협조', aType: '조직_직책자', detail: '기안자의 조직', title: 'Account 팀장', alias: '', approver: '', req: false, def: false, adt: '' },
       ]),
       regs: aavDefaultRegs().concat([aavReg('W/G 30억 미만', { 본부장: true }), aavReg('W/G 30억 이상', { 부문장: true })]) },
@@ -47,6 +47,8 @@ var AAV = {};
   var s = {};
   try { s = JSON.parse(localStorage.getItem(AAV_KEY) || '{}') || {}; } catch (e) { s = {}; }
   Object.keys(AAV_DEF).forEach(function (k) { AAV[k] = s[k] != null ? s[k] : JSON.parse(JSON.stringify(AAV_DEF[k])); });
+  // [2026.12.01] 화면 말 '역할' → '권한 그룹' — 예전에 저장된 결재자유형 값도 바꿈
+  (function walk(o) { if (!o || typeof o !== 'object') return; if (o.aType === '역할') o.aType = '권한 그룹'; Object.keys(o).forEach(function (k) { walk(o[k]); }); })(AAV);
 })();
 function aavPersist() { try { localStorage.setItem(AAV_KEY, JSON.stringify(AAV)); } catch (e) {} }
 function aavE(s) { return (typeof admEsc === 'function') ? admEsc(s) : String(s == null ? '' : s); }
@@ -92,7 +94,7 @@ function aavPreview(l) {
   l.steps.forEach(function (s, i) {
     var skip = self ? i > 0 : (s.adt ? !(reg && reg.map[s.adt]) : false);
     var fin = !self && top >= 0 && s.adt === AAV_ADT[top];
-    var who = s.approver || (s.aType === '개인' ? '' : s.aType === '역할' ? s.detail + ' 권한 사용자' : (s.detail === '기안자의 조직' ? '기안자 조직' : s.detail) + (s.aType === '조직_직책자' ? '의 직책자' : ' 구성원'));
+    var who = s.approver || (s.aType === '개인' ? '' : s.aType === '권한 그룹' ? s.detail + ' 권한 사용자' : (s.detail === '기안자의 조직' ? '기안자 조직' : s.detail) + (s.aType === '조직_직책자' ? '의 직책자' : ' 구성원'));
     html.push((i && !s.par ? '<span class="aav-arr">→</span>' : i ? '<span class="aav-arr" title="동시에 결재">∥</span>' : '')
       + '<span class="aav-chip' + (skip ? ' skip' : '') + (fin ? ' stop' : '') + '"' + (skip ? ' title="이 전결기준에서는 빠짐"' : '') + '><b>' + (fin ? '승인' : aavE(s.type)) + '</b> ' + aavE(s.alias || s.title || '(이름 없음)') + (who ? '<i>' + aavE(who) + '</i>' : '') + '</span>');
   });
@@ -148,7 +150,7 @@ function aavHtml() {
     var detail = s.aType === '개인' ? '<span class="adm-muted">개인</span>' : lock && !s.adt ? aavE(s.detail)
       : '<button class="aav-pickbtn" onclick="aavPickDetail(' + i + ')">' + (s.detail ? aavE(s.detail) : '<span class="adm-muted">선택</span>') + '</button>';
     var par = lock || i === 0 ? '<span class="adm-muted">-</span>' : '<input type="checkbox" onchange="aavSet(' + i + ',\'par\',this.checked)"' + (s.par ? ' checked' : '') + '>';
-    var org = s.aType === '역할' ? '<input type="checkbox" onchange="aavSet(' + i + ',\'org\',this.checked)"' + (s.org ? ' checked' : '') + '>' : '<span class="adm-muted">-</span>';
+    var org = s.aType === '권한 그룹' ? '<input type="checkbox" onchange="aavSet(' + i + ',\'org\',this.checked)"' + (s.org ? ' checked' : '') + '>' : '<span class="adm-muted">-</span>';
     return '<tr class="' + (lock ? 'aav-def' : '') + (aavErrRow === i ? ' aav-err' : '') + '">'
       + '<td class="aav-c aav-no">' + (i + 1) + mv + '</td>'
       + '<td>' + type + '</td><td><div class="aav-namec">' + name + alias + '</div></td><td>' + who + '</td>'
@@ -160,11 +162,11 @@ function aavHtml() {
   var th = function (t, tip, c) { return '<th' + (c ? ' class="aav-c"' : '') + (tip ? ' title="' + tip + '"' : '') + '>' + t + (tip && !c ? ' <span class="aav-q">?</span>' : '') + '</th>'; };
   var stepBox = '<div class="adm-toolbar aas-bar"><b class="aar-h0">결재자 순서</b><span class="adm-muted aav-sub">위에서부터 차례로 결재합니다</span><span class="aas-sp"></span>'
     + '<button class="adm-btn sm" onclick="aavAddStep()">＋ 결재자 추가</button></div>'
-    + '<div class="aav-legend"><b>병렬</b> 바로 위 결재자와 동시에 결재 · <b>담당조직</b> 결재자 유형이 역할일 때, 그 역할 사람 중 기안 조직을 맡은 사람 · <b>필수</b> 기안자가 결재선을 바꿀 때 지우거나 옮길 수 없는 결재자 · <b>별칭</b> 기본 결재자를 다른 이름으로 보일 때 · <b class="aav-base">기본</b> 결재자는 결재자 · 별칭 · 유형 상세(어느 조직의 직책자인지) · 필수만 바꿀 수 있음</div>'
+    + '<div class="aav-legend"><b>병렬</b> 바로 위 결재자와 동시에 결재 · <b>담당조직</b> 결재자 유형이 권한 그룹일 때, 그 그룹 사람 중 기안 조직을 맡은 사람 · <b>필수</b> 기안자가 결재선을 바꿀 때 지우거나 옮길 수 없는 결재자 · <b>별칭</b> 기본 결재자를 다른 이름으로 보일 때 · <b class="aav-base">기본</b> 결재자는 결재자 · 별칭 · 유형 상세(어느 조직의 직책자인지) · 필수만 바꿀 수 있음</div>'
     + '<div class="aas-scroll"><table class="adm-table aas-table aav-table aav-steps"><thead><tr>'
     + th('순서', '', 1) + th('구분') + th('결재자 이름 · 별칭', '결재자 이름: 미리보기에 보이는 이름 (AS-IS: 결재선명) / 별칭: 기본 결재자(팀리더 등)를 다른 이름으로 보일 때 (AS-IS: 결재선명별칭)')
-    + th('결재자', '정해진 사람. 비우면 기안할 때 정함') + th('결재자 유형') + th('유형 상세', '역할이면 어느 역할, 조직이면 어느 조직 (AS-IS: 결재자유형상세)')
-    + th('병렬', '바로 위 결재자와 동시에 결재', 1) + th('담당조직', '역할 결재자를 기안 조직 담당자로 찾음', 1) + th('필수', '기안자가 결재선을 바꿀 때 지우거나 옮길 수 없는 결재자', 1) + '<th></th>'
+    + th('결재자', '정해진 사람. 비우면 기안할 때 정함') + th('결재자 유형') + th('유형 상세', '권한 그룹이면 어느 그룹, 조직이면 어느 조직 (AS-IS: 결재자유형상세)')
+    + th('병렬', '바로 위 결재자와 동시에 결재', 1) + th('담당조직', '권한 그룹 결재자를 기안 조직 담당자로 찾음', 1) + th('필수', '기안자가 결재선을 바꿀 때 지우거나 옮길 수 없는 결재자', 1) + '<th></th>'
     + '</tr></thead><tbody>' + steps + '</tbody></table></div>';
 
   // 전결기준
@@ -313,10 +315,10 @@ function aavMove(i, d) {
 // 유형 상세 고르기 — 역할: 권한 그룹 / 조직: 조직(+ 기안자의 조직)
 function aavPickDetail(i) {
   var s = aavCur().steps[i]; if (!s) return;
-  var opts = s.aType === '역할'
+  var opts = s.aType === '권한 그룹'
     ? ((typeof AAR !== 'undefined' && AAR.roles) || []).filter(function (r) { return r.used; }).map(function (r) { return r.name; })
     : ['기안자의 조직'].concat(((typeof AAS !== 'undefined' && AAS.memberOrg) || []).map(function (o) { return o.name; }));
-  aavPicker(s.aType === '역할' ? '역할(권한 그룹) 선택' : '조직 선택', opts, 'aavPickDetailSave(' + i + ',', s.detail, false);
+  aavPicker(s.aType === '권한 그룹' ? '권한 그룹 선택' : '조직 선택', opts, 'aavPickDetailSave(' + i + ',', s.detail, false);
 }
 function aavPickDetailSave(i, v) {
   var s = aavCur().steps[i];
@@ -330,10 +332,10 @@ function aavPickApprover(i) {
   var s = aavCur().steps[i]; if (!s) return;
   var mem = (typeof AAS !== 'undefined' && AAS.member) || [], opts;
   var nm = function (m) { return m.name + ' (' + m.emp + ')'; };
-  if (s.aType === '역할') {
+  if (s.aType === '권한 그룹') {
     if (typeof aarSeedUsers === 'function') aarSeedUsers();
     var r = ((typeof AAR !== 'undefined' && AAR.roles) || []).find(function (x) { return x.name === s.detail; });
-    if (!r) { aavToast('유형 상세(역할)를 먼저 고르세요.'); return; }
+    if (!r) { aavToast('유형 상세(권한 그룹)를 먼저 고르세요.'); return; }
     opts = ((AAR.roleUsers || {})[r.id] || []).map(nm);
   } else if (s.aType === '개인' || !s.detail || s.detail === '기안자의 조직') {
     opts = mem.map(nm);
