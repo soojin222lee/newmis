@@ -19,12 +19,16 @@ screen:
     - public/admin.html         # admin-asis.js 로드(admin-approval.js 다음) · admin-asis-ip.js 로드(admin-asis-search.js 다음)
   purpose: >
     운영모드(긴급) 때 접속을 허용할 IP를 관리하고, 운영모드로 전환한다. 전환하면 접속 중인 모든 사용자가 로그아웃된다.
-  asis_diff: "AS-IS 와 같게: 사용여부 칸(저장된 IP 는 지우지 않고 사용여부를 끔) · 등록자 = 로그인한 사람 자동 · 엑셀 칸 사번 · 성명 · IP · 저장 때 IP + 소유자 + 사용여부 중복이면 빨간 줄로 막음 · 수정 모드에서 그 자리 입력 후 [저장]. 다르게: 날짜는 시:분까지 · IP 형식 검사 더함 · 운영모드 줄에 지금 상태와 전환 영향 요약(사용 중인 IP 수 · 서비스모드 ON 화면 수) · 엑셀은 목업이라 예시 3줄. 운영모드 해제는 AS-IS 에 없어 현업 확인 중"
+  asis_diff: "AS-IS 와 같게: 사용여부 칸(저장된 IP 는 지우지 않고 사용여부를 끔) · 등록자 = 로그인한 사람 자동 · 엑셀 칸 사번 · 성명 · IP · 저장 때 IP + 소유자 + 사용여부 중복이면 빨간 줄로 막음 · 수정 모드에서 그 자리 입력 후 [저장]. 다르게: 날짜는 시:분까지 · IP 형식 검사 더함 · 운영모드 줄에 지금 상태와 전환 영향 요약(사용 중인 IP 수 · 서비스모드 ON 화면 수) · 엑셀은 목업이라 예시 3줄. [2026.12.01] 운영모드 해제 더함(AS-IS 에 없음, 상태는 새로고침해도 유지) · IP 소유자 사번은 구성원 검색 팝업으로 고름(AS-IS 는 직접 입력)"
 
 
 elements:
   - { id: txt-ip-mode-state, label: "운영모드 상태 (지금: 평상시 / ● 운영모드 중 · 전환 시각 · 전환자)", type: text, crud: R, area: "화면 위 운영모드 줄", event: "none",
-      front: { handler: "aipModeBar()", file: "admin-asis-ip.js:aipModeBar", logic: "전환하면 빨간 줄로 바뀌고 [운영모드 전환] 대신 '해제 방법은 현업 확인 중'. 목업은 새로고침하면 평상시" }, backend: null, result: "상태 표시" }
+      front: { handler: "aipModeBar()", file: "admin-asis-ip.js:aipModeBar", logic: "전환하면 빨간 줄로 바뀌고 [운영모드 전환] 대신 [운영모드 해제]. 상태는 localStorage(budgetai.admin.ipmode.v1)에 남아 새로고침해도 유지" }, backend: null, result: "상태 표시" }
+  - { id: btn-ip-mode-off, label: "운영모드 해제 (운영모드 중일 때)", type: button, crud: N, area: "화면 위 운영모드 줄", event: "onclick",
+      front: { handler: "aipModeOff()", file: "admin-asis-ip.js:aipModeOff", logic: "AS-IS 에 없음(더함). 확인창: '운영모드를 해제하고 평상시로 돌아가시겠습니까?' + 영향(등록 IP 가 아니어도 접속 · 운영 모드 OFF 화면 · 메뉴도 열림)" }, backend: null, result: "확인창" }
+  - { id: btn-ip-mode-off-ok, label: "해제 (해제 확인창)", type: button, crud: N, area: "확인창 아래", event: "onclick",
+      front: { handler: "aipModeOffDo()", file: "admin-asis-ip.js:aipModeOffDo", logic: "목업 스텁 — 상태만 평상시로, 토스트 '운영모드를 해제했습니다. 평상시로 돌아갑니다.'" }, backend: null, result: "평상시" }
   - { id: btn-ip-mode, label: "운영모드 전환", type: button, crud: N, area: "화면 위 운영모드 줄", event: "onclick",
       front: { handler: "aipMode()", file: "admin-asis-ip.js:aipMode", logic: "1차 확인 — '운영모드 전환 하시겠습니까?' + 영향 요약(사용 중인 등록 IP N개에서만 접속 · 서비스모드 ON 화면 N개만 열림 · 접속된 모든 사용자 로그아웃)" }, backend: null, result: "1차 확인창" }
   - { id: btn-ip-mode-next, label: "전환 (1차 확인창)", type: button, crud: N, area: "확인창 아래", event: "onclick",
@@ -53,8 +57,18 @@ elements:
       front: { handler: "aipEdAdd()", file: "admin-asis-ip.js:aipEdAdd", logic: "맨 위에 빈 줄(등록자 = 로그인한 사람, 사용 켬)" }, backend: null, result: "빈 줄" }
   - { id: inp-ip-ed-ip, label: "IP 주소 (필수)", type: input, crud: U, area: "수정 표", event: "oninput",
       front: { handler: "aipEdSet(줄,'ip',값)", file: "admin-asis-ip.js:aipEdSet", logic: "필수 · 형식 검사(예: 10.20.31.15). 틀리면 저장 때 칸 아래 빨간 글씨, 입력하면 바로 사라짐" }, backend: null, result: "입력값" }
-  - { id: inp-ip-ed-owner, label: "IP 소유자 사번 (필수)", type: input, crud: U, area: "수정 표", event: "oninput",
-      front: { handler: "aipEdSet(줄,'owner',값)", file: "admin-asis-ip.js:aipEdSet", logic: "사번을 넣으면 옆에 이름이 보임" }, backend: null, result: "입력값" }
+  - { id: inp-ip-ed-owner, label: "IP 소유자 사번 (필수 — 눌러서 검색)", type: input, crud: U, area: "수정 표", event: "onclick",
+      front: { handler: "aipMemOpen(줄)", file: "admin-asis-ip.js:aipMemOpen", logic: "직접 입력하지 않음(읽기 전용). 칸이나 돋보기를 누르면 구성원 검색 팝업. 고르면 사번이 들어가고 옆에 이름" }, backend: null, result: "구성원 검색 팝업" }
+  - { id: pop-ip-member, label: "IP 소유자 — 구성원 검색 팝업 (조회 이름/사번 · 검색어 · 조직 트리 · 구성원 표 No · 이름 · 사번 · 직위 · 직책 · 부서)", type: modal, crud: R, area: "팝업", event: "onclick",
+      front: { handler: "aipMemRender()", file: "admin-asis-ip.js:aipMemRender", logic: "결재라인 결재자 지정(구성원 검색)과 같은 모양. 왼쪽 조직을 누르면 그 조직(하위 포함) 구성원, 검색하면 전체에서 이름/사번 부분 일치" }, backend: null, result: "구성원 목록" }
+  - { id: btn-ip-member-search, label: "검색 (구성원 검색 팝업)", type: button, crud: R, area: "팝업 위", event: "onclick",
+      front: { handler: "aipMemSearch()", file: "admin-asis-ip.js:aipMemSearch", logic: "검색어가 없으면 '검색어를 입력하세요.' · Enter 로도 검색" }, backend: null, result: "구성원 목록" }
+  - { id: btn-ip-member-org, label: "조직 트리 (구성원 검색 팝업)", type: button, crud: R, area: "팝업 왼쪽", event: "onclick",
+      front: { handler: "aipMemOrg(조직)", file: "admin-asis-ip.js:aipMemOrg", logic: "그 조직 구성원만(검색어 지움)" }, backend: null, result: "구성원 목록" }
+  - { id: btn-ip-member-ok, label: "선택 (구성원 검색 팝업)", type: button, crud: N, area: "팝업 아래", event: "onclick",
+      front: { handler: "aipMemPick(n) → aipMemOk()", file: "admin-asis-ip.js:aipMemOk", logic: "줄을 누르면 고름, 두 번 누르면 바로 선택. 고른 게 없으면 '선택된 항목이 없습니다.' 고르면 그 줄 필수 · 중복 안내가 지워짐" }, backend: null, result: "IP 소유자 사번 입력" }
+  - { id: btn-ip-member-close, label: "취소 (구성원 검색 팝업)", type: button, crud: N, area: "팝업 아래", event: "onclick",
+      front: { handler: "aipMemClose()", file: "admin-asis-ip.js:aipMemClose", logic: "팝업 닫기" }, backend: null, result: "팝업 닫힘" }
   - { id: chk-ip-ed-used, label: "사용여부", type: checkbox, crud: U, area: "수정 표", event: "onclick",
       front: { handler: "aipEdUsed(줄,on)", file: "admin-asis-ip.js:aipEdUsed", logic: "끄면 미사용 — 운영모드에서 이 IP 로 접속할 수 없음. 저장된 IP 는 지우지 않고 이걸로 정리(AS-IS 행삭제와 같음)" }, backend: null, result: "입력값" }
   - { id: btn-ip-ed-drop, label: "삭제 (저장 전 새 줄만)", type: button, crud: D, area: "수정 표", event: "onclick",
@@ -75,3 +89,5 @@ requirements:
   - { id: FR-IPC-06, text: "관리자는 엑셀(사번 · 성명 · IP)로 IP 를 한꺼번에 올릴 수 있어야 하며, 이미 있는 IP 는 표시되어야 한다" }
   - { id: FR-IPC-07, text: "관리자는 두 번 확인한 뒤 운영모드로 전환할 수 있어야 하며, 확인창에 영향(사용 중인 IP 수 · 서비스모드 ON 화면 수 · 전원 로그아웃)이 보여야 한다" }
   - { id: FR-IPC-08, text: "화면에 지금 운영모드 상태(평상시 / 운영모드 중 · 전환 시각 · 전환자)가 보여야 한다" }
+  - { id: FR-IPC-09, text: "관리자는 운영모드 중에 확인을 거쳐 운영모드를 해제하고 평상시로 돌아갈 수 있어야 한다" }
+  - { id: FR-IPC-10, text: "관리자는 IP 소유자를 구성원 검색 팝업(이름/사번 · 조직)에서 골라 넣을 수 있어야 한다" }
