@@ -44,15 +44,16 @@ var AAS_DEF = {
     { name: '임채윤', emp: '20066', pos: '책임', duty: '팀원', dept: '구매팀' },
   ],
   sgna: [
-    { id: 100, name: '경영지원부문',   cc: 'CC1000', real: 'O1000', abbr: '경영지원', eng: 'Management Support', start: '2020-01-01', end: '9999-12-31', parent: '',  phase: 1, sort: 1 },
-    { id: 110, name: '재무실',         cc: 'CC1100', real: 'O1100', abbr: '재무',     eng: 'Finance Office',     start: '2020-01-01', end: '9999-12-31', parent: 100, phase: 2, sort: 1 },
-    { id: 111, name: '회계팀',         cc: 'CC1110', real: 'O1110', abbr: '회계',     eng: 'Accounting Team',    start: '2020-01-01', end: '9999-12-31', parent: 110, phase: 3, sort: 1 },
-    { id: 112, name: '자금팀',         cc: 'CC1120', real: 'O1120', abbr: '자금',     eng: 'Treasury Team',      start: '2021-07-01', end: '9999-12-31', parent: 110, phase: 3, sort: 2 },
-    { id: 120, name: '인사실',         cc: 'CC1200', real: 'O1200', abbr: '인사',     eng: 'HR Office',          start: '2020-01-01', end: '9999-12-31', parent: 100, phase: 2, sort: 2 },
-    { id: 121, name: '인사운영팀',     cc: 'CC1210', real: 'O1210', abbr: '인사운영', eng: 'HR Operation Team',  start: '2020-01-01', end: '9999-12-31', parent: 120, phase: 3, sort: 1 },
-    { id: 200, name: '사업지원부문',   cc: 'CC2000', real: 'O2000', abbr: '사업지원', eng: 'Business Support',   start: '2020-01-01', end: '9999-12-31', parent: '',  phase: 1, sort: 2 },
-    { id: 210, name: '구매실',         cc: 'CC2100', real: 'O2100', abbr: '구매',     eng: 'Procurement Office', start: '2020-01-01', end: '9999-12-31', parent: 200, phase: 2, sort: 1 },
-    { id: 211, name: '외주관리팀',     cc: 'CC2110', real: 'O2110', abbr: '외주',     eng: 'Outsourcing Team',   start: '2022-01-01', end: '2025-12-31', parent: 210, phase: 3, sort: 1 },
+    { id: 100, name: '경영지원부문',   cc: 'CC1000', real: 'O1000', abbr: '경영지원', eng: 'Management Support', start: '2020-01-01', end: '9999-12-31', parent: '',  phase: 1, sort: 1, type: '부문', code: 'CCC1000', used: true, img: false, exec: false },
+    { id: 110, name: '재무실',         cc: 'CC1100', real: 'O1100', abbr: '재무',     eng: 'Finance Office',     start: '2020-01-01', end: '9999-12-31', parent: 100, phase: 2, sort: 1, type: '본부', code: 'CCC1100', used: true, img: false, exec: false },
+    { id: 111, name: '회계팀',         cc: 'CC1110', real: 'O1110', abbr: '회계',     eng: 'Accounting Team',    start: '2020-01-01', end: '9999-12-31', parent: 110, phase: 3, sort: 1, type: '팀', code: 'CCC1110', used: true, img: false, exec: false },
+    { id: 112, name: '자금팀',         cc: 'CC1120', real: 'O1120', abbr: '자금',     eng: 'Treasury Team',      start: '2021-07-01', end: '9999-12-31', parent: 110, phase: 3, sort: 2, type: '팀', code: 'CCC1120', used: true, img: false, exec: false },
+    { id: 130, name: '임원실',         cc: 'CC1300', real: 'O1300', abbr: '임원',     eng: 'Executive Office',   start: '2020-01-01', end: '9999-12-31', parent: 100, phase: 2, sort: 3, type: '본부', code: 'CCC1300', used: true, img: true, exec: true },
+    { id: 120, name: '인사실',         cc: 'CC1200', real: 'O1200', abbr: '인사',     eng: 'HR Office',          start: '2020-01-01', end: '9999-12-31', parent: 100, phase: 2, sort: 2, type: '본부', code: 'CCC1200', used: true, img: false, exec: false },
+    { id: 121, name: '인사운영팀',     cc: 'CC1210', real: 'O1210', abbr: '인사운영', eng: 'HR Operation Team',  start: '2020-01-01', end: '9999-12-31', parent: 120, phase: 3, sort: 1, type: '팀', code: 'CCC1210', used: true, img: false, exec: false },
+    { id: 200, name: '사업지원부문',   cc: 'CC2000', real: 'O2000', abbr: '사업지원', eng: 'Business Support',   start: '2020-01-01', end: '9999-12-31', parent: '',  phase: 1, sort: 2, type: '부문', code: 'CCC2000', used: true, img: false, exec: false },
+    { id: 210, name: '구매실',         cc: 'CC2100', real: 'O2100', abbr: '구매',     eng: 'Procurement Office', start: '2020-01-01', end: '9999-12-31', parent: 200, phase: 2, sort: 1, type: '본부', code: 'CCC2100', used: true, img: false, exec: false },
+    { id: 211, name: '외주관리팀',     cc: 'CC2110', real: 'O2110', abbr: '외주',     eng: 'Outsourcing Team',   start: '2022-01-01', end: '2025-12-31', parent: 210, phase: 3, sort: 1, type: '팀', code: 'CCC2110', used: true, img: false, exec: false },
   ],
   acct: [
     { code: '41110100', name: '용역매출',       mid: '매출액',     ci: '매출' },
@@ -433,79 +434,213 @@ function aasMemberInOrg(m, org) {
 }
 
 // ════ ② SG&A 조직 관리 — 트리 표(접기/펼치기) ════
-var aasSgnaSel = null, aasSgnaFold = {};
+// [2026.11.30 남주] UI/UX 개선 — 검색해도 상위 조직 유지 · 검색 한 칸 · 접기 꺾쇠(조직도와 같은 모양)
+//   · AS-IS 빠진 칸(조직 유형 · 가상 조직 · 임원 · 조직 코드) · 삭제 = 사용 안 함(AS-IS isUsed=false)
+//   · [저장] 버튼 제거(등록 · 수정 · 삭제가 바로 저장됨) · 입력 검사 · 종료일 "계속" 표시 · [종료 · 삭제된 조직 보기]
+// [2026.11.30 2차] "줄을 골라야 수정된다"를 알기 어려움 → 고르기 단계 없앰
+//   · 조직명을 누르면 수정 팝업 · 줄마다 [＋ 하위] · 삭제/되살리기는 팝업 안 · 사용/종료 → "상태" 한 칸 · 팝업은 3칸 배치로 한 화면에
+var aasSgnaFold = {}, aasSgnaShowOff = false;
+var AAS_SGNA_TYPE = ['부문', '사업부', '본부', '담당', '팀'];   // 임시값 — AS-IS 소스에서 확인된 5개(부문 CI0050.1796 · 사업부 4043 · 담당 6907 · 본부 · 팀). 전체 목록은 공통코드 '조직_유형_코드'(DB)
+var AAS_SGNA_FOREVER = '9999-12-31';
+function aasSgnaUsed(o) { return o.used !== false; }
+function aasSgnaEnded(o) { return !!o.end && o.end < aasToday(); }
+function aasSgnaOff(o) { return !aasSgnaUsed(o) || aasSgnaEnded(o); }
+// 상태 한 칸: 삭제됨(사용 안 함) > 종료(종료 일자 지남) > 사용 중
+function aasSgnaState(o) { return !aasSgnaUsed(o) ? 'del' : aasSgnaEnded(o) ? 'end' : 'on'; }
+function aasSgnaStatePill(o) {
+  var s = aasSgnaState(o);
+  return s === 'del' ? '<span class="adm-pill red">삭제됨</span>' : s === 'end' ? '<span class="adm-pill gray">종료</span>' : '<span class="adm-pill green">사용 중</span>';
+}
+function aasSgnaById(id) { return AAS.sgna.find(function (o) { return String(o.id) === String(id); }); }
 function aasSgnaKids(pid) { return AAS.sgna.filter(function (o) { return String(o.parent) === String(pid); }).sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); }); }
-function aasSgnaOrder() {
+function aasSgnaDesc(id) { var ids = []; (function c(p) { aasSgnaKids(p).forEach(function (k) { ids.push(k.id); c(k.id); }); })(id); return ids; }
+// 트리 순서대로 { o, lv, up(상위 id 목록) }
+function aasSgnaRows() {
   var out = [];
-  (function walk(pid, hidden) {
-    aasSgnaKids(pid).forEach(function (o) { if (!hidden) out.push(o); walk(o.id, hidden || aasSgnaFold[o.id]); });
-  })('', false);
+  (function walk(pid, lv, up) {
+    aasSgnaKids(pid).forEach(function (o) { out.push({ o: o, lv: lv, up: up }); walk(o.id, lv + 1, up.concat([o.id])); });
+  })('', 0, []);
   return out;
 }
 function aasSgnaHtml() {
+  var all = aasSgnaRows();
+  // 종료 · 삭제된 조직은 기본으로 숨김(상위가 숨으면 하위도)
+  var offIds = {}; all.forEach(function (r) { if (aasSgnaOff(r.o) || r.up.some(function (u) { return offIds[u]; })) offIds[r.o.id] = true; });
+  var nOff = Object.keys(offIds).length;
+  var base = aasSgnaShowOff ? all : all.filter(function (r) { return !offIds[r.o.id]; });
+  var hasKid = {}; base.forEach(function (r) { if (r.up.length) hasKid[r.up[r.up.length - 1]] = true; });
   var q = aasApplied.sgna, w = q && (q._q || '').trim().toLowerCase();
-  var list = w ? AAS.sgna.filter(function (o) { return String(o[q._type] || '').toLowerCase().indexOf(w) >= 0; }) : aasSgnaOrder();
-  var cols = ['ID', '조직명', 'CC조직 코드', '실제 조직 코드', '조직 약어 명', '조직 영문 명', '조직 시작 일자', '조직 종료 일자', '상위 조직 ID', '조직단계', '조직 정렬 ID'];
-  var body = list.length ? list.map(function (o) {
-    var kids = aasSgnaKids(o.id).length;
-    var tog = kids ? '<button class="aas-fold" onclick="event.stopPropagation();aasSgnaToggle(' + o.id + ')">' + (aasSgnaFold[o.id] ? '▸' : '▾') + '</button>' : '<span class="aas-fold-sp"></span>';
-    var ended = o.end && o.end < aasToday();
-    return '<tr class="' + (aasSgnaSel === o.id ? 'aas-on' : '') + (ended ? ' aas-ended' : '') + '" onclick="aasSgnaPick(' + o.id + ')" style="cursor:pointer">'
-      + '<td class="num adm-muted">' + o.id + '</td>'
-      + '<td><span style="padding-left:' + (w ? 0 : (o.phase - 1) * 18) + 'px">' + tog + '<b>' + aasE(o.name) + '</b></span>' + (ended ? ' <span class="adm-pill gray">종료</span>' : '') + '</td>'
-      + '<td class="adm-code">' + aasE(o.cc) + '</td><td class="adm-code">' + aasE(o.real) + '</td><td>' + aasE(o.abbr) + '</td><td class="adm-muted">' + aasE(o.eng) + '</td>'
-      + '<td class="adm-muted">' + aasE(o.start) + '</td><td class="adm-muted">' + aasE(o.end) + '</td><td class="num">' + aasE(o.parent || '-') + '</td>'
-      + '<td class="num">' + o.phase + '</td><td class="num">' + aasE(o.sort) + '</td></tr>';
-  }).join('') : aasEmpty(cols.length);
-  var selName = aasSgnaSel != null ? ((AAS.sgna.find(function (o) { return o.id === aasSgnaSel; }) || {}).name || '') : '';
-  return aasSearchHtml('sgna')
-    + '<div class="adm-toolbar aas-bar"><button class="adm-btn sm ghost" onclick="aasSgnaFoldAll(true)">모두 접기</button><button class="adm-btn sm ghost" onclick="aasSgnaFoldAll(false)">모두 펼침</button>'
-    + '<span class="aas-cnt">' + (selName ? '선택: <b>' + aasE(selName) + '</b>' : '<span class="adm-muted">조직을 누르면 선택됩니다</span>') + '</span><span class="aas-sp"></span>'
-    + '<button class="adm-btn" onclick="aasSgnaForm(\'top\')">＋ 최상위 조직 등록</button>'
-    + '<button class="adm-btn" onclick="aasSgnaForm(\'child\')">＋ 하위 조직 등록</button>'
-    + '<button class="adm-btn" onclick="aasSgnaForm(\'edit\')">수정</button>'
-    + '<button class="adm-btn del" onclick="aasSgnaAskDel()">삭제</button>'
-    + '<button class="adm-btn pri" onclick="aasSaveAll(\'SG&A 조직\')">저장</button></div>'
-    + '<div class="aas-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr>' + cols.map(function (c, n) { return '<th' + (n === 0 || n >= 8 ? ' class="num"' : '') + '>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
-    + '<div class="adm-note">※ SG&A(판매비와 관리비) 집계용 조직 트리입니다. HR 조직과 별도로 관리합니다. 종료 일자가 지난 조직은 회색으로 보입니다.</div>';
+  var hit = {}, keep = {};
+  if (w) {
+    base.forEach(function (r) {
+      var o = r.o;
+      if ([o.name, o.eng, o.abbr, o.cc, o.real].some(function (v) { return String(v || '').toLowerCase().indexOf(w) >= 0; })) {
+        hit[o.id] = true; keep[o.id] = true; r.up.forEach(function (u) { keep[u] = true; });
+      }
+    });
+  }
+  var rows = base.filter(function (r) { return w ? keep[r.o.id] : !r.up.some(function (u) { return aasSgnaFold[u]; }); });
+  var cols = ['조직명', '하위 조직', '상태', 'CC조직 코드', '실제 조직 코드', '조직 약어 명', '조직 영문 명', '조직 유형', '조직 시작 일자', '조직 종료 일자', '가상 조직', '임원', '조직 정렬 ID', '조직단계', '상위 조직 ID', 'ID'];
+  var yn = function (v) { return '<td class="asg-c">' + (v ? 'Y' : '<span class="adm-muted">-</span>') + '</td>'; };
+  var body = rows.length ? rows.map(function (r) {
+    var o = r.o, kid = hasKid[o.id], open = w ? true : !aasSgnaFold[o.id];
+    var guides = ''; for (var d = 0; d < r.lv; d++) guides += '<span class="aorg-g"></span>';
+    var tog = kid && !w ? '<button class="aorg-tog" onclick="aasSgnaToggle(' + o.id + ')" title="' + (open ? '접기' : '펼치기') + '"><span class="aorg-chev' + (open ? ' on' : '') + '"></span></button>'
+      : '<span class="aorg-tog aorg-tog-x"></span>';
+    var cls = (aasSgnaOff(o) ? 'aas-ended' : '') + (w && !hit[o.id] ? ' aorg-dim' : '');
+    var forever = !o.end || o.end === AAS_SGNA_FOREVER;
+    var addKid = aasSgnaState(o) === 'on' ? '<button class="adm-btn sm asg-kid" onclick="aasSgnaForm(\'child\',' + o.id + ')" title="' + aasE(o.name) + ' 아래에 하위 조직 등록">＋ 하위</button>' : '';
+    return '<tr class="' + cls + '">'
+      + '<td class="aorg-td"><div class="aorg-name">' + guides + tog
+      + '<a class="asg-link' + (kid ? ' aorg-nm-p' : '') + '" onclick="aasSgnaForm(\'edit\',' + o.id + ')" title="눌러서 수정">' + aasOrgMark(o.name, w) + '</a>'
+      + (o.img ? ' <span class="adm-pill amber">가상</span>' : '') + '</div></td>'
+      + '<td class="asg-c">' + addKid + '</td>'
+      + '<td class="asg-c">' + aasSgnaStatePill(o) + '</td>'
+      + '<td class="adm-code">' + aasOrgMark(o.cc, w) + '</td><td class="adm-code">' + aasOrgMark(o.real, w) + '</td>'
+      + '<td>' + aasOrgMark(o.abbr, w) + '</td><td class="adm-muted">' + aasOrgMark(o.eng, w) + '</td>'
+      + '<td>' + (o.type ? aasE(o.type) : '<span class="adm-muted">-</span>') + '</td>'
+      + '<td class="adm-muted">' + aasE(o.start) + '</td><td class="adm-muted">' + (forever ? '계속' : aasE(o.end)) + '</td>'
+      + yn(o.img) + yn(o.exec)
+      + '<td class="num">' + aasE(o.sort) + '</td><td class="num">' + o.phase + '</td><td class="num adm-muted">' + aasE(o.parent || '-') + '</td><td class="num adm-muted">' + o.id + '</td></tr>';
+  }).join('') : aasEmpty(cols.length, '조건에 맞는 조직이 없습니다.');
+  var d = aasDraftOf('sgna');
+  var search = '<div class="aas-searchbox"><div class="aas-sf"><label>조직</label>'
+    + '<input class="adm-search aorg-q" placeholder="조직명 · 영문명 · 약어명 · CC조직 코드" value="' + aasE(d._q || '') + '" oninput="aasSetDraft(\'sgna\',\'_q\',this.value)" onkeydown="if(event.key===\'Enter\')aasSearch(\'sgna\')"></div>'
+    + '<div class="aas-sbtns"><button class="adm-btn" onclick="aasReset(\'sgna\')">초기화</button><button class="adm-btn pri" onclick="aasSearch(\'sgna\')">조회</button></div></div>';
+  var cnt = w ? '검색결과 <b>' + Object.keys(hit).length + '</b>건 <span class="adm-muted">/ 총 ' + base.length + '건 · 상위 조직은 흐리게</span>'
+    : '총 <b>' + base.length + '</b>건' + (!aasSgnaShowOff && nOff ? ' <span class="adm-muted">(종료 · 삭제 ' + nOff + '건 숨김)</span>' : '');
+  var bar = '<div class="adm-toolbar aas-bar"><span class="aas-cnt">' + cnt + '</span>'
+    + '<label class="asg-chk"><input type="checkbox"' + (aasSgnaShowOff ? ' checked' : '') + ' onclick="aasSgnaToggleOff()"> 종료 · 삭제된 조직 보기</label>'
+    + (w ? '' : '<button class="adm-btn sm asg-fold" onclick="aasSgnaFoldAll(false)">모두 펼치기</button><button class="adm-btn sm" onclick="aasSgnaFoldAll(true)">모두 접기</button>')
+    + '<span class="aas-sp"></span>'
+    + '<button class="adm-btn pri" onclick="aasSgnaForm(\'top\')">＋ 최상위 조직 등록</button></div>';
+  return search + bar
+    + '<div class="aas-scroll"><table class="adm-table aas-table aas-nowrap asg-table"><thead><tr>' + cols.map(function (c, n) { return '<th' + ((n >= 1 && n <= 2) || (n >= 10 && n <= 11) ? ' class="asg-c"' : n >= 12 ? ' class="num"' : '') + '>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
+    + '<div class="adm-note">※ 조직명을 누르면 수정 팝업이 열립니다(삭제도 팝업 안에서). [＋ 하위]는 그 조직 아래에 새 조직을 등록합니다. 등록 · 수정 · 삭제는 누르는 즉시 저장됩니다.<br>'
+    + '※ 삭제한 조직은 지난 집계와 연결을 지키려고 실제로 지우지 않고 <b>삭제됨</b>으로 남깁니다. [종료 · 삭제된 조직 보기]를 켜고 조직명을 누르면 되살릴 수 있습니다.</div>';
 }
-AAS_SC.sgna = { noun: 'SG&A 조직', search: [{ t: 'radio', opts: [['조직명', 'name'], ['조직영문명', 'eng'], ['조직별칭', 'abbr']] }], cols: [] };
-function aasSgnaPick(id) { aasSgnaSel = aasSgnaSel === id ? null : id; asiteRender(); }
+AAS_SC.sgna = { noun: 'SG&A 조직', search: [], cols: [] };
 function aasSgnaToggle(id) { aasSgnaFold[id] = !aasSgnaFold[id]; asiteRender(); }
 function aasSgnaFoldAll(fold) { aasSgnaFold = {}; if (fold) AAS.sgna.forEach(function (o) { if (aasSgnaKids(o.id).length) aasSgnaFold[o.id] = true; }); asiteRender(); }
-function aasSgnaForm(mode) {
-  var sel = AAS.sgna.find(function (o) { return o.id === aasSgnaSel; });
-  if ((mode === 'child' || mode === 'edit') && !sel) { admToast(mode === 'child' ? '상위 조직을 먼저 선택해 주세요.' : '수정할 조직을 선택해 주세요.'); return; }
-  var r = mode === 'edit' ? sel : { start: aasToday(), end: '9999-12-31' };
-  var F = [['name', '조직명', 1], ['cc', 'CC조직 코드', 1], ['real', '실제 조직 코드'], ['abbr', '조직 약어 명'], ['eng', '조직 영문 명'], ['sort', '조직 정렬 ID'], ['start', '조직 시작 일자'], ['end', '조직 종료 일자']];
-  var up = mode === 'top' ? '최상위' : mode === 'child' ? sel.name : (r.parent ? (AAS.sgna.find(function (o) { return o.id === r.parent; }) || {}).name : '최상위');
-  admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>' + (mode === 'edit' ? 'SG&A 조직 수정' : 'SG&A 조직 등록') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="adm-form"><div class="adm-field full"><label>상위 조직</label><input value="' + aasE(up) + '" readonly></div>'
-    + F.map(function (f) { return '<div class="adm-field"><label>' + f[1] + (f[2] ? '<span class="req">*</span>' : '') + '</label><input id="aas-sg-' + f[0] + '" ' + (f[0] === 'start' || f[0] === 'end' ? 'type="date" ' : '') + 'value="' + aasE(r[f[0]] == null ? '' : r[f[0]]) + '"></div>'; }).join('')
-    + '</div><div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aasSgnaSave(\'' + mode + '\')">' + (mode === 'edit' ? '수정' : '등록') + '</button></div></div>');
+function aasSgnaToggleOff() { aasSgnaShowOff = !aasSgnaShowOff; asiteRender(); }
+// mode: top(최상위 등록) · child(id 아래 등록) · edit(id 수정)
+function aasSgnaForm(mode, id) {
+  var tgt = id != null ? aasSgnaById(id) : null;
+  if ((mode === 'child' || mode === 'edit') && !tgt) return;
+  if (mode === 'child' && aasSgnaState(tgt) !== 'on') { admToast('종료되었거나 삭제된 조직 아래에는 등록할 수 없습니다.'); return; }
+  var r = mode === 'edit' ? tgt : { start: aasToday(), end: AAS_SGNA_FOREVER, type: mode === 'child' ? '' : AAS_SGNA_TYPE[0] };
+  var st = mode === 'edit' ? aasSgnaState(r) : 'on', ro = st === 'del';   // 삭제된 조직은 보기만 + [되살리기]
+  var up = mode === 'top' ? '최상위' : mode === 'child' ? tgt.name : (r.parent ? (aasSgnaById(r.parent) || {}).name : '최상위');
+  var inp = function (k, label, req, type, ph) {
+    return '<div class="adm-field"><label>' + label + (req ? '<span class="req">*</span>' : '') + '</label><input id="aas-sg-' + k + '"' + (type ? ' type="' + type + '"' : '')
+      + (ph ? ' placeholder="' + ph + '"' : '') + (ro ? ' readonly' : '') + ' value="' + aasE(r[k] == null ? '' : r[k]) + '" oninput="aasSgnaClrErr()"></div>';
+  };
+  var chk = function (k, label, on) { return '<label class="asg-chk"><input type="checkbox" id="aas-sg-' + k + '"' + (on ? ' checked' : '') + (ro ? ' disabled' : '') + '> ' + label + '</label>'; };
+  var info = '<div class="asg-info"><span><em>상위 조직</em>' + aasE(up) + '</span>'
+    + '<span><em>조직 코드</em>' + (r.code ? '<code>' + aasE(r.code) + '</code>' : '<span class="adm-muted">저장하면 C + CC조직 코드</span>') + '</span>'
+    + (mode === 'edit' ? '<span><em>상태</em>' + aasSgnaStatePill(r) + '</span>' : '') + '</div>';
+  var notice = st === 'end' ? '<div class="asg-notice">종료된 조직입니다. 종료 일자를 오늘 이후로 바꾸면 다시 <b>사용 중</b>이 됩니다.</div>'
+    : st === 'del' ? '<div class="asg-notice red">삭제된 조직입니다. 고치려면 먼저 [되살리기]를 눌러 주세요.</div>' : '';
+  var left = mode !== 'edit' ? '' : st === 'del' ? '<button class="adm-btn pri" onclick="aasSgnaRestore(' + r.id + ')">되살리기</button>'
+    : '<button class="adm-btn del" onclick="aasSgnaAskDel(' + r.id + ')">삭제</button>';
+  var right = '<button class="adm-btn" onclick="admCloseModal()">' + (ro ? '닫기' : '취소') + '</button>'
+    + (ro ? '' : '<button class="adm-btn pri" onclick="aasSgnaSave(\'' + mode + '\',' + (id != null ? id : 'null') + ')">' + (mode === 'edit' ? '수정' : '등록') + '</button>');
+  admModal('<div class="adm-modal asg-modal"><div class="adm-modal-head"><b>' + (ro ? '삭제된 SG&A 조직' : mode === 'edit' ? 'SG&A 조직 수정' : mode === 'child' ? 'SG&A 하위 조직 등록' : 'SG&A 최상위 조직 등록') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + info + notice
+    + '<div class="adm-form asg-form">'
+    + inp('name', '조직명', 1) + inp('cc', 'CC조직 코드', 1, '', '다른 조직과 겹치면 안 됨') + inp('real', '실제 조직 코드')
+    + inp('abbr', '조직 약어 명') + inp('eng', '조직 영문 명')
+    + '<div class="adm-field"><label>조직 유형</label><select id="aas-sg-type"' + (ro ? ' disabled' : '') + '><option value="">선택 안 함</option>'
+    + AAS_SGNA_TYPE.map(function (t) { return '<option' + (r.type === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>'
+    + inp('start', '조직 시작 일자', 1, 'date') + inp('end', '조직 종료 일자 <span class="asg-lh">(없으면 9999-12-31)</span>', 1, 'date')
+    + inp('sort', '조직 정렬 ID <span class="asg-lh">(비우면 맨 아래)</span>', 0, 'number')
+    + '<div class="adm-field full"><div class="asg-chks">' + chk('img', '가상 조직', r.img) + chk('exec', '임원 조직', r.exec) + '</div></div>'
+    + '</div><div class="adm-modal-foot asg-foot">' + left + '<span class="aas-sp"></span>' + right + '</div></div>');
 }
-function aasSgnaSave(mode) {
+// 오류는 틀린 칸 바로 아래에 띄우고 그 칸으로 스크롤(팝업 맨 아래에 두면 스크롤에 가려 안 보였음)
+function aasSgnaClrErr() {
+  Array.prototype.forEach.call(document.querySelectorAll('.asg-bad'), function (el) { el.classList.remove('asg-bad'); });
+  Array.prototype.forEach.call(document.querySelectorAll('.asg-ferr'), function (el) { el.remove(); });
+}
+function aasSgnaErr(k, msg) {
+  aasSgnaClrErr();
+  var el = document.getElementById('aas-sg-' + k);
+  if (!el) { admToast(msg); return false; }
+  el.classList.add('asg-bad');
+  var m = document.createElement('div'); m.className = 'asg-ferr'; m.textContent = msg;
+  el.insertAdjacentElement('afterend', m);
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true });
+  return false;
+}
+function aasSgnaSave(mode, id) {
   var g = function (k) { var el = document.getElementById('aas-sg-' + k); return el ? el.value.trim() : ''; };
-  if (!g('name')) { admToast('조직명을 입력해 주세요.'); return; }
-  if (!g('cc')) { admToast('CC조직 코드를 입력해 주세요.'); return; }
-  var sel = AAS.sgna.find(function (o) { return o.id === aasSgnaSel; });
-  var o = mode === 'edit' ? sel : { id: Math.max.apply(null, AAS.sgna.map(function (x) { return x.id; }).concat([0])) + 1, parent: mode === 'child' ? sel.id : '', phase: mode === 'child' ? sel.phase + 1 : 1 };
-  ['name', 'cc', 'real', 'abbr', 'eng', 'start', 'end'].forEach(function (k) { o[k] = g(k); });
-  o.sort = Number(g('sort')) || (aasSgnaKids(o.parent).length + (mode === 'edit' ? 0 : 1));
-  if (mode !== 'edit') { AAS.sgna.push(o); if (mode === 'child') aasSgnaFold[sel.id] = false; aasSgnaSel = o.id; }
-  aasPersist(); admCloseModal(); asiteRender(); admToast('SG&A 조직을 ' + (mode === 'edit' ? '수정' : '등록') + '했습니다.');
+  var c = function (k) { var el = document.getElementById('aas-sg-' + k); return !!(el && el.checked); };
+  var tgt = id != null ? aasSgnaById(id) : null;
+  var self = mode === 'edit' ? tgt : null;
+  if (!g('name')) return aasSgnaErr('name', '조직명을 입력해 주세요.');
+  if (!g('cc')) return aasSgnaErr('cc', 'CC조직 코드를 입력해 주세요.');
+  var dup = AAS.sgna.find(function (o) { return o !== self && String(o.cc).toLowerCase() === g('cc').toLowerCase(); });
+  if (dup) return aasSgnaErr('cc', '이미 쓰고 있는 CC조직 코드입니다 (' + dup.name + (aasSgnaUsed(dup) ? '' : ', 삭제됨') + ').');
+  if (!g('start')) return aasSgnaErr('start', '조직 시작 일자를 입력해 주세요.');
+  if (!g('end')) return aasSgnaErr('end', '조직 종료 일자를 입력해 주세요. 끝나는 날이 없으면 9999-12-31 입니다.');
+  if (g('start') > g('end')) return aasSgnaErr('end', '조직 종료 일자가 시작 일자보다 빠릅니다.');
+  if (g('sort') !== '' && !/^\d+$/.test(g('sort'))) return aasSgnaErr('sort', '0 이상의 숫자로 입력해 주세요.');
+  var o = self || { id: Math.max.apply(null, AAS.sgna.map(function (x) { return x.id; }).concat([0])) + 1, parent: mode === 'child' ? tgt.id : '', phase: mode === 'child' ? tgt.phase + 1 : 1, used: true };
+  ['name', 'cc', 'real', 'abbr', 'eng', 'type', 'start', 'end'].forEach(function (k) { o[k] = g(k); });
+  o.img = c('img'); o.exec = c('exec');
+  if (!o.code) o.code = 'C' + o.cc;   // AS-IS: 추가할 때 organizationCode = 'C' + ccOrganizationCode
+  o.sort = g('sort') !== '' ? Number(g('sort')) : (mode === 'edit' ? o.sort : aasSgnaKids(o.parent).reduce(function (m, k) { return Math.max(m, k.sort || 0); }, 0) + 1);
+  if (!self) { AAS.sgna.push(o); if (mode === 'child') aasSgnaFold[tgt.id] = false; }
+  aasPersist(); admCloseModal(); asiteRender();
+  admToast('SG&A 조직을 ' + (self ? '수정' : '등록') + '했습니다.');
 }
-function aasSgnaAskDel() {
-  var sel = AAS.sgna.find(function (o) { return o.id === aasSgnaSel; });
-  if (!sel) { admToast('삭제할 데이터를 선택해 주세요.'); return; }
-  var n = 0; (function cnt(id) { aasSgnaKids(id).forEach(function (k) { n++; cnt(k.id); }); })(sel.id);
-  aasConfirm('삭제 확인', '<b>' + aasE(sel.name) + '</b> 을(를) 삭제하시겠습니까?' + (n ? '<br><span style="color:#c40025">하위 조직 ' + n + '개도 함께 삭제됩니다.</span>' : ''), '삭제', 'aasSgnaDel()');
+function aasSgnaAskDel(id) {
+  var o = aasSgnaById(id); if (!o) return;
+  var n = aasSgnaDesc(o.id).filter(function (k) { return aasSgnaUsed(aasSgnaById(k)); }).length;
+  aasConfirm('삭제 확인', '<b>' + aasE(o.name) + '</b> 을(를) 삭제하시겠습니까?'
+    + (n ? '<br><span style="color:#c40025">하위 조직 ' + n + '개도 함께 삭제됩니다.</span>' : '')
+    + '<br><span class="adm-muted">지난 SG&A 집계와 연결을 지키려고 실제로 지우지 않고 삭제됨으로 남깁니다. [종료 · 삭제된 조직 보기]에서 되살릴 수 있습니다.</span>', '삭제', 'aasSgnaDel(' + o.id + ')');
 }
-function aasSgnaDel() {
-  var ids = [aasSgnaSel]; (function c(id) { aasSgnaKids(id).forEach(function (k) { ids.push(k.id); c(k.id); }); })(aasSgnaSel);
-  AAS.sgna = AAS.sgna.filter(function (o) { return ids.indexOf(o.id) < 0; });
-  aasSgnaSel = null; aasPersist(); admCloseModal(); asiteRender(); admToast('삭제했습니다.');
+function aasSgnaDel(id) {
+  [id].concat(aasSgnaDesc(id)).forEach(function (k) { var o = aasSgnaById(k); if (o) o.used = false; });
+  aasPersist(); admCloseModal(); asiteRender(); admToast('삭제했습니다.');
 }
+function aasSgnaRestore(id) {
+  var o = aasSgnaById(id); if (!o) return;
+  var p = o.parent ? aasSgnaById(o.parent) : null;
+  if (p && !aasSgnaUsed(p)) { admToast('상위 조직(' + p.name + ')이 삭제된 상태입니다. 상위 조직을 먼저 되살려 주세요.'); return; }
+  o.used = true; aasPersist(); admCloseModal(); asiteRender();
+  var n = aasSgnaDesc(id).filter(function (k) { return !aasSgnaUsed(aasSgnaById(k)); }).length;
+  admToast('되살렸습니다.' + (n ? ' 하위 조직 ' + n + '개는 삭제된 그대로입니다 — 필요하면 하나씩 되살려 주세요.' : ''));
+}
+(function asgStyle() {
+  if (document.getElementById('asg-style')) return;
+  var st = document.createElement('style'); st.id = 'asg-style';
+  st.textContent = ''
+    + '.asg-table td.aorg-td{padding-top:0!important;padding-bottom:0!important}.asg-table .aorg-name{min-height:44px}'
+    + '.asg-table .aorg-name .adm-pill{margin-left:6px}.asg-c{text-align:center!important}'
+    + '.asg-link{color:#1d4ed8;cursor:pointer;text-decoration:none;overflow:hidden;text-overflow:ellipsis}.asg-link:hover{text-decoration:underline}'
+    + '.aas-ended .asg-link{color:#94a3b8}'
+    + '.asg-table .adm-btn.asg-kid{padding:3px 10px;font-size:12px;min-height:0}'
+    + '.asg-chk{display:inline-flex;align-items:center;gap:6px;font-size:13px!important;font-weight:600!important;color:#475569;cursor:pointer;margin-left:14px;white-space:nowrap}'
+    + '.asg-fold{margin-left:14px}'
+    + '.asg-chks{display:flex;gap:4px;flex-wrap:wrap}.asg-chks .asg-chk{margin-left:0;margin-right:22px}'
+    + '.adm-modal.asg-modal{width:960px}'
+    + '.adm-form.asg-form{grid-template-columns:repeat(3,1fr);gap:10px 16px;padding-top:12px}'
+    + '.asg-lh{font-weight:500;color:#94a3b8}'
+    + '.asg-info{display:flex;gap:28px;flex-wrap:wrap;align-items:center;padding:12px 20px;background:#f7f9fc;border-bottom:1px solid var(--sk-border,#e5e9f0);font-size:13.5px;font-weight:700;color:#0f172a}'
+    + '.asg-info em{font-style:normal;font-weight:700;color:#64748b;margin-right:8px;font-size:12.5px}'
+    + '.asg-notice{margin:12px 20px 0;padding:9px 12px;border-radius:8px;background:#fff7ed;color:#9a5b06;font-size:13px;font-weight:600}.asg-notice.red{background:#fdecec;color:#b80022}'
+    + '.asg-foot{justify-content:flex-start}'
+    + '.asg-ferr{color:#c40025;font-size:12.5px;font-weight:700;margin-top:5px}'
+    // 드롭다운: 브라우저 기본 모양 대신 입력칸과 같은 높이 · 테두리 + 꺾쇠(접기 버튼과 같은 모양)
+    + '.adm-form.asg-form select{-webkit-appearance:none;-moz-appearance:none;appearance:none;height:37px;line-height:1.2;padding-right:34px;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M2.5 4.5 6 8l3.5-3.5%22 fill=%22none%22 stroke=%22%23475569%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") no-repeat right 12px center/12px 12px}'
+    + '.adm-form.asg-form select:hover{border-color:#94a3b8}'
+    + '.adm-form.asg-form select:disabled{background-color:#f7f9fc;color:#94a3b8;cursor:default;opacity:1}'
+    + '.adm-form input.asg-bad{border-color:#c40025!important;box-shadow:0 0 0 2px #fdecec}'
+    + '@media (max-width:900px){.adm-form.asg-form{grid-template-columns:1fr 1fr}}';
+  document.head.appendChild(st);
+})();
 
 // ════ ③ 사용자 그룹 관리 — 왼쪽 그룹 + 오른쪽 그룹 멤버 ════
 var aasUgSel = null, aasUgChk = {};
