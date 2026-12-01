@@ -120,7 +120,7 @@ function aarTreeTable(sel, pick, edit, hits) {
 //   C. 메뉴 상위 · 하위 연동 — 상위를 켜면 하위 전부 켜짐 / 상위를 끄면 하위 전부 꺼짐 / 하위를 켜면 상위도 켜짐 /
 //      하위를 전부 끄면 상위도 꺼짐(빈 메뉴 방지). 하위 일부만 켜진 상위는 '일부'(▣) + 'N개 중 M개'.
 //      AS-IS 는 연동 없음(GridBase.ts TreeCheckSync: 0) — 하위만 켜고 상위를 끄면 메뉴에 들어갈 길이 없어 의미 없는 설정이 됨(제 해석, 현업 · 개발 확인 필요)
-//   D. 조회 박스(서비스 구분 · 이름 검색, [조회]로 적용 — 조회 조건 통일 규칙). 프로그램은 한글 기능 이름을 앞에(AS-IS 는 '영문 (한글)')
+//   D. 조회 박스(이름 검색 — [2026.12.01 오후] 서비스가 하나로 통일되어 서비스 구분 칸 · 조회 뺌, [조회]로 적용 — 조회 조건 통일 규칙). 프로그램은 한글 기능 이름을 앞에(AS-IS 는 '영문 (한글)')
 //   E. 미사용 역할은 보기만 — AS-IS 와 같이 '사용 중인 역할만 권한 설정이 가능합니다.'
 //   F. 엑셀: [추가]로 담기 → [다운로드] 3단계 → [⬇ 엑셀 다운로드] 하나 + 팝업에서 역할 · 대상 골라 받기
 //   G. 대상 기준 보기 — 줄에 마우스를 올리면 [역할 보기] → 그 대상을 쓸 수 있는 역할 팝업(aarWhoOpen)
@@ -176,16 +176,16 @@ function aarPermState(id) { return aarPermAttr === 'menus' ? aarMenuState(id) : 
 function aarPermList(attr) {
   if (attr === 'menus') {
     var list = [];
-    (function w(up, lv) { aarMenuKids(up).forEach(function (m) { list.push({ id: m.id, svc: m.svc, name: m.name, lv: lv }); w(m.id, lv + 1); }); })('', 0);
+    (function w(up, lv) { aarMenuKids(up).forEach(function (m) { list.push({ id: m.id, svc: '', name: m.name, lv: lv }); w(m.id, lv + 1); }); })('', 0);   // 메뉴는 서비스 구분 없음(통일)
     return list;
   }
   if (attr === 'pages') return ((typeof AAS !== 'undefined' && AAS.page) || []).map(function (p) { return { id: p.name, svc: '', name: p.name, cols: [p.route, p.file] }; });   // 화면은 서비스 구분 없음(통일)
   return AAR.programs.map(function (p) { return { id: p.id, svc: p.svc, name: AAR_PROG_KR[p.id] || p.title, cols: [p.name, p.title] }; });
 }
 function aarPermTargets() {
-  var all = aarPermList(aarPermAttr), q = aarPermQ.q.trim().toLowerCase(), svc = aarPermQ.svc;
+  var all = aarPermList(aarPermAttr), q = aarPermQ.q.trim().toLowerCase();
   var hit = function (x) {
-    return (!svc || x.svc === svc) && (!q || [x.name].concat(x.cols || []).some(function (c) { return String(c).toLowerCase().indexOf(q) >= 0; }));
+    return (!q || [x.name].concat(x.cols || []).some(function (c) { return String(c).toLowerCase().indexOf(q) >= 0; }));
   };
   if (aarPermAttr !== 'menus') return all.filter(hit);
   var keep = {};   // 메뉴는 맞는 메뉴 + 그 상위까지(어디 밑인지 보이게)
@@ -304,9 +304,7 @@ function aarPermHtml() {
       + ' <span class="aar-ptab-n">' + on + '/' + all.length + '</span>' + (ch ? ' <span class="aar-ptab-dot" title="저장하지 않은 변경 ' + ch + '건">●</span>' : '') + '</button>';
   }).join('') + '</div>';
   var desc = '<div class="aar-pdesc">' + AAR_ATTR_DESC[aarPermAttr] + '</div>';
-  var box = '<div class="aas-searchbox"><div class="aas-sf"><label>서비스 구분</label><select class="adm-filter" onchange="aarPermSetQ(\'svc\',this.value)"><option value="">전체</option>'
-    + AAR_SVC.map(function (s) { return '<option' + (s === aarPermQD.svc ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>'
-    + '<div class="aas-sf"><label>' + AAR_QLABEL[aarPermAttr] + '</label><input class="adm-search" value="' + aarE(aarPermQD.q) + '" oninput="aarPermSetQ(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')aarPermSearch()"></div>'
+  var box = '<div class="aas-searchbox"><div class="aas-sf"><label>' + AAR_QLABEL[aarPermAttr] + '</label><input class="adm-search" value="' + aarE(aarPermQD.q) + '" oninput="aarPermSetQ(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')aarPermSearch()"></div>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="aarPermReset()">초기화</button><button class="adm-btn pri" onclick="aarPermSearch()">조회</button></div></div>';
   var t = aarPermTargets(), chg = aarPermChanged(aarPermAttr);
   var hs = { menus: ['메뉴명'], pages: ['화면명', '라우팅경로', '파일 경로'], programs: ['기능', '프로그램 ID', '영문 타이틀'] }[aarPermAttr];
@@ -322,10 +320,10 @@ function aarPermHtml() {
       + (chg[x.id] ? ' <span class="aar-chg-tag">● 바뀜</span>' : '')
       + ' <button class="aar-who" onclick="aarWhoOpen(\'' + id + '\')" title="이 대상을 쓸 수 있는 그룹 보기">그룹 보기</button>';
     return '<tr class="' + (chg[x.id] ? 'aar-chg' : '') + (st === 'off' ? ' aar-off' : '') + '"><td class="aar-cbcol">' + aarCb(st, 'aarPermFlip(\'' + id + '\')', ro) + '</td>'
-      + '<td><span class="adm-tag">' + aarE(x.svc) + '</span></td><td>' + name + '</td>'
+      + '<td>' + name + '</td>'
       + (x.cols || []).map(function (c) { return '<td class="adm-code">' + aarE(c) + '</td>'; }).join('') + '</tr>';
   }).join('') : '<tr><td colspan="9" class="aas-empty">조건에 맞는 대상이 없습니다.</td></tr>';
-  var table = '<table class="adm-table aas-table aar-ptable"><thead><tr><th class="aar-cbcol" title="보이는 대상 모두 허용 / 모두 해제">' + aarCb(allSt, 'aarPermAllSet()', ro || !t.length) + '</th><th>서비스 구분</th>'
+  var table = '<table class="adm-table aas-table aar-ptable"><thead><tr><th class="aar-cbcol" title="보이는 대상 모두 허용 / 모두 해제">' + aarCb(allSt, 'aarPermAllSet()', ro || !t.length) + '</th>'
     + hs.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
   var n = aarPermDirtyN();
   var bar = ro

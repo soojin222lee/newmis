@@ -3,6 +3,8 @@
 # [2026.11.30 남주] AS-IS 메뉴 관리(MenuManagement.vue) 트리 구조로 바꿈 — 수진 admin.js 의 메뉴 표(순서 · 메뉴명 · 경로 · 노출 역할 · 노출)는 고치지 않고 'menu' 키를 덮음
 # [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹'(권한 관리 탭 이름 변경과 맞춤). 데이터 · 코드 이름은 그대로
 
+# [2026.12.01 오후 남주] 현업: 서비스가 하나로 통일됨 → 조회 · 표 · 수정에서 서비스 구분 뺌(화면 탭도 같이)
+
 screen:
   id: s-admin-menu
   name: 메뉴
@@ -17,7 +19,7 @@ screen:
     - public/js/admin-asis.js         # 페이지 선택지 = [화면] 탭의 화면(AAS.page)
     - public/js/admin.js              # 예전 메뉴 표(ADM.menu) — 수정하지 않음
   purpose: >
-    서비스별 메뉴 트리(메뉴 구분 · 서비스 · 정렬 순서 · 메뉴명 · 타이틀 · 페이지 · 사용 여부 · 운영 모드)를 관리한다.
+    메뉴 트리(메뉴 구분 · 정렬 순서 · 메뉴명 · 타이틀 · 페이지 · 사용 여부 · 운영 모드)를 관리한다.
     누가 메뉴를 보는지는 권한 관리 > 메뉴 권한에서 정한다.
   asis_diff: >
     AS-IS 그대로: 조회 3종 · 트리 표 11칸 · [수정] 모드에서 표 바로 입력 · 최상위/하위 메뉴 추가 · 메뉴 삭제 · 저장 · 취소 · 엑셀 · 모두 접기/펼침.
@@ -28,15 +30,13 @@ screen:
 elements:
   - { id: sel-menu-type, label: "메뉴 구분 (전체 · LNB · GNB · 바로가기 · 사이트맵)", type: select, crud: R, area: 조회 영역, event: onchange,
       front: { handler: "amnSetQ('type', 값)", file: "admin-asis-menu.js:amnSetQ", logic: "고른 뒤 [조회]를 눌러야 적용(amnDraft → amnSearch). AS-IS 는 @change=searchMenuList 로 바로 조회 — 관리자 검색 영역 통일로 바꿈. 맞는 메뉴와 그 상위만 보임(amnRows)" }, backend: null, result: 메뉴 트리 }
-  - { id: sel-menu-svc, label: "서비스 구분 (전체 · 기반관리 서비스 · 수주형 서비스 · …)", type: select, crud: R, area: 조회 영역, event: onchange,
-      front: { handler: "amnSetQ('svc', 값)", file: "admin-asis-menu.js:amnSetQ", logic: "고른 뒤 [조회]를 눌러야 적용" }, backend: null, result: 메뉴 트리 }
   - { id: sel-menu-mode, label: "서비스 모드 (전체 · ON · OFF)", type: select, crud: R, area: 조회 영역, event: onchange,
       front: { handler: "amnSetQ('mode', 값)", file: "admin-asis-menu.js:amnSetQ", logic: "운영 모드 ON/OFF 로 거름" }, backend: null, result: 메뉴 트리 }
   - { id: btn-menu-reset, label: 초기화, type: button, crud: N, area: 조회 영역, event: onclick,
       front: { handler: "amnReset()", file: "admin-asis-menu.js:amnReset", logic: "조회 조건을 모두 전체로" }, backend: null, result: 전체 트리 }
   - { id: btn-menu-search, label: 조회, type: button, crud: R, area: 조회 영역, event: onclick,
       front: { handler: "amnSearch()", file: "admin-asis-menu.js:amnSearch", logic: "지금 조건으로 다시 그림" }, backend: null, result: 메뉴 트리 }
-  - { id: grid-menu, label: "메뉴 트리 (No. · 메뉴명 · 메뉴 구분 · 서비스 구분 · 메뉴아이콘 · 정렬 순서 · 타이틀 · 비고 · 페이지 · 사용 여부 · 운영 모드)", type: grid, crud: R, area: 본문, event: onclick,
+  - { id: grid-menu, label: "메뉴 트리 (No. · 메뉴명 · 메뉴 구분 · 메뉴아이콘 · 정렬 순서 · 타이틀 · 비고 · 페이지 · 사용 여부 · 운영 모드)", type: grid, crud: R, area: 본문, event: onclick,
       front: { handler: "amnPick(id)", file: "admin-asis-menu.js:amnPick", logic: "줄을 누르면 선택(하위메뉴 추가 · 메뉴 삭제 대상). 같은 상위 안에서 정렬 순서대로. 미사용은 회색. 사용 여부 · 운영 모드 칸은 오른쪽 고정" }, backend: null, result: 줄 선택 }
   - { id: btn-menu-fold, label: "꺾쇠 (메뉴 접기 · 펼치기)", type: button, crud: N, area: 메뉴명 칸, event: onclick,
       front: { handler: "amnToggleFold(id)", file: "admin-asis-menu.js:amnToggleFold", logic: "하위가 있는 메뉴만. SG&A 조직 트리와 같은 네모 꺾쇠(aorg-tog) — 예전 ▾ ▸ 글자는 너무 작았음" }, backend: null, result: 하위 메뉴 접힘/펼침 }
@@ -52,9 +52,9 @@ elements:
       front: { handler: "amnDirtyDom", file: "admin-asis-menu.js:amnDirtyDom", logic: "원래 값과 다른 줄 수(새 줄 · 지울 줄 포함). 되돌리면 다시 '변경 없음'. 고친 칸은 노란 배경. 글자 입력은 다시 그리지 않고 표시만 바꿈(amnSetQuiet)" }, backend: null, result: 상태 표시 }
   - { id: btn-menu-cancel, label: "취소 (수정 모드 끝)", type: button, crud: N, area: "표 위 툴바(수정 모드)", event: onclick,
       front: { handler: "amnCancel() → amnCancelGo()", file: "admin-asis-menu.js:amnCancel", logic: "변경이 있으면 '저장하지 않은 변경 N건이 사라집니다' 확인([계속 수정] · [변경 버리기]), 없으면 바로 보기 모드" }, backend: null, result: 보기 모드 }
-  - { id: inp-menu-cells, label: "표 칸 입력 (메뉴 구분 · 서비스 구분 · 정렬 순서 · 메뉴명 · 타이틀 · 비고 · 운영 모드)", type: input, crud: U, area: "표(수정 모드)", event: onchange,
+  - { id: inp-menu-cells, label: "표 칸 입력 (메뉴 구분 · 정렬 순서 · 메뉴명 · 타이틀 · 비고 · 운영 모드 — 메뉴명 · 타이틀 칸은 넓게)", type: input, crud: U, area: "표(수정 모드)", event: onchange,
       front: { handler: "amnSet(id, 칸, 값)", file: "admin-asis-menu.js:amnSet", logic: "칸 값을 작업본(amnEdit)에 반영" }, backend: null, result: 칸 갱신 }
-  - { id: txt-menu-inherit, label: "메뉴 구분 · 서비스 구분 (수정 모드 하위 줄 — 글자로만, 상위를 따름)", type: text, crud: N, area: "표(수정 모드)", event: none,
+  - { id: txt-menu-inherit, label: "메뉴 구분 (수정 모드 하위 줄 — 글자로만, 상위를 따름)", type: text, crud: N, area: "표(수정 모드)", event: none,
       front: { handler: "amnHtml · amnSet", file: "admin-asis-menu.js:amnSet", logic: "하위 메뉴는 추가할 때 상위 값을 받으므로 최상위 줄에서만 드롭다운. 최상위를 바꾸면 하위 전체가 함께 바뀜. 메뉴명 칸(No. 다음)은 옆으로 넘겨도 왼쪽에 고정, 메뉴아이콘은 그림만(파일 이름은 툴팁) — 1366 에서 옆으로 넘기지 않게" }, backend: null, result: 칸 표시 }
   - { id: sel-menu-page, label: "페이지 (수정 모드 — 화면 관리의 모든 화면)", type: select, crud: U, area: "표 페이지 칸(수정 모드)", event: onchange,
       front: { handler: "amnPageSel(메뉴) → amnSet(id,'page',값)", file: "admin-asis-menu.js:amnPageSel", logic: "화면은 서비스가 하나로 통일되어 한 목록(예전: 서비스별 묶음 — AS-IS EnumMenu). (없음) 가능. 페이지를 고르면 운영 모드를 그 화면 값으로 맞춤(목업이 더한 동작 — 현업 확인 중)" }, backend: null, result: 칸 갱신 }
@@ -69,24 +69,25 @@ elements:
   - { id: btn-menu-add-top, label: "＋ 최상위 메뉴 추가", type: button, crud: C, area: "표 위 툴바(수정 모드)", event: onclick,
       front: { handler: "amnAddTop()", file: "admin-asis-menu.js:amnAddTop", logic: "맨 위에 새 최상위 메뉴 줄(정렬 순서 0, 운영 모드 ON — AS-IS onAddParentMenu)" }, backend: null, result: 줄 추가 }
   - { id: btn-menu-add-child, label: "＋ 하위 (수정 모드 — 메뉴명 옆, 줄마다)", type: button, crud: C, area: "표 메뉴명 칸(수정 모드)", event: onclick,
-      front: { handler: "amnAddChild(id)", file: "admin-asis-menu.js:amnAddChild", logic: "예전: 줄을 고른 뒤 위 [하위메뉴 추가]. 그 메뉴 바로 아래에 새 줄(메뉴 구분 · 서비스 · 운영 모드는 상위 값, 정렬 순서 = 형제 중 가장 큰 값 + 1 — AS-IS onAddChildMenu). 상위를 펼치고 메뉴명 칸에 커서. 새 줄 아래에도 바로 추가 가능" }, backend: null, result: 새 줄 }
+      front: { handler: "amnAddChild(id)", file: "admin-asis-menu.js:amnAddChild", logic: "예전: 줄을 고른 뒤 위 [하위메뉴 추가]. 그 메뉴 바로 아래에 새 줄(메뉴 구분 · 운영 모드는 상위 값, 정렬 순서 = 형제 중 가장 큰 값 + 1 — AS-IS onAddChildMenu). 상위를 펼치고 메뉴명 칸에 커서. 새 줄 아래에도 바로 추가 가능" }, backend: null, result: 새 줄 }
   - { id: btn-menu-del, label: "삭제 (수정 모드 — 줄 끝)", type: button, crud: D, area: "표 오른쪽 끝(수정 모드)", event: onclick,
       front: { handler: "amnDel(id,true)", file: "admin-asis-menu.js:amnDel", logic: "예전: 줄을 고른 뒤 위 [메뉴 삭제]. 저장 전까지 회색 취소선 + '삭제 예정'. 새 줄은 바로 빠짐. 하위 메뉴가 남아 있으면 '하위 메뉴를 먼저 삭제하세요.' [삭제] 칸은 옆으로 넘겨도 오른쪽에 고정" }, backend: null, result: 삭제 예정 }
   - { id: btn-menu-undel, label: "되살리기 (삭제 예정 줄)", type: button, crud: N, area: "표 오른쪽 끝(수정 모드)", event: onclick,
       front: { handler: "amnDel(id,false)", file: "admin-asis-menu.js:amnDel", logic: "삭제 예정 취소. 상위가 삭제 예정이면 '상위 메뉴를 먼저 되살려 주세요.'" }, backend: null, result: 원래 줄 }
   - { id: btn-menu-save, label: "저장 (수정 모드 — 바뀐 게 있을 때만 켜짐)", type: button, crud: U, area: "표 위 툴바(수정 모드)", event: onclick,
-      front: { handler: "amnSave()", file: "admin-asis-menu.js:amnSave", logic: "검사(amnCheck): 메뉴 구분 · 서비스 구분 · 정렬 순서(숫자) · 메뉴명 · 타이틀 — 틀린 칸 빨간 테두리 + 칸 아래 안내, 접힌 줄은 펼침, 토스트 '빨간 칸 N곳을 확인해 주세요.' 통과하면 지울 줄은 빼고 localStorage(budgetai.admin.asismenu.v1) + 권한 관리 메뉴 트리(amnSyncPerm) — '저장했습니다. (변경 N건) 리소스 갱신이 필요합니다.'" }, backend: null, result: 보기 모드 + 목록 갱신 }
+      front: { handler: "amnSave()", file: "admin-asis-menu.js:amnSave", logic: "검사(amnCheck): 메뉴 구분 · 정렬 순서(숫자) · 메뉴명 · 타이틀 — 틀린 칸 빨간 테두리 + 칸 아래 안내, 접힌 줄은 펼침, 토스트 '빨간 칸 N곳을 확인해 주세요.' 통과하면 지울 줄은 빼고 localStorage(budgetai.admin.asismenu.v1) + 권한 관리 메뉴 트리(amnSyncPerm) — '저장했습니다. (변경 N건) 리소스 갱신이 필요합니다.'" }, backend: null, result: 보기 모드 + 목록 갱신 }
 
 requirements:
   - { id: FR-MNU-01, text: "관리자는 메뉴를 상위 · 하위 트리로 보고, 하위 메뉴를 접고 펼칠 수 있어야 한다" }
-  - { id: FR-MNU-02, text: "관리자는 메뉴 구분 · 서비스 구분 · 서비스 모드로 메뉴를 조회할 수 있어야 하며, 조건을 고른 뒤 [조회]를 눌러 적용할 수 있어야 한다" }
-  - { id: FR-MNU-03, text: "관리자는 [수정]을 눌러 표에서 바로 메뉴 구분 · 서비스 · 아이콘 · 정렬 순서 · 메뉴명 · 타이틀 · 비고 · 페이지 · 사용 여부 · 운영 모드를 고칠 수 있어야 한다" }
+  - { id: FR-MNU-02, text: "관리자는 메뉴 구분 · 서비스 모드로 메뉴를 조회할 수 있어야 하며, 조건을 고른 뒤 [조회]를 눌러 적용할 수 있어야 한다" }
+  - { id: FR-MNU-03, text: "관리자는 [수정]을 눌러 표에서 바로 메뉴 구분 · 아이콘 · 정렬 순서 · 메뉴명 · 타이틀 · 비고 · 페이지 · 사용 여부 · 운영 모드를 고칠 수 있어야 한다" }
   - { id: FR-MNU-04, text: "관리자는 최상위 메뉴와 하위 메뉴를 추가할 수 있어야 하며, 저장하지 않은 메뉴 아래에는 하위 메뉴를 추가할 수 없어야 한다" }
   - { id: FR-MNU-05, text: "관리자는 메뉴를 삭제할 수 있어야 하며, 삭제 전에 확인을 받아야 한다" }
-  - { id: FR-MNU-06, text: "메뉴의 페이지는 [화면] 탭에 등록한 화면 중에서 서비스별로 묶어 고를 수 있어야 한다(다른 서비스 화면도 가능)" }
+  - { id: FR-MNU-06, text: "메뉴의 페이지는 [화면] 탭에 등록한 화면 중에서 고를 수 있어야 한다" }
   - { id: FR-MNU-07, text: "관리자는 메뉴아이콘을 AS-IS 아이콘 파일 목록에서 그림을 보고 고를 수 있어야 한다" }
   - { id: FR-MNU-08, text: "누가 메뉴를 보는지는 메뉴 화면이 아니라 권한 관리 > 메뉴 권한에서 정해야 하며, 메뉴 화면에서 바꾼 메뉴는 메뉴 권한의 메뉴 트리에도 반영되어야 한다" }
   - { id: FR-MNU-09, text: "수정 모드의 변경은 [저장]을 눌러야 확정되고, [저장]은 바뀐 게 있을 때만 눌 수 있어야 하며, [취소] 때 변경이 있으면 확인해야 한다" }
   - { id: FR-MNU-10, text: "관리자는 수정 중 줄마다 [＋ 하위] · [삭제]로 하위 메뉴를 추가하고 메뉴를 지울 수 있어야 하며, 저장 전에는 되살릴 수 있어야 한다" }
   - { id: FR-MNU-11, text: "필수 칸이 비거나 정렬 순서가 숫자가 아니면 그 칸 아래에 안내가 나와야 한다" }
+  - { id: FR-MNU-13, text: "서비스가 하나로 통일되어 메뉴에는 서비스 구분이 없어야 한다" }
   - { id: FR-MNU-12, text: "상위 메뉴가 미사용이면 하위 메뉴는 숨김으로 표시되어야 한다" }
