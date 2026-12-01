@@ -7,6 +7,7 @@
 //   · 조회: 사용자유형 · 이름 · 이메일 · 사번  /  목록: 사용자 유형 · 사번 · 이름 · 조직 · 이메일 · [상세조회]
 //   · [상세조회] = 구성원 상세 정보(HR) 팝업 + 비밀번호 초기화
 //   · [사용자 등록] = 시스템운영자 · 시스템관리자 · 임시사용자 계정만(일반사용자는 HR 연동으로 생김). Login ID 중복검사 · 비밀번호
+// [2026.12.01] 목록 [수정] 모드 없앰 → 사용자 유형도 상세 [수정]에서(고치는 곳 하나) · 등록의 구성원 검색 뺌
 // 목업에서 더한 것: 왼쪽 조직 트리(구성원 조회에서 옮김) · 직위 · 직책 · 역할(사용자 역할) · 출처 · 상태 칸
 // admin.js(수진)의 사용자 화면(admTable('user'))은 고치지 않고 'user' 키를 이 화면으로 덮는다. 계정 데이터(ADM.user)는 그대로 읽는다.
 
@@ -99,12 +100,9 @@ function ausHtml() {
   var body = list.length ? list.map(function (r, n) {
     var roles = ausRolesOf(r.emp);
     // [UX] 줄을 누르면 상세(상세조회 버튼 칸 없앰) · 비활성은 이름 옆 표시 · 사용자 유형 + 출처는 '구분' 한 칸
-    // [수정 모드] 줄을 눌러도 상세가 열리지 않고, 구분 칸의 사용자 유형만 드롭다운(AS-IS setEditFlag — userType CanEdit)
-    var ed = !!ausEditTypes, tv = ed && ausEditTypes[r.emp] ? ausEditTypes[r.emp] : r.type, changed = ed && tv !== r.type;
-    var gb = ed
-      ? '<td class="aus-gb' + (changed ? ' aus-chg' : '') + '"><select class="adm-filter aus-tsel" onclick="event.stopPropagation()" onchange="ausEditType(\'' + r.emp + '\',this.value)">' + AUS_TYPES.map(function (t) { return '<option' + (t === tv ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></td></tr>'
-      : '<td class="aus-gb"><span class="adm-pill ' + (r.type === '일반사용자' ? 'gray' : r.type === '임시사용자' ? 'amber' : 'blue') + '">' + r.type + '</span> <span class="aus-srct">' + (r.src === 'HR' ? 'HR' : '직접 등록') + '</span></td></tr>';
-    return '<tr class="' + (ed ? 'aus-erow' : 'aus-row') + (r.status === '비활성' ? ' aas-ended' : '') + '"' + (ed ? '' : ' onclick="ausDetail(\'' + r.emp + '\')" title="눌러서 상세 보기"') + '><td class="num adm-muted">' + (n + 1) + '</td>'
+    // [2026.12.01] 목록 [수정] 모드(사용자 유형만 드롭다운) 없앰 → 사용자 유형도 상세 팝업 [수정]에서
+    var gb = '<td class="aus-gb"><span class="adm-pill ' + (r.type === '일반사용자' ? 'gray' : r.type === '임시사용자' ? 'amber' : 'blue') + '">' + r.type + '</span> <span class="aus-srct">' + (r.src === 'HR' ? 'HR' : '직접 등록') + '</span></td></tr>';
+    return '<tr class="aus-row' + (r.status === '비활성' ? ' aas-ended' : '') + '" onclick="ausDetail(\'' + r.emp + '\')" title="눌러서 상세 보기"><td class="num adm-muted">' + (n + 1) + '</td>'
       + '<td class="adm-code">' + ausE(r.emp) + '</td><td><span class="aus-name">' + ausE(r.name) + '</span>' + (r.status === '비활성' ? ' <span class="aus-off">비활성</span>' : '') + '</td><td>' + ausE(r.dept) + '</td>'
       + '<td>' + ausE(r.pos || '-') + '</td><td>' + ausE(r.duty || '-') + '</td><td class="adm-muted">' + ausE(r.email || '-') + '</td>'
       + '<td>' + (roles.length ? roles.map(function (x) { return '<span class="adm-tag">' + ausE(x) + '</span>'; }).join(' ') : '<span class="adm-muted">-</span>') + '</td>'
@@ -113,48 +111,54 @@ function ausHtml() {
   return search
     + '<div class="aas-split"><div class="aas-side"><div class="aas-side-h">조직</div>' + orgs + '</div>'
     + '<div class="aas-main"><div class="adm-toolbar aas-bar"><span class="adm-muted">' + list.length + '명</span><span class="aas-sp"></span>'
-    + (ausEditTypes
-      ? '<span class="aus-ehint">✎ 사용자 유형만 바꿀 수 있습니다</span><button class="adm-btn" onclick="ausEditCancel()">취소</button><button class="adm-btn pri" onclick="ausEditAskSave()">저장</button>'
-      : '<button class="adm-btn" onclick="ausEditStart()">수정</button><button class="adm-btn pri" onclick="ausForm()">＋ 사용자 등록</button>')
+    + '<button class="adm-btn pri" onclick="ausForm()">＋ 사용자 등록</button>'
     + '</div>'
     + '<div class="aas-scroll aus-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr><th class="num">No.</th><th>사번</th><th>이름</th><th>조직</th><th>직위</th><th>직책</th><th>이메일</th><th>역할</th><th title="사용자 유형 · 출처">구분</th></tr></thead><tbody>' + body + '</tbody></table></div></div></div>'
     + '<div class="adm-note">※ HR 구성원과 시스템 계정을 한 목록으로 봅니다. 출처 HR = 인사 마스터 연동(입 · 퇴사 · 소속 · 직위 · 직책은 HR 에서 반영, 여기서 고치지 않음), 직접 등록 = 관리자가 만든 시스템운영자 · 시스템관리자 · 임시사용자 계정.<br>'
-    + '※ 역할은 [권한 관리 > 사용자 역할]에서 넣고 뺍니다. 비활성 사용자는 이름 옆에 \'비활성\'으로 표시되고 로그인이 막힙니다. 줄을 누르면 상세 정보가 열립니다.<br>※ 사용자유형 · 출처 · 왼쪽 조직은 고르면 바로, 이름 · 이메일 · 사번은 [조회] 또는 Enter 로 적용됩니다. 적용된 조건은 목록 위에 표시됩니다.</div>';
+    + '※ 역할은 [권한 관리 > 사용자 역할]에서 넣고 뺍니다. 비활성 사용자는 이름 옆에 \'비활성\'으로 표시되고 로그인이 막힙니다. 줄을 누르면 상세 정보가 열리고, 상세의 [수정]에서 사용자 유형(모든 사용자) · 이름 · 조직 · 이메일(직접 등록 계정만)을 고칩니다.<br>※ 사용자유형 · 출처 · 왼쪽 조직은 고르면 바로, 이름 · 이메일 · 사번은 [조회] 또는 Enter 로 적용됩니다. 적용된 조건은 목록 위에 표시됩니다.</div>';
 }
 
 // ── 상세조회 = 구성원 상세 정보 + 계정 정보 ──
 function ausFind(emp) { return ausAll().find(function (r) { return r.emp === emp; }); }
-// HR 에 정보가 없는 계정만 이름 · 이메일 · 조직을 고칠 수 있음(직접 입력으로 등록한 계정). 구성원 검색으로 등록한 계정(hr)은 HR 값이라 못 고침
+// HR 에 정보가 없는 계정만 이름 · 이메일 · 조직을 고칠 수 있음(직접 입력으로 등록한 계정). 예전에 구성원 검색으로 등록한 계정(hr)은 HR 값이라 못 고침
 function ausCanEdit(r) { return r.src === '직접 등록' && !r.hr; }
+// [2026.12.01] 고치는 곳을 상세 팝업 [수정] 하나로 — 사용자 유형은 모든 사용자(AS-IS 목록 수정 모드에서 하던 것), 이름 · 조직 · 이메일은 직접 등록 계정만
 function ausDetail(emp, editing) {
   var r = ausFind(emp); if (!r) return;
-  editing = !!editing && ausCanEdit(r);
+  editing = !!editing;
+  var info = editing && ausCanEdit(r);
   var kv = function (k, v) { return '<div class="aas-dt">' + k + '</div><div class="aas-dd">' + (v ? ausE(v) : '<span class="adm-muted">-</span>') + '</div>'; };
-  // 수정 중에는 이름 · 이메일 · 조직만 그 자리에서 입력칸으로
   var ki = function (k, id, v, req, ph) { return '<div class="aas-dt">' + k + (req ? '<span class="req">*</span>' : '') + '</div><div class="aas-dd"><input class="aus-in" id="aus-f-' + id + '" value="' + ausE(v || '') + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '><div class="aus-err" id="aus-e-' + id + '"></div></div>'; };
+  var typeSel = '<div class="aas-dt">사용자 유형<span class="req">*</span></div><div class="aas-dd"><select class="aus-in" id="aus-f-type">'
+    + AUS_TYPES.map(function (t) { return '<option' + (t === r.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>';
   var roles = ausRolesOf(emp);
   var foot;
-  if (editing) foot = '<span class="adm-muted" style="margin-right:auto">사번 · Login ID 는 바꿀 수 없습니다. 사용자 유형은 목록의 [수정]에서 바꿉니다.</span>'
+  if (editing) foot = '<span class="adm-muted" style="margin-right:auto">' + (info ? '사번 · Login ID 는 바꿀 수 없습니다.' : 'HR 연동 사용자라 이름 · 조직 · 이메일은 HR 에서 바뀝니다. 사용자 유형만 고칠 수 있습니다.') + '</span>'
     + '<button class="adm-btn" onclick="ausDetail(\'' + emp + '\')">취소</button><button class="adm-btn pri" onclick="ausDetailSave(\'' + emp + '\')">저장</button>';
-  else foot = (r.src === '직접 등록' ? '<button class="adm-btn del" onclick="ausAskDel(\'' + emp + '\')" style="margin-right:auto">삭제</button>' : '')
-    + (ausCanEdit(r) ? '<button class="adm-btn" onclick="ausDetail(\'' + emp + '\',true)">수정</button>' : '<span class="adm-muted" style="' + (r.src === '직접 등록' ? '' : 'margin-right:auto') + '">HR 연동 정보는 HR 에서 바뀝니다.</span>')
+  else foot = (r.src === '직접 등록' ? '<button class="adm-btn del" onclick="ausAskDel(\'' + emp + '\')" style="margin-right:auto">삭제</button>' : '<span style="margin-right:auto"></span>')
+    + '<button class="adm-btn" onclick="ausDetail(\'' + emp + '\',true)">수정</button>'
     + ausDetailFootRest(r);
   admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>사용자 상세 정보 — ' + ausE(r.name) + (editing ? ' <span class="aus-editing">수정 중</span>' : '') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aus-pop"><div class="aus-pop-col' + (editing ? ' aus-pop-edit' : '') + '"><div class="aus-pop-h">' + (r.src === 'HR' ? '구성원 정보 <span class="aus-src hr">HR</span>' : '등록 정보 <span class="aus-src own">직접 등록</span>') + '</div><div class="aas-dl">'
-    + (editing ? ki('이름', 'name', r.name, true) : kv('이름', r.name)) + kv('사번', r.emp)
-    + (editing ? ki('조직', 'dept', r.dept, false, '예: (외부) 협력사 파견') : kv('조직', r.dept)) + kv('직위', r.pos) + kv('직책', r.duty)
-    + (editing ? ki('이메일', 'email', r.email, true) : kv('이메일', r.email)) + kv('연락처', r.phone) + '</div></div>'
-    + '<div class="aus-pop-col"><div class="aus-pop-h">계정 정보</div><div class="aas-dl">'
-    + kv('사용자 유형', r.type) + kv('Login ID', r.loginId) + kv('역할', roles.join(', ')) + kv('상태', r.status) + kv('최근 접속', r.lastLogin) + '</div></div></div>'
+    + '<div class="aus-pop"><div class="aus-pop-col' + (info ? ' aus-pop-edit' : '') + '"><div class="aus-pop-h">' + (r.src === 'HR' ? '구성원 정보 <span class="aus-src hr">HR</span>' : '등록 정보 <span class="aus-src own">직접 등록</span>') + '</div><div class="aas-dl">'
+    + (info ? ki('이름', 'name', r.name, true) : kv('이름', r.name)) + kv('사번', r.emp)
+    + (info ? ki('조직', 'dept', r.dept, false, '예: (외부) 협력사 파견') : kv('조직', r.dept)) + kv('직위', r.pos) + kv('직책', r.duty)
+    + (info ? ki('이메일', 'email', r.email, true) : kv('이메일', r.email)) + kv('연락처', r.phone) + '</div></div>'
+    + '<div class="aus-pop-col' + (editing ? ' aus-pop-edit' : '') + '"><div class="aus-pop-h">계정 정보</div><div class="aas-dl">'
+    + (editing ? typeSel : kv('사용자 유형', r.type)) + kv('Login ID', r.loginId) + kv('역할', roles.join(', ')) + kv('상태', r.status) + kv('최근 접속', r.lastLogin) + '</div></div></div>'
     + '<div class="adm-modal-foot">' + foot + '</div></div>');
-  if (editing) { var f = document.getElementById('aus-f-name'); if (f) f.focus(); }
+  if (editing) { var f = document.getElementById(info ? 'aus-f-name' : 'aus-f-type'); if (f) f.focus(); }
 }
 function ausDetailSave(emp) {
+  var r = ausFind(emp); if (!r) return;
   var g = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
-  var o = { name: g('aus-f-name'), email: g('aus-f-email'), dept: g('aus-f-dept') };
-  if (!ausCheckRules({ name: o.name, email: o.email }, false)) { admToast('입력 내용을 확인해 주세요.'); return; }
-  var a = AUS.accts.find(function (x) { return x.emp === emp; }); if (!a) return;
-  a.name = o.name; a.email = o.email; a.dept = o.dept;
+  var type = g('aus-f-type') || r.type;
+  var a = AUS.accts.find(function (x) { return x.emp === emp; });
+  if (ausCanEdit(r)) {
+    var o = { name: g('aus-f-name'), email: g('aus-f-email'), dept: g('aus-f-dept') };
+    if (!ausCheckRules({ name: o.name, email: o.email }, false)) { admToast('입력 내용을 확인해 주세요.'); return; }
+    if (a) { a.name = o.name; a.email = o.email; a.dept = o.dept; }
+  }
+  if (type !== r.type) { if (a) a.type = type; else { AUS.over[emp] = AUS.over[emp] || {}; AUS.over[emp].type = type; } }
   ausPersist(); asiteRender(); ausDetail(emp); admToast('저장했습니다.');
 }
 // 상세 팝업 아래 나머지 버튼(비밀번호 초기화 · 활성/비활성 · 닫기)
@@ -168,29 +172,7 @@ function ausDetailFootRest(r) {
     + '<button class="adm-btn" onclick="admCloseModal()">닫기</button>';
 }
 
-// ── 목록 [수정] 모드 = 사용자 유형만 바꿈 (AS-IS setEditFlag · saveUser) ──
-var ausEditTypes = null;   // 수정 중이면 { 사번: 바꾼 유형 }
-function ausEditStart() { ausEditTypes = {}; asiteRender(); }
-function ausEditType(emp, v) { ausEditTypes[emp] = v; asiteRender(); }
-function ausEditCancel() { ausEditTypes = null; asiteRender(); }
-function ausEditChanges() {
-  var all = ausAll();
-  return Object.keys(ausEditTypes || {}).filter(function (emp) { var r = all.find(function (x) { return x.emp === emp; }); return r && r.type !== ausEditTypes[emp]; });
-}
-function ausEditAskSave() {
-  var ch = ausEditChanges();
-  if (!ch.length) { admToast('바뀐 내용이 없습니다.'); return; }
-  admModal('<div class="adm-modal" style="width:400px"><div class="adm-modal-head"><b>사용자 관리 저장</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aas-confirm">저장하시겠습니까?<br><span class="adm-muted">사용자 유형 ' + ch.length + '건이 바뀝니다.</span></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="ausEditSave()">저장</button></div></div>');
-}
-function ausEditSave() {
-  ausEditChanges().forEach(function (emp) {
-    var t = ausEditTypes[emp], a = AUS.accts.find(function (x) { return x.emp === emp; });
-    if (a) a.type = t; else { AUS.over[emp] = AUS.over[emp] || {}; AUS.over[emp].type = t; }
-  });
-  ausEditTypes = null; ausPersist(); admCloseModal(); asiteRender(); admToast('저장했습니다.');
-}
+// [2026.12.01] 목록 [수정] 모드(사용자 유형만, AS-IS setEditFlag · saveUser) 없앰 — 상세 팝업 [수정](ausDetail · ausDetailSave)으로 합침
 function ausPwReset(emp) {
   var r = ausFind(emp);
   admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>비밀번호 초기화</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
@@ -215,12 +197,12 @@ function ausToggleStatus(emp) {
 // [2026.11.30] AS-IS UserManagement.vue 등록 폼대로:
 //   · Login ID = 사번 (직접 입력 칸 아님, 읽기 전용 + '@skcc.com'). 사번이 바뀌면 중복검사를 다시 해야 함(watchEmployeeNo).
 //   · [중복검사] — 통과하면 버튼이 꺼짐(:disabled="loginIdCheck"). 안 하고 등록하면 'Login ID 중복검사를 클릭하세요.'
-//   · 구성원 검색 — 시스템운영자 · 시스템관리자일 때만 보임(임시사용자는 칸 없음). 🔍/Enter → 구성원 검색 팝업(BizBaseMemberSearchPopup).
-//     고르면 이름 · 사번 · 이메일을 채우고 잠그며, Login ID = 사번 · 중복검사 통과로 둠(setTempMember).
+//   · [2026.12.01] AS-IS 의 구성원 검색(시스템운영자 · 시스템관리자일 때 HR 구성원을 골라 채움)은 뺌 — HR 구성원은 이미 이 목록에 있고
+//     유형은 상세 [수정]에서 바꾸면 되므로, 등록은 HR 에 없는 계정을 직접 입력할 때만 씀
 var AUS_LOGIN_SUFFIX = '@skcc.com';
-var ausNew = null;   // 등록 폼 입력값 { type, name, emp, email, dept, pw, pw2, mem(고른 구성원 사번), checked }
+var ausNew = null;   // 등록 폼 입력값 { type, name, emp, email, dept, pw, pw2, checked }
 function ausForm() {
-  ausNew = { type: '임시사용자', name: '', emp: '', email: '', dept: '', pw: '', pw2: '', mem: '', checked: false };
+  ausNew = { type: '임시사용자', name: '', emp: '', email: '', dept: '', pw: '', pw2: '', checked: false };
   ausFormRender();
 }
 function ausNv(k, v) { ausNew[k] = v; }
@@ -229,25 +211,19 @@ function ausNewEmp(v) {
   var el = document.getElementById('aus-f-login'); if (el) el.value = ausNew.emp;
   var b = document.getElementById('aus-f-dup'); if (b) b.disabled = false;
 }
-function ausNewType(v) {
-  ausNew.type = v;
-  if (v === '임시사용자' && ausNew.mem) { ausNew.mem = ''; ausNew.name = ''; ausNew.emp = ''; ausNew.email = ''; ausNew.dept = ''; ausNew.checked = false; }
-  ausFormRender();
-}
+function ausNewType(v) { ausNew.type = v; }
 function ausFormRender() {
-  var r = ausNew, lock = !!r.mem, temp = r.type === '임시사용자';
+  var r = ausNew;
   var inp = function (id, k, ph, ro, t, h) { return '<input id="' + id + '"' + (t ? ' type="' + t + '"' : '') + ' value="' + ausE(r[k] || '') + '"' + (ph ? ' placeholder="' + ph + '"' : '') + (ro ? ' readonly class="aus-ro"' : '') + ' oninput="' + (h || 'ausNv(\'' + k + '\',this.value)') + '">'; };
   admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>사용자 등록</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aus-new-guide">HR 에 없는 계정(임시사용자 · 운영/관리 계정)을 직접 만듭니다. HR 구성원은 이미 목록에 있으니, 유형을 바꾸려면 그 사람 상세의 [수정]을 쓰세요.</div>'
     + '<div class="adm-form">'
     + '<div class="adm-field"><label>사용자유형<span class="req">*</span></label><select id="aus-f-type" onchange="ausNewType(this.value)">' + AUS_TYPES_NEW.map(function (t) { return '<option' + (t === r.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>'
-    + (temp ? '<div class="adm-field"></div>'
-      : '<div class="adm-field"><label>구성원 검색</label><div class="aus-memsearch"><input readonly class="aus-ro" value="' + ausE(lock ? r.name + ' (' + r.emp + ')' : '') + '" placeholder="🔍 를 눌러 구성원을 고르세요" onclick="ausMemPop()" onkeydown="if(event.key===\'Enter\')ausMemPop()"><button class="aus-mag" onclick="ausMemPop()" title="구성원 검색">🔍</button></div></div>')
-    + '<div class="adm-field"><label>이름<span class="req">*</span></label>' + inp('aus-f-name', 'name', '', lock) + '<div class="aus-err" id="aus-e-name"></div></div>'
-    + '<div class="adm-field"><label>사번<span class="req">*</span></label>' + inp('aus-f-emp', 'emp', temp ? '예: T0020' : '', lock, '', 'ausNewEmp(this.value)') + '<div class="aus-err" id="aus-e-emp"></div></div>'
-    + '<div class="adm-field"><label>이메일<span class="req">*</span></label>' + inp('aus-f-email', 'email', '', lock && !!r.email) + '<div class="aus-err" id="aus-e-email"></div></div>'
-    + '<div class="adm-field"><label>조직</label>' + inp('aus-f-dept', 'dept', '예: (외부) 협력사 파견', lock) + '</div>'
+    + '<div class="adm-field"><label>사번<span class="req">*</span></label>' + inp('aus-f-emp', 'emp', '예: T0020', false, '', 'ausNewEmp(this.value)') + '<div class="aus-err" id="aus-e-emp"></div></div>'
+    + '<div class="adm-field"><label>이름<span class="req">*</span></label>' + inp('aus-f-name', 'name', '') + '<div class="aus-err" id="aus-e-name"></div></div>'
+    + '<div class="adm-field"><label>이메일<span class="req">*</span></label>' + inp('aus-f-email', 'email', '') + '<div class="aus-err" id="aus-e-email"></div></div>'
+    + '<div class="adm-field"><label>조직</label>' + inp('aus-f-dept', 'dept', '예: (외부) 협력사 파견') + '</div>'
     + '<div class="adm-field"><label>Login ID<span class="req">*</span> <span class="adm-muted" style="font-weight:400">= 사번</span></label><div class="aar-xl-row aus-login"><input id="aus-f-login" readonly class="aus-ro" value="' + ausE(r.emp) + '" placeholder="사번을 넣으면 채워집니다"><span class="aus-suffix">' + AUS_LOGIN_SUFFIX + '</span><button class="adm-btn" id="aus-f-dup" onclick="ausIdCheck()"' + (r.checked ? ' disabled' : '') + '>중복검사</button></div></div>'
-    + '<div class="adm-field"></div>'
     + '<div class="adm-field"><label>비밀번호<span class="req">*</span></label>' + inp('aus-f-pw', 'pw', '영문 · 특수문자 · 숫자 섞어 8자 이상', false, 'password') + '<div class="aus-err" id="aus-e-pw"></div></div>'
     + '<div class="adm-field"><label>비밀번호 확인<span class="req">*</span></label>' + inp('aus-f-pw2', 'pw2', '', false, 'password') + '<div class="aus-err" id="aus-e-pw2"></div></div>'
     + '</div>'
@@ -286,59 +262,10 @@ function ausFormSave() {
   if (!r.checked) { admToast('Login ID 중복검사를 클릭하세요.'); return; }
   if (!ok) { admToast('입력 내용을 확인해 주세요.'); return; }
   if (ausAll().some(function (x) { return x.emp === r.emp; })) { admToast('이미 등록된 사번입니다.'); return; }
-  // hr: 구성원 검색으로 고른 계정 — 이름 · 이메일 · 조직이 HR 값이라 상세에서 고칠 수 없음(ausCanEdit)
-  AUS.accts.push({ type: r.type, name: r.name.trim(), emp: r.emp, email: r.email.trim(), dept: r.dept.trim(), loginId: r.emp + AUS_LOGIN_SUFFIX, status: '활성', lastLogin: '', hr: !!r.mem });
+  AUS.accts.push({ type: r.type, name: r.name.trim(), emp: r.emp, email: r.email.trim(), dept: r.dept.trim(), loginId: r.emp + AUS_LOGIN_SUFFIX, status: '활성', lastLogin: '' });
   ausPersist(); admCloseModal(); asiteRender(); admToast('사용자를 등록했습니다.');
 }
 
-// ── 구성원 검색 팝업 (AS-IS BizBaseMemberSearchPopup) ──
-//   위: 조회 [이름 / 사번] 라디오 + 검색어(🔍/Enter, 비면 '검색어를 입력하세요.')  왼쪽: 조직 트리(누르면 그 조직 구성원, 검색어 비움)
-//   오른쪽: 고른 사람 상세정보 · 구성원 목록(No · 이름 · 사번 · 직위 · 직책 · 부서) · 고른 이름  아래: [선택]. 목록 두 번 누르면 바로 선택.
-var ausMp = { by: 'name', q: '', org: '전체', pick: '' };
-function ausMemData() {
-  var acc = (typeof ADM !== 'undefined' && ADM.user) || [];
-  return ((typeof AAS !== 'undefined' && AAS.member) || []).map(function (m) {
-    var u = acc.find(function (x) { return x.emp === m.emp; }) || {};
-    return { emp: m.emp, name: m.name, pos: m.pos, duty: m.duty, dept: m.dept, email: u.email || '', phone: u.phone || '' };
-  });
-}
-function ausMemPop() { ausMp = { by: 'name', q: '', org: '전체', pick: '', qOn: '' }; ausMemRender(); }
-function ausMemRender() {
-  var all = ausMemData();
-  var list = ausMp.qOn ? all.filter(function (m) { return (ausMp.by === 'emp' ? m.emp : m.name).indexOf(ausMp.qOn) >= 0; })
-    : all.filter(function (m) { return ausInOrg(m, ausMp.org); });
-  var sel = all.find(function (m) { return m.emp === ausMp.pick; });
-  var orgs = ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).map(function (o) {
-    return '<button class="aas-tree-i lv' + o.lv + (!ausMp.qOn && ausMp.org === o.name ? ' on' : '') + '" onclick="ausMemOrg(\'' + ausE(o.name) + '\')">' + ausE(o.name) + '</button>';
-  }).join('');
-  var rows = list.length ? list.map(function (m, n) {
-    return '<tr class="aus-mrow' + (m.emp === ausMp.pick ? ' on' : '') + '" onclick="ausMemPick(\'' + m.emp + '\')" ondblclick="ausMemPick(\'' + m.emp + '\');ausMemConfirm()"><td class="num adm-muted">' + (n + 1) + '</td><td><b>' + ausE(m.name) + '</b></td><td class="adm-code">' + m.emp + '</td><td>' + ausE(m.pos) + '</td><td>' + ausE(m.duty) + '</td><td>' + ausE(m.dept) + '</td></tr>';
-  }).join('') : '<tr><td colspan="6" class="aas-empty">조회된 데이터가 없습니다.</td></tr>';
-  var radio = function (v, t) { return '<label class="aus-radio"><input type="radio" name="aus-mp-by"' + (ausMp.by === v ? ' checked' : '') + ' onchange="ausMp.by=\'' + v + '\'">' + t + '</label>'; };
-  admModal('<div class="adm-modal wide aus-mp"><div class="adm-modal-head"><b>구성원 검색</b><button class="adm-modal-x" onclick="ausFormRender()" title="닫고 등록으로 돌아가기">✕</button></div>'
-    + '<div class="aus-mp-top"><span class="aus-mp-lbl">조회</span>' + radio('name', '이름') + radio('emp', '사번')
-    + '<div class="aus-memsearch"><input id="aus-mp-q" maxlength="20" value="' + ausE(ausMp.q) + '" oninput="ausMp.q=this.value" onkeydown="if(event.key===\'Enter\')ausMemSearch()"><button class="aus-mag" onclick="ausMemSearch()" title="검색">🔍</button></div></div>'
-    + '<div class="aus-mp-body"><div class="aus-mp-tree">' + orgs + '</div><div class="aus-mp-main">'
-    + (sel ? '<div class="aus-mp-card"><div><b style="font-size:15px">' + ausE(sel.name) + '</b> ' + ausE(sel.pos) + '<div class="adm-muted">' + ausE(sel.dept) + '</div></div><div class="aus-mp-card-r"><span>' + ausE(sel.email || '-') + '</span><span>' + ausE(sel.phone || '-') + '</span></div></div>' : '')
-    + '<div class="aus-mp-grid"><table class="adm-table aas-table aas-nowrap"><thead><tr><th class="num">No</th><th>이름</th><th>사번</th><th>직위</th><th>직책</th><th>부서</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    + '<input class="aus-ro aus-mp-picked" readonly value="' + ausE(sel ? sel.name : '') + '" placeholder="목록에서 구성원을 고르세요">'
-    + '</div></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="ausFormRender()">취소</button><button class="adm-btn pri" onclick="ausMemConfirm()">선택</button></div></div>');
-  var q = document.getElementById('aus-mp-q'); if (q) q.focus();
-}
-function ausMemSearch() {
-  var q = (ausMp.q || '').trim();
-  if (!q) { admToast('검색어를 입력하세요.'); return; }
-  ausMp.qOn = q; ausMp.pick = ''; ausMemRender();
-}
-function ausMemOrg(name) { ausMp.org = name; ausMp.q = ''; ausMp.qOn = ''; ausMp.pick = ''; ausMemRender(); }
-function ausMemPick(emp) { ausMp.pick = emp; ausMemRender(); }
-function ausMemConfirm() {
-  var m = ausMemData().find(function (x) { return x.emp === ausMp.pick; });
-  if (!m) { admToast('구성원을 고르세요.'); return; }
-  ausNew.mem = m.emp; ausNew.name = m.name; ausNew.emp = m.emp; ausNew.email = m.email; ausNew.dept = m.dept; ausNew.checked = true;
-  ausFormRender();
-}
 function ausAskDel(emp) {
   var r = ausFind(emp);
   admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>사용자 삭제</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
@@ -369,24 +296,13 @@ function ausDel(emp) {
     + '.aus-name{color:#1d4ed8;font-weight:700;text-decoration:underline;text-decoration-color:rgba(29,78,216,.35);text-underline-offset:3px}'
     + '.aus-row:hover .aus-name{text-decoration-color:#1d4ed8}.aus-row:hover .aus-name::after{content:" ›";font-weight:700}'
     + '.aas-ended .aus-name{color:#64748b;text-decoration-color:rgba(100,116,139,.35)}'
-    // 등록 폼 · 구성원 검색 팝업
+    // 등록 폼
     + '.adm-form input.aus-ro{background:#f3f5f9;color:#475569}'
-    + '.aus-ehint{color:#b45309;font-size:13px;font-weight:700;margin-right:4px}.aus-erow td{background:#fffdf5}.aus-tsel{min-width:0;width:108px;padding:4px 6px;font-size:13px}td.aus-chg{background:#fef3c7!important}'
-    + '.aas-dt .req{color:#dc2626;margin-left:2px}.aus-erow .aus-name{color:inherit;text-decoration:none}'
+    + '.aas-dt .req{color:#dc2626;margin-left:2px}.aus-new-guide{margin:14px 20px 0;padding:9px 12px;border-radius:8px;background:#f8fafc;color:#475569;font-size:13px;line-height:1.6}'
     + '.aus-editing{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;vertical-align:2px}'
     + '.aus-pop-edit{border-color:#93c5fd;background:#f8fbff}.aus-in{width:100%;padding:6px 9px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:14px;box-sizing:border-box}.aus-in.aus-bad{border-color:#dc2626}'
     + '.aus-err{color:#dc2626;font-size:12.5px;min-height:0;margin-top:3px}.aus-err:empty{display:none}.adm-form input.aus-bad{border-color:#dc2626!important}'
-    + '.aus-memsearch{display:flex;gap:0;align-items:stretch;flex:1}.aus-memsearch input{flex:1;min-width:0;border-top-right-radius:0!important;border-bottom-right-radius:0!important;cursor:pointer}'
-    + '.aus-mag{border:1px solid var(--sk-border,#d6dbe4);border-left:0;background:#fff;border-radius:0 8px 8px 0;padding:0 12px;cursor:pointer;font-size:14px}.aus-mag:hover{background:#eef4ff}'
     + '.aus-login{align-items:center}.aus-login input{flex:1;min-width:0}.aus-suffix{color:#475569;font-size:13.5px;white-space:nowrap}.aus-login .adm-btn:disabled{opacity:.45;cursor:default}'
-    + '.aus-mp{width:900px;max-width:96vw}.aus-mp-top{display:flex;align-items:center;gap:14px;padding:14px 20px 0;justify-content:flex-end}'
-    + '.aus-mp-top .aus-memsearch{flex:0 0 280px}.aus-mp-top .aus-memsearch input{cursor:text;padding:8px 10px;border:1px solid var(--sk-border,#d6dbe4);border-radius:8px 0 0 8px;font-size:14px}'
-    + '.aus-mp-lbl{font-weight:700;font-size:13px;color:#475569}.aus-radio{display:inline-flex;gap:5px;align-items:center;font-size:14px;cursor:pointer}'
-    + '.aus-mp-body{display:flex;gap:14px;padding:12px 20px 16px}.aus-mp-tree{flex:0 0 210px;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px;padding:8px;max-height:400px;overflow:auto}'
-    + '.aus-mp-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}.aus-mp-grid{max-height:300px;overflow:auto;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px}'
-    + '.aus-mrow{cursor:pointer}.aus-mrow:hover td{background:#f1f5fd}.aus-mrow.on td{background:#dbeafe}'
-    + '.aus-mp-card{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px;padding:10px 14px}.aus-mp-card-r{display:flex;flex-direction:column;align-items:flex-end;font-size:13px;color:#475569}'
-    + '.aus-mp-picked{padding:8px 10px;border:1px solid var(--sk-border,#d6dbe4);border-radius:8px;font-weight:700;color:#1d4ed8!important;font-size:14px}'
     + '.aus-off{display:inline-block;margin-left:4px;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#fee2e2;color:#b91c1c;vertical-align:1px}'
     + '.aus-srct{font-size:12px;color:var(--sk-muted,#64748b);margin-left:2px;white-space:nowrap}.aas-nowrap td.aus-gb{white-space:normal;min-width:96px;max-width:120px;line-height:1.7}'
     + '.aus-src{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}'
