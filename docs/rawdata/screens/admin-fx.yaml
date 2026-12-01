@@ -1,0 +1,84 @@
+# rawdata: 관리자 > 거래처 · 환율 조회 > [환율] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.12.01 남주] 20일 × 4통화(80줄)를 한 번에 보여주던 표 → 기준일 하나를 골라 그날 환율만 보기 · 출처 칸 뺌
+# [2026.12.01 남주] 줄마다 [수정][삭제] 없앰 → 줄을 누르면 수정 팝업, [삭제]는 수정 팝업 안 (고객사 · 협력사와 같은 '줄 누르면 팝업')
+# [2026.12.01 남주] 등록 · 저장 정리 — [저장] 없앰(즉시 반영 안내) · [＋ 환율 등록]을 기준일 줄로 · 통화 드롭다운 · 같은 날 같은 통화 덮어쓰기 확인
+#   기본 표 · 등록/수정/삭제는 admin.js(수진) 의 admTable('fx') — public/js/admin-asis-bp.js 에서 덮어씀(admin.js 는 고치지 않음)
+
+screen:
+  id: s-admin-fx
+  name: 환율 조회
+  menu_path: "관리자 > 거래처 · 환율 조회 > [환율] 탭"
+  route: "/admin.html#bp (옛 주소 #fx 로 와도 이 탭으로 열림)"
+  entry: "adminGo('bp') → amgTab('bp','fx') → admSectionBody → amgBody → admSectionBody('fx') (admin-asis-bp.js 데코레이터)"
+  data_source: "ERP 환율 연동 (매매기준율 자동 수신)"
+  asis_source: "base-front src/views/admin/exchange/ExchangeRateManagement.vue"
+  source_files:
+    - public/js/admin-asis-bp.js # 환율 탭 화면(admSectionBody 데코레이터) · 기준일 조회(afxSearch · afxReset) · 날짜 필터(admFilteredRows 데코레이터) · 등록 팝업 기본값 · 통화 드롭다운(admOpenForm 데코레이터 · afxCurPick) · 같은 통화 덮어쓰기 확인(admSaveForm 데코레이터 · afxOverwrite) · 전용 CSS(.afx-*)
+    - public/js/admin.js        # 표 · 등록/수정 팝업 · 삭제 확인(admTable · admOpenForm · admSaveForm · admAskDelete) · 목업 데이터(ADM.fx) — 수정하지 않음
+    - public/js/admin-menu-group.js # 메뉴 묶음 · 묶음 안 탭(amgTab) · 옛 주소 연결
+    - public/admin.html         # admin-asis-bp.js 로드(admin-asis-menu.js 다음)
+  purpose: >
+    고른 날짜(기준일)의 통화별 매매기준율을 조회한다. 매매기준율은 외화 포함 계약 · 경비 환산에 쓴다.
+  asis_diff: "AS-IS 처럼 날짜 하나를 골라 그날 환율만 봄(처음 열면 가장 최근 고시일). AS-IS 오른쪽 상세 칸은 줄과 같은 값을 다시 보여줄 뿐이라 넣지 않음. 목업에만 있던 출처 칸 뺌. AS-IS 는 조회 전용이지만 목업의 등록 · 수정 · 삭제는 현업 확인 전까지 그대로 둠. [저장] 버튼은 뺌(등록 · 수정 · 삭제가 즉시 반영)"
+  open_issues:
+    - "조회 전용(AS-IS)으로 할지, 등록 · 수정 · 삭제를 남길지 — 현업 확인 필요"
+
+elements:
+  - { id: inp-fx-date, label: "기준일", type: input, crud: R, area: "조회 조건", event: onchange,
+      front: { handler: "afxSetDraft(값) · Enter=afxSearch()", file: "admin-asis-bp.js:afxSetDraft", logic: "고른 날짜를 담아 둠. [조회]/Enter 로 적용. 처음 값은 가장 최근 고시일(afxLatest)" }, backend: null, result: "조회 조건 입력값" }
+  - { id: txt-fx-latest, label: "가장 최근 고시일 안내", type: text, crud: R, area: "조회 조건", event: none,
+      front: { handler: "afxLatest()", file: "admin-asis-bp.js:afxLatest", logic: "환율 데이터 중 가장 늦은 적용일" }, backend: null, result: "가장 최근 고시일 YYYY-MM-DD" }
+  - { id: btn-fx-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: onclick,
+      front: { handler: "afxReset()", file: "admin-asis-bp.js:afxReset", logic: "기준일을 비워 가장 최근 고시일로 되돌리고 다시 그림" }, backend: null, result: "가장 최근 고시일 환율" }
+  - { id: btn-fx-search, label: "조회", type: button, crud: R, area: "조회 조건", event: onclick,
+      front: { handler: "afxSearch()", file: "admin-asis-bp.js:afxSearch", logic: "고른 기준일을 적용해 그날 줄만 표에 보여줌(admFilteredRows 데코레이터)" }, backend: null, result: "그날 통화별 환율" }
+  - { id: txt-fx-day, label: "OOOO-OO-OO 기준 (최신 표시)", type: text, crud: R, area: "표 위 제목 줄", event: none,
+      front: { handler: "admSectionBody('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "지금 보는 날짜. 가장 최근 고시일이면 '최신' 표시. 적용일 칸 대신 여기서 한 번만 보여줌" }, backend: null, result: "기준일 제목" }
+  - { id: txt-fx-count, label: "N개 통화", type: text, crud: R, area: "표 위 제목 줄", event: none,
+      front: { handler: "admFilteredRows('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "그날 통화 수" }, backend: null, result: "건수" }
+  - { id: btn-fx-add, label: "＋ 환율 등록", type: button, crud: C, area: "표 위 제목 줄 오른쪽", event: onclick,
+      front: { handler: "admOpenForm('fx',null)", file: "admin-asis-bp.js:admOpenForm", logic: "등록 팝업을 엶. 적용일은 지금 보는 날짜, 통화는 그날 아직 없는 첫 통화로 채워 둠(admOpenForm 데코레이터). 공통 도구줄의 [저장]은 뺌 — 등록 · 수정 · 삭제가 누르는 즉시 반영되기 때문" }, backend: null, result: "등록 팝업" }
+  - { id: txt-fx-note, label: "※ 등록 · 수정 · 삭제는 누르는 즉시 반영됩니다. 따로 저장할 필요가 없습니다.", type: text, crud: N, area: "표 아래 안내", event: none,
+      front: { handler: "ADM_SCHEMA.fx.note", file: "admin-asis-bp.js:afxSchema", logic: "[저장] 버튼이 없는 이유 안내" }, backend: null, result: "안내 문구" }
+  - { id: grid-fx, label: "환율 표 (통화 · 통화명 · 매매기준율(원))", type: grid, crud: R, area: "본문 표", event: none,
+      front: { handler: "admSectionBody('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "고른 날짜의 줄만(admFilteredRows 데코레이터). 매매기준율은 소수 둘째 자리까지. 출처 · 적용일 칸 · 줄마다 [수정][삭제] 칸은 뺌. 통화명은 링크 모양(abpNameCell)" }, backend: null, result: "그날 통화별 환율" }
+  - { id: row-fx-pick, label: "표 줄 클릭 (수정 팝업 열기)", type: grid-row, crud: U, area: "본문 표", event: onclick,
+      front: { handler: "admOpenForm('fx',idx)", file: "admin-asis-bp.js:admOpenForm", logic: "줄을 누르거나 Enter → 수정 팝업. 적용일을 다른 날짜로 바꿔 [수정]하면 그 날짜로 넘어가 보여줌(admSaveForm 데코레이터)" }, backend: null, result: "수정 팝업" }
+  - { id: btn-fx-delete, label: "삭제 (수정 팝업 왼쪽 아래)", type: button, crud: D, area: "수정 팝업 아래", event: onclick,
+      front: { handler: "admAskDelete('fx',idx)", file: "admin.js:admAskDelete", logic: "수정 팝업에만 있음(등록 팝업엔 없음) — admin-asis-bp.js:admOpenForm 데코레이터가 넣음. 누르면 삭제 확인 창 → [삭제] 시 admDoDelete" }, backend: null, result: "삭제 확인 창" }
+  - { id: pop-fx-form, label: "환율 등록 / 환율 수정 팝업 (통화 · 통화명 · 매매기준율(원) · 적용일)", type: modal, crud: U, area: "팝업", event: onclick,
+      front: { handler: "admOpenForm('fx',idx)", file: "admin.js:admOpenForm", logic: "입력칸은 admin-asis-bp.js:afxSchema 에서 정함. 출처 입력칸은 뺌" }, backend: null, result: "등록 / 수정 팝업" }
+  - { id: sel-fx-cur, label: "통화", type: select, crud: N, area: "팝업", event: onchange,
+      front: { handler: "afxCurPick(값)", file: "admin-asis-bp.js:afxCurPick", logic: "USD · EUR · JPY · CNY(+ 데이터에 있는 통화) 중 고름(afxCurList). 고르면 통화명이 자동으로 채워짐 — 직접 입력 오타 방지" }, backend: null, result: "통화명 자동 입력" }
+  - { id: inp-fx-name, label: "통화명 (자동)", type: input, crud: N, area: "팝업", event: none,
+      front: { handler: "afxCurName(통화)", file: "admin-asis-bp.js:afxCurName", logic: "읽기 전용. 통화를 고르면 채워짐" }, backend: null, result: "통화명" }
+  - { id: inp-fx-rate, label: "매매기준율(원)", type: input, crud: U, area: "팝업", event: none,
+      front: { handler: "admSaveForm('fx',idx)", file: "admin.js:admSaveForm", logic: "필수. 숫자" }, backend: null, result: "입력값" }
+  - { id: inp-fx-apply, label: "적용일", type: input, crud: U, area: "팝업", event: none,
+      front: { handler: "admSaveForm('fx',idx)", file: "admin.js:admSaveForm", logic: "필수. 처음 값은 지금 보는 날짜" }, backend: null, result: "입력값" }
+  - { id: btn-fx-form-submit, label: "등록 / 수정", type: button, crud: C, area: "팝업 아래", event: onclick,
+      front: { handler: "admSaveForm('fx',idx)", file: "admin-asis-bp.js:admSaveForm", logic: "같은 날 같은 통화가 이미 있으면 덮어쓸지 확인 창을 띄움. 없으면 새 줄 등록(C) / 기존 줄 수정(U) 후 즉시 반영, 적용일 날짜로 넘어가 보여줌" }, backend: null, result: "환율 등록됨 / 수정됨" }
+  - { id: pop-fx-dup, label: "이미 등록된 환율 확인 창", type: modal, crud: U, area: "팝업", event: onclick,
+      front: { handler: "admSaveForm('fx',idx)", file: "admin-asis-bp.js:admSaveForm", logic: "'OOOO-OO-OO USD 환율이 이미 있습니다(기존 값). 입력한 값으로 수정하시겠어요?'" }, backend: null, result: "확인 창" }
+  - { id: btn-fx-dup-ok, label: "수정 (확인 창)", type: button, crud: U, area: "확인 창 아래", event: onclick,
+      front: { handler: "afxOverwrite()", file: "admin-asis-bp.js:afxOverwrite", logic: "기존 줄의 매매기준율을 입력값으로 바꿈. 다른 줄을 고치다 겹친 경우 그 줄은 합쳐서 없앰" }, backend: null, result: "환율 수정됨" }
+  - { id: btn-fx-dup-cancel, label: "취소 (확인 창)", type: button, crud: N, area: "확인 창 아래", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "아무것도 바꾸지 않고 닫기" }, backend: null, result: "표로" }
+  - { id: btn-fx-form-cancel, label: "취소", type: button, crud: N, area: "팝업 아래", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "팝업 닫기" }, backend: null, result: "표로" }
+  - { id: btn-fx-delete-ok, label: "삭제 (확인 창)", type: button, crud: D, area: "삭제 확인 창", event: onclick,
+      front: { handler: "admDoDelete('fx',idx)", file: "admin.js:admDoDelete", logic: "줄 삭제 후 다시 그림" }, backend: null, result: "삭제되었습니다." }
+  - { id: btn-fx-latest, label: "가장 최근 고시일(OOOO-OO-OO) 보기", type: button, crud: R, area: "표 (고시 없는 날)", event: onclick,
+      front: { handler: "afxReset()", file: "admin-asis-bp.js:afxReset", logic: "고시가 없는 날(주말 · 공휴일)을 골랐을 때 '고시된 환율이 없습니다' 안내와 함께 나옴. 누르면 가장 최근 고시일로" }, backend: null, result: "가장 최근 고시일 환율" }
+
+requirements:
+  - { id: FR-FX-01, text: "사용자는 기준일을 골라 [조회]하면 그날의 통화별 매매기준율을 볼 수 있어야 한다" }
+  - { id: FR-FX-02, text: "화면을 처음 열면 가장 최근 고시일의 환율이 보여야 한다" }
+  - { id: FR-FX-03, text: "목록은 통화 · 통화명 · 매매기준율(원)을 보이고, 표 위에 기준일을 한 번 보여야 한다" }
+  - { id: FR-FX-04, text: "고시가 없는 날을 고르면 안내와 함께 가장 최근 고시일로 돌아갈 수 있어야 한다" }
+  - { id: FR-FX-05, text: "사용자는 [초기화]로 가장 최근 고시일로 되돌릴 수 있어야 한다" }
+  - { id: FR-FX-06, text: "사용자는 통화별 환율을 등록 · 수정 · 삭제할 수 있어야 하고, 누르는 즉시 반영되어야 한다 (조회 전용 여부는 현업 확인 후 확정)" }
+  - { id: FR-FX-07, text: "환율 등록 시 통화는 목록에서 골라야 하고 통화명은 자동으로 채워져야 한다" }
+  - { id: FR-FX-08, text: "같은 날 같은 통화를 다시 등록하면 기존 값을 덮어쓸지 확인해야 한다" }
+  - { id: FR-FX-09, text: "사용자는 표의 줄을 눌러 환율을 수정하고, 수정 팝업에서 삭제할 수 있어야 한다" }
