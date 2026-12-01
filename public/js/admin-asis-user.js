@@ -8,11 +8,11 @@
 //   · [상세조회] = 구성원 상세 정보(HR) 팝업 + 비밀번호 초기화
 //   · [사용자 등록] = 시스템운영자 · 시스템관리자 · 임시사용자 계정만(일반사용자는 HR 연동으로 생김). Login ID 중복검사 · 비밀번호
 // [2026.12.01] 목록 [수정] 모드 없앰 → 사용자 유형도 상세 [수정]에서(고치는 곳 하나) · 등록의 구성원 검색 뺌
+// [2026.12.01] 다시 정리 — 사용자 유형 구분 뺌(HR / 임시사용자만) · 고치는 건 임시사용자만 · 상세 · 등록 팝업 없앰, 목록 [수정]에서 그 자리 입력(아래 ausHtml 머리 주석)
 // 목업에서 더한 것: 왼쪽 조직 트리(구성원 조회에서 옮김) · 직위 · 직책 · 역할(사용자 역할) · 출처 · 상태 칸
 // admin.js(수진)의 사용자 화면(admTable('user'))은 고치지 않고 'user' 키를 이 화면으로 덮는다. 계정 데이터(ADM.user)는 그대로 읽는다.
 
-var AUS_TYPES = ['일반사용자', '시스템운영자', '시스템관리자', '임시사용자'];
-var AUS_TYPES_NEW = ['시스템운영자', '시스템관리자', '임시사용자'];   // AS-IS UserTypesForCreate
+var AUS_TYPES = ['일반사용자', '시스템운영자', '시스템관리자', '임시사용자'];   // 계정 데이터의 유형(사용자 역할 탭 [＋ 사용자 추가] 시스템 계정 거르기에서 씀) — 사용자 탭 화면에는 안 보임
 var AUS_DEF = {
   // 관리자가 직접 만든 계정(HR 에 없음)
   accts: [
@@ -77,7 +77,6 @@ function ausFiltered() {
   var q = ausApplied;
   return ausAll().filter(function (r) {
     if (!ausInOrg(r, ausOrg)) return false;
-    if (q.type && r.type !== q.type) return false;
     if (q.src && r.src !== q.src) return false;
     if (q.name && r.name.indexOf(q.name.trim()) < 0) return false;
     if (q.email && (r.email || '').indexOf(q.email.trim()) < 0) return false;
@@ -86,11 +85,28 @@ function ausFiltered() {
   });
 }
 
+// [2026.12.01] 구분 단순화 + 팝업 없앰
+//   · 사용자 유형(일반 · 시스템운영자 · 시스템관리자 · 임시사용자) 구분을 화면에서 뺌 — 관리자 같은 권한은 [권한 관리 > 사용자 역할]에서 넣음.
+//     화면의 구분은 'HR'(인사 마스터 연동) / '임시사용자'(여기서 직접 등록) 두 가지뿐. 조회 조건도 이것만.
+//   · 고칠 수 있는 건 임시사용자뿐 — HR 사람은 HR 에서 바뀜.
+//   · 상세 · 등록 · 확인 팝업을 모두 없앰. 목록 [수정]을 누르면 임시사용자 줄이 그 자리에서 입력칸으로 바뀌고 [저장]으로 한 번에 반영.
+//     [＋ 임시사용자 등록] = 수정 모드 + 맨 위에 빈 줄. 연락처 · 직위 · 직책은 선택 입력(필수 아님), 이름 · 이메일 · 사번(새 줄)은 필수.
+//     새 줄의 비밀번호는 같은 줄에서 입력(AS-IS 규칙 그대로), 있던 사람은 [비밀번호 초기화]. 삭제는 줄에 '삭제 예정'으로 표시했다가 [저장] 때 반영.
+var AUS_SRC_LABEL = { 'HR': 'HR', '직접 등록': '임시사용자' };
+var AUS_LOGIN_SUFFIX = '@skcc.com';
+var AUS_RULE_EMAIL = /.+@.+\..+/;
+var AUS_RULE_PW = /^(?=.*[a-zA-Z])(?=.*[!@#$%^*+=-])(?=.*[0-9]).{8,}$/;   // AS-IS userPasswordRules 그대로
+function ausFind(emp) { return ausAll().find(function (r) { return r.emp === emp; }); }
+// 고칠 수 있는 사람 = 임시사용자(직접 등록). 예전에 구성원 검색으로 등록한 계정(hr)은 HR 값이라 제외
+function ausCanEdit(r) { return r.src === '직접 등록' && !r.hr; }
+
 function ausHtml() {
+  if (AUS_ED) return ausEditHtml();
   var all = ausAll(), d = ausDraft;
   var f = function (label, k) { return '<div class="aas-sf"><label>' + label + '</label><input class="adm-search" value="' + ausE(d[k] || '') + '" oninput="ausSet(\'' + k + '\',this.value)" onkeydown="if(event.key===\'Enter\')ausSearch()"></div>'; };
-  var sel = function (label, k, opts) { return '<div class="aas-sf"><label>' + label + '</label><select class="adm-filter" onchange="ausSet(\'' + k + '\',this.value)"><option value="">전체</option>' + opts.map(function (o) { return '<option' + (d[k] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>'; };
-  var search = '<div class="aas-searchbox">' + sel('사용자유형', 'type', AUS_TYPES) + f('이름', 'name') + f('이메일', 'email') + f('사번', 'emp') + sel('출처', 'src', ['HR', '직접 등록'])
+  var search = '<div class="aas-searchbox"><div class="aas-sf"><label>구분</label><select class="adm-filter" onchange="ausSet(\'src\',this.value)"><option value="">전체</option>'
+    + [['HR', 'HR'], ['직접 등록', '임시사용자']].map(function (o) { return '<option value="' + o[0] + '"' + (d.src === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
+    + f('이름', 'name') + f('이메일', 'email') + f('사번', 'emp')
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="ausReset()">초기화</button><button class="adm-btn pri" onclick="ausSearch()">조회</button></div></div>';
   var orgs = ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).map(function (o) {
     var cnt = all.filter(function (r) { return ausInOrg(r, o.name); }).length;
@@ -98,184 +114,113 @@ function ausHtml() {
   }).join('');
   var list = ausFiltered();
   var body = list.length ? list.map(function (r, n) {
-    var roles = ausRolesOf(r.emp);
-    // [UX] 줄을 누르면 상세(상세조회 버튼 칸 없앰) · 비활성은 이름 옆 표시 · 사용자 유형 + 출처는 '구분' 한 칸
-    // [2026.12.01] 목록 [수정] 모드(사용자 유형만 드롭다운) 없앰 → 사용자 유형도 상세 팝업 [수정]에서
-    var gb = '<td class="aus-gb"><span class="adm-pill ' + (r.type === '일반사용자' ? 'gray' : r.type === '임시사용자' ? 'amber' : 'blue') + '">' + r.type + '</span> <span class="aus-srct">' + (r.src === 'HR' ? 'HR' : '직접 등록') + '</span></td></tr>';
-    return '<tr class="aus-row' + (r.status === '비활성' ? ' aas-ended' : '') + '" onclick="ausDetail(\'' + r.emp + '\')" title="눌러서 상세 보기"><td class="num adm-muted">' + (n + 1) + '</td>'
-      + '<td class="adm-code">' + ausE(r.emp) + '</td><td><span class="aus-name">' + ausE(r.name) + '</span>' + (r.status === '비활성' ? ' <span class="aus-off">비활성</span>' : '') + '</td><td>' + ausE(r.dept) + '</td>'
-      + '<td>' + ausE(r.pos || '-') + '</td><td>' + ausE(r.duty || '-') + '</td><td class="adm-muted">' + ausE(r.email || '-') + '</td>'
+    var roles = ausRolesOf(r.emp), temp = r.src !== 'HR';
+    return '<tr class="' + (r.status === '비활성' ? 'aas-ended' : '') + '"><td class="num adm-muted">' + (n + 1) + '</td>'
+      + '<td class="adm-code">' + ausE(r.emp) + '</td><td><b>' + ausE(r.name) + '</b>' + (r.status === '비활성' ? ' <span class="aus-off">비활성</span>' : '') + '</td><td>' + ausE(r.dept || '-') + '</td>'
+      + '<td>' + ausE([r.pos, r.duty].filter(Boolean).join(' · ') || '-') + '</td><td class="adm-muted">' + ausE(r.email || '-') + '</td><td class="adm-muted">' + ausE(r.phone || '-') + '</td>'
       + '<td>' + (roles.length ? roles.map(function (x) { return '<span class="adm-tag">' + ausE(x) + '</span>'; }).join(' ') : '<span class="adm-muted">-</span>') + '</td>'
-      + gb;
+      + '<td><span class="aus-src ' + (temp ? 'own' : 'hr') + '">' + (temp ? '임시사용자' : 'HR') + '</span></td></tr>';
   }).join('') : '<tr><td colspan="9" class="aas-empty">조회된 데이터가 없습니다.</td></tr>';
   return search
     + '<div class="aas-split"><div class="aas-side"><div class="aas-side-h">조직</div>' + orgs + '</div>'
     + '<div class="aas-main"><div class="adm-toolbar aas-bar"><span class="adm-muted">' + list.length + '명</span><span class="aas-sp"></span>'
-    + '<button class="adm-btn pri" onclick="ausForm()">＋ 사용자 등록</button>'
-    + '</div>'
-    + '<div class="aas-scroll aus-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr><th class="num">No.</th><th>사번</th><th>이름</th><th>조직</th><th>직위</th><th>직책</th><th>이메일</th><th>역할</th><th title="사용자 유형 · 출처">구분</th></tr></thead><tbody>' + body + '</tbody></table></div></div></div>'
-    + '<div class="adm-note">※ HR 구성원과 시스템 계정을 한 목록으로 봅니다. 출처 HR = 인사 마스터 연동(입 · 퇴사 · 소속 · 직위 · 직책은 HR 에서 반영, 여기서 고치지 않음), 직접 등록 = 관리자가 만든 시스템운영자 · 시스템관리자 · 임시사용자 계정.<br>'
-    + '※ 역할은 [권한 관리 > 사용자 역할]에서 넣고 뺍니다. 비활성 사용자는 이름 옆에 \'비활성\'으로 표시되고 로그인이 막힙니다. 줄을 누르면 상세 정보가 열리고, 상세의 [수정]에서 사용자 유형(모든 사용자) · 이름 · 조직 · 이메일(직접 등록 계정만)을 고칩니다.<br>※ 사용자유형 · 출처 · 왼쪽 조직은 고르면 바로, 이름 · 이메일 · 사번은 [조회] 또는 Enter 로 적용됩니다. 적용된 조건은 목록 위에 표시됩니다.</div>';
+    + '<button class="adm-btn" onclick="ausEditStart(false)">수정</button><button class="adm-btn pri" onclick="ausEditStart(true)">＋ 임시사용자 등록</button></div>'
+    + '<div class="aas-scroll aus-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr><th class="num">No.</th><th>사번</th><th>이름</th><th>조직</th><th>직위 · 직책</th><th>이메일</th><th>연락처</th><th>역할</th><th>구분</th></tr></thead><tbody>' + body + '</tbody></table></div></div></div>'
+    + '<div class="adm-note">※ HR 구성원과 임시사용자를 한 목록으로 봅니다. HR = 인사 마스터 연동(입 · 퇴사 · 소속 · 직위 · 직책 · 연락처는 HR 에서 반영, 여기서 고치지 않음), 임시사용자 = HR 에 없는 사람을 여기서 직접 등록한 계정.<br>'
+    + '※ 관리자 같은 권한은 [권한 관리 > 사용자 역할]에서 역할로 넣습니다. [수정]을 누르면 임시사용자만 그 자리에서 고칠 수 있습니다. 조건은 [조회] 또는 Enter 로 적용됩니다.</div>';
 }
 
-// ── 상세조회 = 구성원 상세 정보 + 계정 정보 ──
-function ausFind(emp) { return ausAll().find(function (r) { return r.emp === emp; }); }
-// HR 에 정보가 없는 계정만 이름 · 이메일 · 조직을 고칠 수 있음(직접 입력으로 등록한 계정). 예전에 구성원 검색으로 등록한 계정(hr)은 HR 값이라 못 고침
-function ausCanEdit(r) { return r.src === '직접 등록' && !r.hr; }
-// [2026.12.01] 고치는 곳을 상세 팝업 [수정] 하나로 — 사용자 유형은 모든 사용자(AS-IS 목록 수정 모드에서 하던 것), 이름 · 조직 · 이메일은 직접 등록 계정만
-function ausDetail(emp, editing) {
-  var r = ausFind(emp); if (!r) return;
-  editing = !!editing;
-  var info = editing && ausCanEdit(r);
-  var kv = function (k, v) { return '<div class="aas-dt">' + k + '</div><div class="aas-dd">' + (v ? ausE(v) : '<span class="adm-muted">-</span>') + '</div>'; };
-  var ki = function (k, id, v, req, ph) { return '<div class="aas-dt">' + k + (req ? '<span class="req">*</span>' : '') + '</div><div class="aas-dd"><input class="aus-in" id="aus-f-' + id + '" value="' + ausE(v || '') + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '><div class="aus-err" id="aus-e-' + id + '"></div></div>'; };
-  var typeSel = '<div class="aas-dt">사용자 유형<span class="req">*</span></div><div class="aas-dd"><select class="aus-in" id="aus-f-type">'
-    + AUS_TYPES.map(function (t) { return '<option' + (t === r.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>';
-  var roles = ausRolesOf(emp);
-  var foot;
-  if (editing) foot = '<span class="adm-muted" style="margin-right:auto">' + (info ? '사번 · Login ID 는 바꿀 수 없습니다.' : 'HR 연동 사용자라 이름 · 조직 · 이메일은 HR 에서 바뀝니다. 사용자 유형만 고칠 수 있습니다.') + '</span>'
-    + '<button class="adm-btn" onclick="ausDetail(\'' + emp + '\')">취소</button><button class="adm-btn pri" onclick="ausDetailSave(\'' + emp + '\')">저장</button>';
-  else foot = (r.src === '직접 등록' ? '<button class="adm-btn del" onclick="ausAskDel(\'' + emp + '\')" style="margin-right:auto">삭제</button>' : '<span style="margin-right:auto"></span>')
-    + '<button class="adm-btn" onclick="ausDetail(\'' + emp + '\',true)">수정</button>'
-    + ausDetailFootRest(r);
-  admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>사용자 상세 정보 — ' + ausE(r.name) + (editing ? ' <span class="aus-editing">수정 중</span>' : '') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aus-pop"><div class="aus-pop-col' + (info ? ' aus-pop-edit' : '') + '"><div class="aus-pop-h">' + (r.src === 'HR' ? '구성원 정보 <span class="aus-src hr">HR</span>' : '등록 정보 <span class="aus-src own">직접 등록</span>') + '</div><div class="aas-dl">'
-    + (info ? ki('이름', 'name', r.name, true) : kv('이름', r.name)) + kv('사번', r.emp)
-    + (info ? ki('조직', 'dept', r.dept, false, '예: (외부) 협력사 파견') : kv('조직', r.dept)) + kv('직위', r.pos) + kv('직책', r.duty)
-    + (info ? ki('이메일', 'email', r.email, true) : kv('이메일', r.email)) + kv('연락처', r.phone) + '</div></div>'
-    + '<div class="aus-pop-col' + (editing ? ' aus-pop-edit' : '') + '"><div class="aus-pop-h">계정 정보</div><div class="aas-dl">'
-    + (editing ? typeSel : kv('사용자 유형', r.type)) + kv('Login ID', r.loginId) + kv('역할', roles.join(', ')) + kv('상태', r.status) + kv('최근 접속', r.lastLogin) + '</div></div></div>'
-    + '<div class="adm-modal-foot">' + foot + '</div></div>');
-  if (editing) { var f = document.getElementById(info ? 'aus-f-name' : 'aus-f-type'); if (f) f.focus(); }
+// ── 수정 모드 (임시사용자만, 목록에서 바로) ──
+var AUS_ED = null;   // { rows: [{ _key, _new, _del, emp, name, dept, pos, duty, email, phone, status, pw }], err: { _key: { 칸: 메시지 } } }
+var ausEdSeq = 0;
+function ausEdBlank() { ausEdSeq++; return { _key: 'n' + ausEdSeq, _new: true, emp: '', name: '', dept: '', pos: '', duty: '', email: '', phone: '', status: '활성', pw: '' }; }
+function ausEditStart(addNew) {
+  AUS_ED = { rows: AUS.accts.filter(function (a) { return !a.hr; }).map(function (a) {
+    return { _key: a.emp, emp: a.emp, name: a.name || '', dept: a.dept || '', pos: a.pos || '', duty: a.duty || '', email: a.email || '', phone: a.phone || '', status: a.status || '활성' };
+  }), err: {} };
+  if (addNew) AUS_ED.rows.unshift(ausEdBlank());
+  asiteRender();
+  if (addNew) setTimeout(function () { var el = document.querySelector('.aus-edrow input'); if (el) el.focus(); }, 30);
 }
-function ausDetailSave(emp) {
-  var r = ausFind(emp); if (!r) return;
-  var g = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
-  var type = g('aus-f-type') || r.type;
-  var a = AUS.accts.find(function (x) { return x.emp === emp; });
-  if (ausCanEdit(r)) {
-    var o = { name: g('aus-f-name'), email: g('aus-f-email'), dept: g('aus-f-dept') };
-    if (!ausCheckRules({ name: o.name, email: o.email }, false)) { admToast('입력 내용을 확인해 주세요.'); return; }
-    if (a) { a.name = o.name; a.email = o.email; a.dept = o.dept; }
-  }
-  if (type !== r.type) { if (a) a.type = type; else { AUS.over[emp] = AUS.over[emp] || {}; AUS.over[emp].type = type; } }
-  ausPersist(); asiteRender(); ausDetail(emp); admToast('저장했습니다.');
+function ausEdAdd() { AUS_ED.rows.unshift(ausEdBlank()); asiteRender(); setTimeout(function () { var el = document.querySelector('.aus-edrow input'); if (el) el.focus(); }, 30); }
+function ausEdRow(key) { return AUS_ED.rows.find(function (r) { return r._key === key; }); }
+function ausEdSet(key, k, v, el) {
+  var r = ausEdRow(key); if (r) r[k] = v;
+  var e = AUS_ED.err[key]; if (e && e[k]) { delete e[k]; if (el) { el.classList.remove('aus-bad'); var m = el.nextElementSibling; if (m && m.classList.contains('aus-err')) m.remove(); } }
+  var c = document.getElementById('aus-ed-cnt'); if (c) c.textContent = ausEdDirty();
 }
-// 상세 팝업 아래 나머지 버튼(비밀번호 초기화 · 활성/비활성 · 닫기)
-function ausDetailFootRest(r) {
-  var emp = r.emp;
-  return ''
-    + '<button class="adm-btn" onclick="ausPwReset(\'' + emp + '\')">비밀번호 초기화</button>'
-    // [UX] 상태 말 통일(활성/비활성) · 비활성으로 바꿀 때만 확인창 · 강조색은 [닫기]에서 뺌
-    + (r.status === '비활성' ? '<button class="adm-btn" onclick="ausToggleStatus(\'' + emp + '\')">활성으로 변경</button>'
-      : '<button class="adm-btn del" onclick="ausAskOff(\'' + emp + '\')">비활성으로 변경</button>')
-    + '<button class="adm-btn" onclick="admCloseModal()">닫기</button>';
+function ausEdDel(key) {
+  var r = ausEdRow(key); if (!r) return;
+  if (r._new) AUS_ED.rows = AUS_ED.rows.filter(function (x) { return x !== r; }); else r._del = !r._del;
+  asiteRender();
 }
-
-// [2026.12.01] 목록 [수정] 모드(사용자 유형만, AS-IS setEditFlag · saveUser) 없앰 — 상세 팝업 [수정](ausDetail · ausDetailSave)으로 합침
-function ausPwReset(emp) {
-  var r = ausFind(emp);
-  admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>비밀번호 초기화</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aas-confirm">' + ausE(r.name) + '(' + ausE(emp) + ')의 비밀번호를 초기화 하시겠습니까?</div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="ausDetail(\'' + emp + '\')">취소</button><button class="adm-btn pri" onclick="admCloseModal();admToast(\'목업: 비밀번호 초기화는 동작하지 않습니다.\')">초기화</button></div></div>');
-}
-function ausAskOff(emp) {
-  var r = ausFind(emp); if (!r) return;
-  admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>비활성으로 변경</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aas-confirm">' + ausE(r.name) + '(' + ausE(emp) + ')을(를) 비활성으로 바꾸시겠습니까?<br><span class="adm-muted">비활성 사용자는 로그인할 수 없습니다. 언제든 다시 활성으로 바꿀 수 있습니다.</span></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="ausDetail(\'' + emp + '\')">취소</button><button class="adm-btn del" onclick="ausToggleStatus(\'' + emp + '\')">비활성으로 변경</button></div></div>');
-}
-function ausToggleStatus(emp) {
-  var r = ausFind(emp); if (!r) return;
-  var next = r.status === '비활성' ? '활성' : '비활성';
-  var a = AUS.accts.find(function (x) { return x.emp === emp; });
-  if (a) a.status = next; else { AUS.over[emp] = AUS.over[emp] || {}; AUS.over[emp].status = next; }
-  ausPersist(); asiteRender(); ausDetail(emp); admToast(next === '비활성' ? '비활성으로 바꿨습니다. 이 사용자는 로그인할 수 없습니다.' : '활성으로 바꿨습니다.');
-}
-
-// ── 사용자 등록 · 수정 (직접 등록 계정만) ──
-// [2026.11.30] AS-IS UserManagement.vue 등록 폼대로:
-//   · Login ID = 사번 (직접 입력 칸 아님, 읽기 전용 + '@skcc.com'). 사번이 바뀌면 중복검사를 다시 해야 함(watchEmployeeNo).
-//   · [중복검사] — 통과하면 버튼이 꺼짐(:disabled="loginIdCheck"). 안 하고 등록하면 'Login ID 중복검사를 클릭하세요.'
-//   · [2026.12.01] AS-IS 의 구성원 검색(시스템운영자 · 시스템관리자일 때 HR 구성원을 골라 채움)은 뺌 — HR 구성원은 이미 이 목록에 있고
-//     유형은 상세 [수정]에서 바꾸면 되므로, 등록은 HR 에 없는 계정을 직접 입력할 때만 씀
-var AUS_LOGIN_SUFFIX = '@skcc.com';
-var ausNew = null;   // 등록 폼 입력값 { type, name, emp, email, dept, pw, pw2, checked }
-function ausForm() {
-  ausNew = { type: '임시사용자', name: '', emp: '', email: '', dept: '', pw: '', pw2: '', checked: false };
-  ausFormRender();
-}
-function ausNv(k, v) { ausNew[k] = v; }
-function ausNewEmp(v) {
-  ausNew.emp = v.trim(); ausNew.checked = false;
-  var el = document.getElementById('aus-f-login'); if (el) el.value = ausNew.emp;
-  var b = document.getElementById('aus-f-dup'); if (b) b.disabled = false;
-}
-function ausNewType(v) { ausNew.type = v; }
-function ausFormRender() {
-  var r = ausNew;
-  var inp = function (id, k, ph, ro, t, h) { return '<input id="' + id + '"' + (t ? ' type="' + t + '"' : '') + ' value="' + ausE(r[k] || '') + '"' + (ph ? ' placeholder="' + ph + '"' : '') + (ro ? ' readonly class="aus-ro"' : '') + ' oninput="' + (h || 'ausNv(\'' + k + '\',this.value)') + '">'; };
-  admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>사용자 등록</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aus-new-guide">HR 에 없는 계정(임시사용자 · 운영/관리 계정)을 직접 만듭니다. HR 구성원은 이미 목록에 있으니, 유형을 바꾸려면 그 사람 상세의 [수정]을 쓰세요.</div>'
-    + '<div class="adm-form">'
-    + '<div class="adm-field"><label>사용자유형<span class="req">*</span></label><select id="aus-f-type" onchange="ausNewType(this.value)">' + AUS_TYPES_NEW.map(function (t) { return '<option' + (t === r.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>'
-    + '<div class="adm-field"><label>사번<span class="req">*</span></label>' + inp('aus-f-emp', 'emp', '예: T0020', false, '', 'ausNewEmp(this.value)') + '<div class="aus-err" id="aus-e-emp"></div></div>'
-    + '<div class="adm-field"><label>이름<span class="req">*</span></label>' + inp('aus-f-name', 'name', '') + '<div class="aus-err" id="aus-e-name"></div></div>'
-    + '<div class="adm-field"><label>이메일<span class="req">*</span></label>' + inp('aus-f-email', 'email', '') + '<div class="aus-err" id="aus-e-email"></div></div>'
-    + '<div class="adm-field"><label>조직</label>' + inp('aus-f-dept', 'dept', '예: (외부) 협력사 파견') + '</div>'
-    + '<div class="adm-field"><label>Login ID<span class="req">*</span> <span class="adm-muted" style="font-weight:400">= 사번</span></label><div class="aar-xl-row aus-login"><input id="aus-f-login" readonly class="aus-ro" value="' + ausE(r.emp) + '" placeholder="사번을 넣으면 채워집니다"><span class="aus-suffix">' + AUS_LOGIN_SUFFIX + '</span><button class="adm-btn" id="aus-f-dup" onclick="ausIdCheck()"' + (r.checked ? ' disabled' : '') + '>중복검사</button></div></div>'
-    + '<div class="adm-field"><label>비밀번호<span class="req">*</span></label>' + inp('aus-f-pw', 'pw', '영문 · 특수문자 · 숫자 섞어 8자 이상', false, 'password') + '<div class="aus-err" id="aus-e-pw"></div></div>'
-    + '<div class="adm-field"><label>비밀번호 확인<span class="req">*</span></label>' + inp('aus-f-pw2', 'pw2', '', false, 'password') + '<div class="aus-err" id="aus-e-pw2"></div></div>'
-    + '</div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="ausFormSave()">등록</button></div></div>');
-}
-function ausIdCheck() {
-  var id = (ausNew && ausNew.emp) || '';
-  if (!id) { admToast('사번을 먼저 입력해 주세요. Login ID 는 사번입니다.'); return; }
-  if (ausAll().some(function (r) { return r.emp === id || r.loginId === id + AUS_LOGIN_SUFFIX; })) { ausNew.checked = false; admToast('이미 사용 중인 Login ID 입니다.'); return; }
-  ausNew.checked = true;
-  var b = document.getElementById('aus-f-dup'); if (b) b.disabled = true;
-  admToast('사용 가능한 Login ID 입니다.');
-}
-// AS-IS 입력 규칙(UserManagement.vue userNameRules · userEmailRules · userPasswordRules · confirmPasswordRules) — 메시지도 AS-IS 그대로
-var AUS_RULE_EMAIL = /.+@.+\..+/;
-var AUS_RULE_PW = /^(?=.*[a-zA-Z])(?=.*[!@#$%^*+=-])(?=.*[0-9]).{8,}$/;
-function ausCheckRules(v, withPw) {
-  var e = {}, REQ = '※ 필수 항목입니다.';
-  if (!v.name) e.name = REQ;
-  if (v.emp != null && !v.emp) e.emp = REQ;
-  if (!v.email) e.email = REQ; else if (!AUS_RULE_EMAIL.test(v.email)) e.email = '※ 유효한 이메일 값을 입력하세요.';
-  if (withPw) {
-    if (!v.pw) e.pw = REQ; else if (!AUS_RULE_PW.test(v.pw)) e.pw = '※ 영문/특수문자/숫자 3가지 조합으로 8자리 이상 입력하세요.';
-    if (!v.pw2 || v.pw2 !== v.pw) e.pw2 = '※ 동일한 비밀번호를 입력하세요.';
-  }
-  ['name', 'emp', 'email', 'pw', 'pw2'].forEach(function (k) {
-    var el = document.getElementById('aus-e-' + k); if (el) el.textContent = e[k] || '';
-    var f = document.getElementById('aus-f-' + k); if (f) f.classList.toggle('aus-bad', !!e[k]);
+function ausEdPw(emp) { admToast('목업: ' + emp + ' 의 비밀번호 초기화 안내를 보냈습니다.'); }
+function ausEdCancel() { AUS_ED = null; asiteRender(); }
+function ausEdDirty() {
+  if (!AUS_ED) return 0;
+  var n = 0;
+  AUS_ED.rows.forEach(function (r) {
+    if (r._new || r._del) { n++; return; }
+    var a = AUS.accts.find(function (x) { return x.emp === r.emp; }); if (!a) return;
+    if (['name', 'dept', 'pos', 'duty', 'email', 'phone', 'status'].some(function (k) { return (a[k] || (k === 'status' ? '활성' : '')) !== r[k]; })) n++;
   });
-  return Object.keys(e).length === 0;
+  return n;
 }
-function ausFormSave() {
-  var r = ausNew;
-  // AS-IS validate(): 칸 규칙 검사 + 중복검사 안 했으면 'Login ID 중복검사를 클릭하세요.' — 둘 다 통과해야 등록
-  var ok = ausCheckRules({ name: r.name.trim(), emp: r.emp, email: (r.email || '').trim(), pw: r.pw, pw2: r.pw2 }, true);
-  if (!r.checked) { admToast('Login ID 중복검사를 클릭하세요.'); return; }
-  if (!ok) { admToast('입력 내용을 확인해 주세요.'); return; }
-  if (ausAll().some(function (x) { return x.emp === r.emp; })) { admToast('이미 등록된 사번입니다.'); return; }
-  AUS.accts.push({ type: r.type, name: r.name.trim(), emp: r.emp, email: r.email.trim(), dept: r.dept.trim(), loginId: r.emp + AUS_LOGIN_SUFFIX, status: '활성', lastLogin: '' });
-  ausPersist(); admCloseModal(); asiteRender(); admToast('사용자를 등록했습니다.');
+function ausEdSave() {
+  var err = {}, all = ausAll(), REQ = '※ 필수 항목입니다.';
+  var put = function (r, k, m) { (err[r._key] = err[r._key] || {})[k] = m; };
+  AUS_ED.rows.forEach(function (r) {
+    if (r._del) return;
+    if (!r.name.trim()) put(r, 'name', REQ);
+    if (!r.email.trim()) put(r, 'email', REQ); else if (!AUS_RULE_EMAIL.test(r.email.trim())) put(r, 'email', '※ 유효한 이메일 값을 입력하세요.');
+    if (r._new) {
+      var e = r.emp.trim();
+      if (!e) put(r, 'emp', REQ);
+      else if (all.some(function (x) { return x.emp === e; }) || AUS_ED.rows.some(function (x) { return x !== r && x._new && x.emp.trim() === e; })) put(r, 'emp', '※ 이미 사용 중인 사번(Login ID)입니다.');
+      if (!r.pw) put(r, 'pw', REQ); else if (!AUS_RULE_PW.test(r.pw)) put(r, 'pw', '※ 영문/특수문자/숫자 3가지 조합으로 8자리 이상 입력하세요.');
+    }
+  });
+  AUS_ED.err = err;
+  if (Object.keys(err).length) { asiteRender(); admToast('입력 내용을 확인해 주세요.'); return; }
+  var n = ausEdDirty();
+  if (!n) { AUS_ED = null; asiteRender(); admToast('바뀐 내용이 없습니다.'); return; }
+  var add = 0, del = 0;
+  AUS_ED.rows.forEach(function (r) {
+    var v = { name: r.name.trim(), dept: r.dept.trim(), pos: r.pos.trim(), duty: r.duty.trim(), email: r.email.trim(), phone: r.phone.trim(), status: r.status };
+    if (r._new) { AUS.accts.unshift(Object.assign({ emp: r.emp.trim(), type: '임시사용자', loginId: r.emp.trim() + AUS_LOGIN_SUFFIX, lastLogin: '' }, v)); add++; return; }
+    if (r._del) { ausDel(r.emp); del++; return; }
+    var a = AUS.accts.find(function (x) { return x.emp === r.emp; }); if (a) Object.assign(a, v);
+  });
+  AUS_ED = null; ausPersist(); asiteRender();
+  admToast('저장했습니다. (' + n + '건' + (add ? ' · 새 임시사용자 ' + add + '명' : '') + (del ? ' · 삭제 ' + del + '명' : '') + ')');
 }
-
-function ausAskDel(emp) {
-  var r = ausFind(emp);
-  admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>사용자 삭제</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aas-confirm">삭제 하시겠습니까?<br><span class="adm-muted">' + ausE(r.name) + '(' + ausE(emp) + ') 계정을 지우고, 들어 있던 역할에서도 뺍니다.</span></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="ausDetail(\'' + emp + '\')">취소</button><button class="adm-btn del" onclick="ausDel(\'' + emp + '\')">삭제</button></div></div>');
+function ausEditHtml() {
+  var E = AUS_ED.err || {};
+  var cell = function (r, k, ph, t) {
+    var m = (E[r._key] || {})[k];
+    return '<td><input class="aus-in' + (m ? ' aus-bad' : '') + '"' + (t ? ' type="' + t + '"' : '') + ' value="' + ausE(r[k] || '') + '"' + (ph ? ' placeholder="' + ph + '"' : '') + (r._del ? ' disabled' : '')
+      + ' oninput="ausEdSet(\'' + r._key + '\',\'' + k + '\',this.value,this)">' + (m ? '<div class="aus-err">' + m + '</div>' : '') + '</td>';
+  };
+  var rows = AUS_ED.rows.length ? AUS_ED.rows.map(function (r) {
+    return '<tr class="aus-edrow' + (r._new ? ' aus-new' : '') + (r._del ? ' aus-del' : '') + '">'
+      + (r._new ? cell(r, 'emp', '예: T0020') : '<td class="adm-code">' + ausE(r.emp) + '</td>')
+      + cell(r, 'name', '필수') + cell(r, 'dept', '예: (외부) 협력사 파견') + cell(r, 'pos', '선택') + cell(r, 'duty', '선택') + cell(r, 'email', '필수') + cell(r, 'phone', '선택')
+      + '<td><select class="aus-in" onchange="ausEdSet(\'' + r._key + '\',\'status\',this.value)"' + (r._del ? ' disabled' : '') + '>' + ['활성', '비활성'].map(function (s) { return '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td>'
+      + (r._new ? cell(r, 'pw', '영문 · 숫자 · 특수문자 8자 이상', 'password')
+        : '<td><button class="adm-btn sm" onclick="ausEdPw(\'' + r.emp + '\')"' + (r._del ? ' disabled' : '') + ' title="비밀번호 초기화">초기화</button></td>')
+      + '<td>' + (r._del ? '<span class="aus-del-tag">삭제 예정</span> <button class="adm-btn sm" onclick="ausEdDel(\'' + r._key + '\')">되살리기</button>'
+        : '<button class="adm-btn sm del" onclick="ausEdDel(\'' + r._key + '\')">' + (r._new ? '빼기' : '삭제') + '</button>') + '</td></tr>';
+  }).join('') : '<tr><td colspan="10" class="aas-empty">임시사용자가 없습니다. [＋ 행 추가]로 등록하세요.</td></tr>';
+  return '<div class="aus-edbar"><b>수정 중</b> <span>임시사용자만 고칠 수 있습니다. HR 사람은 HR 에서 바뀝니다.</span><span class="aas-sp"></span>'
+    + '<span class="adm-muted">바뀐 것 <b id="aus-ed-cnt">' + ausEdDirty() + '</b>건</span>'
+    + '<button class="adm-btn" onclick="ausEdAdd()">＋ 행 추가</button><button class="adm-btn" onclick="ausEdCancel()">취소</button><button class="adm-btn pri" onclick="ausEdSave()">저장</button></div>'
+    + '<div class="aas-scroll aus-scroll"><table class="adm-table aas-table aus-edtable"><thead><tr><th>사번 <span class="req">*</span></th><th>이름 <span class="req">*</span></th><th>조직</th><th>직위</th><th>직책</th><th>이메일 <span class="req">*</span></th><th>연락처</th><th>상태</th><th>비밀번호</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<div class="adm-note">※ 사번이 그대로 Login ID(사번@skcc.com)가 되며, 등록 뒤에는 사번을 바꿀 수 없습니다. 이름 · 이메일은 필수, 조직 · 직위 · 직책 · 연락처는 선택입니다.<br>'
+    + '※ 새 줄의 비밀번호는 영문 · 숫자 · 특수문자(! @ # $ % ^ * + = -)를 모두 넣어 8자 이상입니다(AS-IS 규칙). [삭제]는 \'삭제 예정\'으로 표시되고 [저장]할 때 지워지며, 들어 있던 역할에서도 빠집니다. 역할은 [권한 관리 > 사용자 역할]에서 넣습니다.</div>';
 }
 function ausDel(emp) {
   AUS.accts = AUS.accts.filter(function (x) { return x.emp !== emp; });
-  if (typeof AAR !== 'undefined' && AAR.roleUsers) { Object.keys(AAR.roleUsers).forEach(function (rid) { AAR.roleUsers[rid] = AAR.roleUsers[rid].filter(function (u) { return u.emp !== emp; }); }); if (typeof aarPersist === 'function') aarPersist(); }
-  ausPersist(); admCloseModal(); asiteRender(); admToast('삭제했습니다.');
+  if (typeof AAR !== 'undefined' && AAR.roleUsers) { Object.keys(AAR.roleUsers).forEach(function (rid) { AAR.roleUsers[rid] = AAR.roleUsers[rid].filter(function (u) { return u.emp !== emp; }); }); if (typeof AAR_SNAP !== 'undefined' && AAR_SNAP) Object.keys(AAR_SNAP.roleUsers || {}).forEach(function (rid) { AAR_SNAP.roleUsers[rid] = AAR_SNAP.roleUsers[rid].filter(function (u) { return u.emp !== emp; }); }); if (typeof aarPersist === 'function') aarPersist(); }
 }
 
 // ── 화면 등록: 'user' 키를 이 화면으로 덮음 ──
@@ -298,6 +243,9 @@ function ausDel(emp) {
     + '.aas-ended .aus-name{color:#64748b;text-decoration-color:rgba(100,116,139,.35)}'
     // 등록 폼
     + '.adm-form input.aus-ro{background:#f3f5f9;color:#475569}'
+    + '.aus-edbar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:13.5px;color:#92400e}.aus-edbar b{color:#78350f}'
+    + '.aus-edtable{table-layout:fixed;width:100%}.aus-edtable td,.aus-edtable th{padding-left:5px;padding-right:5px}.aus-edtable td{vertical-align:top;padding-top:8px;padding-bottom:8px}.aus-edtable .aus-in{width:100%;min-width:0;padding:5px 7px;font-size:13px}.aus-edtable th:nth-child(1){width:9%}.aus-edtable th:nth-child(2){width:9%}.aus-edtable th:nth-child(3){width:14%}.aus-edtable th:nth-child(4),.aus-edtable th:nth-child(5){width:7%}.aus-edtable th:nth-child(6){width:15%}.aus-edtable th:nth-child(7){width:11%}.aus-edtable th:nth-child(8){width:8%}.aus-edtable th:nth-child(9){width:10%}.aus-edtable th:nth-child(10){width:10%}.aus-edtable .aus-err{font-size:11.5px}.aus-edtable th .req{color:#dc2626}'
+    + '.aus-edtable tr.aus-new td{background:#f0f9ff}.aus-edtable tr.aus-del td{background:#fef2f2;opacity:.75}.aus-edtable tr.aus-del .aus-in{text-decoration:line-through}.aus-del-tag{color:#b91c1c;font-size:12px;font-weight:700}'
     + '.aas-dt .req{color:#dc2626;margin-left:2px}.aus-new-guide{margin:14px 20px 0;padding:9px 12px;border-radius:8px;background:#f8fafc;color:#475569;font-size:13px;line-height:1.6}'
     + '.aus-editing{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;vertical-align:2px}'
     + '.aus-pop-edit{border-color:#93c5fd;background:#f8fbff}.aus-in{width:100%;padding:6px 9px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:14px;box-sizing:border-box}.aus-in.aus-bad{border-color:#dc2626}'

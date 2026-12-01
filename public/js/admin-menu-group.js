@@ -54,7 +54,7 @@ var AMG_SUB = {
   notice: { title: '공지사항', icon: '📢', desc: '공지 · 작업공지 · 안내 · 긴급작업공지를 등록하고 메인팝업 여부를 정합니다.', src: '운영자 작성', render: function () { return aasStdHtml('notice'); } },
   qna:    { title: 'Q&A',     icon: '💬', desc: '사용자 질문에 답변을 등록하고 상태를 바꿉니다.',                         src: '사용자 질문 · 운영자 답변', render: function () { return aasStdHtml('qna'); } },
   org:    { title: '조직도',  desc: '본부 · 사업부 · 팀 조직 구조를 조회합니다.', src: 'HR 조직 마스터 연동 (조회 전용)' },
-  user:   { title: '사용자', desc: 'HR 구성원과 시스템 계정을 한 목록으로 보고, 운영 · 관리자 · 임시 계정을 등록합니다.', src: 'HR 인사 마스터 연동 + 관리자 직접 등록(운영 · 관리자 · 임시 계정)' }, sgna: { title: 'SG&A 조직' },
+  user:   { title: '사용자', desc: 'HR 구성원과 임시사용자를 한 목록으로 보고, HR 에 없는 사람을 임시사용자로 등록합니다.', src: 'HR 인사 마스터 연동 + 관리자 직접 등록(임시사용자)' }, sgna: { title: 'SG&A 조직' },
   code:   { title: '공통코드' }, acct: { title: '계정과목' }, price: { title: 'P단가' }, fx: { title: '환율' }, closedate: { title: '회계결산일자' },
   client: { title: '고객사' }, partner: { title: '협력사' }, perm: { title: '권한 관리' }, role: { title: '사용자 역할' }, ip: { title: 'IP접근제어' },
   menu:   { title: '메뉴' }, page: { title: '화면' }, notify: { title: '운영 알림', desc: '운영 이벤트별 알림 채널 · 수신 대상 · 사용여부를 설정합니다.' }, mailing: { title: '메일링리스트' }, mailtpl: { title: '메일 템플릿' }, mail: { title: '발송 현황' },
