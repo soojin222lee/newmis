@@ -2,6 +2,9 @@
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주] AS-IS 「메일발송 관리」 탭을 옮김.
 # [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹', 권한 관리 메뉴의 탭 [사용자 역할] → [권한 그룹] · [권한 관리] → [허용 설정] (탭 순서: 권한 그룹 → 허용 설정 → IP접근제어). 데이터 · 코드 이름(Role · identity · aarRole*)은 그대로
+# [2026.12.02 남주] UI/UX 개편 — 구분(서비스) 없앰(서비스 통일) · 수신자 고르기 팝업(구성원 검색 여러 명 / 권한 그룹 트리 + 그룹 안 사람) ·
+#   권한 그룹은 권한 관리의 실제 목록(AAR.roles)을 id 로 이음 · 하는 일 없던 [저장] 없앰 · 제목 누르면 수정 · 템플릿은 제목으로 ·
+#   수신자 · 업무키 한 칸(1366 에 들어가게) · 업무키는 수신자를 비운 메일링에서만(AS-IS) · 저장 필수는 제목만, 템플릿 · 수신자는 [전송] 때 검사
 
 screen:
   id: s-admin-mailing
@@ -10,48 +13,77 @@ screen:
   route: "/admin.html#mailing"
   entry: "adminGo('mailing') → amgTab('mailing','mailing') → admSectionBody → amgBody → amsMailingHtml"
   data_source: "관리자 직접 등록 (AS-IS 메일발송 관리)"
-  asis_source: "base-front src/views/admin/postbox/MailingList.vue · Mailing.ts"
+  asis_source: "base-front src/views/admin/postbox/MailingList.vue · Mailing.ts · BizBaseMemberSearchPopup · BizBaseRoleSearchPopup · BizBaseRoleMultiSelectPopup"
   source_files:
     - public/js/admin-asis-mail.js    # 메일링리스트 · 메일 템플릿 렌더 · 핸들러 · 목업 데이터(AMS_DEF) · 전용 CSS(.ams-*)
     - public/js/admin-menu-group.js   # '메일 관리' 묶음 탭(메일링리스트 · 메일 템플릿 · 발송 현황)
-    - public/js/admin-asis.js         # 수신자 고르기에 쓰는 구성원(AAS.member) · 화면(AAS.page)
+    - public/js/admin-asis.js         # 구성원(AAS.member) · 조직(AAS.memberOrg) · 화면(AAS.page)
+    - public/js/admin-asis-role.js    # 권한 그룹(AAR.roles) · 그룹 사용자(AAR.roleUsers) · 트리(aarTree)
   purpose: >
     어떤 업무 이벤트가 생기면 · 누구에게 · 어떤 템플릿으로 메일을 보낼지 정한다. 수동 발송 건은 [전송]으로 바로 보낸다.
   asis_diff: >
-    그리드 행추가 · 바로 입력 → 등록/수정 팝업. 발송형식은 AS-IS 선택지(이벤트 수신 시 · 수동)만 — 코드에만 남은 '예약(발송주기 팝업)'은
-    선택지에 없어 뺌. AS-IS '발송기능' 칸의 [전송]은 오른쪽 고정 '관리' 칸으로 옮김(칸이 많아 좁은 화면에서 가려지지 않게).
+    그리드 행추가 · 바로 입력 → 등록/수정 팝업. 구분(서비스) 칸은 서비스가 하나로 통일되어 뺌(연결 이벤트 · 연결화면의 서비스 묶음도 없음).
+    발송형식은 AS-IS 선택지(이벤트 수신 시 · 수동)만 — 코드에만 남은 '예약(발송주기 팝업)'은 선택지에 없어 뺌.
+    AS-IS '발송기능' 칸의 [전송]은 오른쪽 고정 '관리' 칸으로 옮김. AS-IS 수신자유형상세 · 수신자 · 업무키 세 칸은 표에서 '수신자 · 업무키' 한 칸
+    (업무키는 수신자가 빈 줄에서만 쓰므로 둘 중 하나만 보임). 수신자유형 '사용자 그룹'은 쓰지 않아 뺌(개인 · 권한 그룹).
+  data_model: >
+    메일링 { id(ML-n) · title · event · rcvType(개인|권한 그룹) · rcvRole(권한 그룹 id, AAR.roles) · rcv(사번 쉼표 — 개인이면 받는 사람,
+    권한 그룹이면 그 그룹 안에서 고른 사람, 비우면 그룹 전체) · key(업무키) · tpl(템플릿 id) · page(화면 이름) · send }.
+    예전 저장분(svc · rcvDetail=권한 그룹 이름)은 amsFix 가 처음 그릴 때 id 로 바꾸고 svc 를 지움.
 
 elements:
-  - { id: sel-mailing-svc, label: "구분 (전체 · 기반 · 수주 · 플랫폼 · 손익추정 · 투자 · Data Insight · UI/UX)", type: select, crud: R, area: "조회 조건", event: onchange,
-      front: { handler: "amsSet('mailing','svc',값)", file: "admin-asis-mail.js:amsSet", logic: "[조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
   - { id: inp-mailing-title, label: 제목, type: input, crud: R, area: "조회 조건", event: oninput,
-      front: { handler: "amsSet('mailing','title',값) · Enter=amsSearch('mailing')", file: "admin-asis-mail.js:amsSet", logic: "제목에 들어간 글자로 찾음" }, backend: null, result: "조회 조건 입력값" }
+      front: { handler: "amsSet('mailing','title',값) · Enter=amsSearch('mailing')", file: "admin-asis-mail.js:amsSet", logic: "제목에 들어간 글자로 찾음. [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
+  - { id: sel-mailing-send-filter, label: "발송형식 (전체 · 이벤트 수신 시 · 수동)", type: select, crud: R, area: "조회 조건", event: onchange,
+      front: { handler: "amsSet('mailing','send',값)", file: "admin-asis-mail.js:amsSet", logic: "구분(서비스) 조회를 빼면서 넣음(목업 추가). [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-mailing-reset, label: 초기화, type: button, crud: N, area: "조회 조건", event: onclick,
       front: { handler: "amsReset('mailing')", file: "admin-asis-mail.js:amsReset", logic: "조건 비움" }, backend: null, result: 전체 목록 }
   - { id: btn-mailing-search, label: 조회, type: button, crud: R, area: "조회 조건", event: onclick,
       front: { handler: "amsSearch('mailing')", file: "admin-asis-mail.js:amsSearch", logic: "조건 적용 후 다시 그림" }, backend: null, result: "검색결과 N건 / 총 M건" }
-  - { id: grid-mailing, label: "메일링 표 (메일링ID · 구분 · 제목 · 연결 이벤트 · 수신자유형 · 수신자 · 업무키 · 템플릿 · 연결화면 · 발송형식 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
-      front: { handler: "amsMailingHtml", file: "admin-asis-mail.js:amsMailingHtml", logic: "수신자는 개인이면 이름, 그룹 · 권한 그룹이면 그 이름 배지. 비어 있으면 '미지정'(빨강). 관리 칸은 오른쪽 고정, 나머지는 표 안 가로 스크롤" }, backend: null, result: 메일링 목록 }
+  - { id: grid-mailing, label: "메일링 표 (메일링ID · 제목 · 연결 이벤트 · 수신자 · 업무키 · 템플릿 · 연결화면 · 발송형식 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
+      front: { handler: "amsMailingHtml · amsRcvCell", file: "admin-asis-mail.js:amsMailingHtml", logic: "수신자 · 업무키 칸: 개인 = '개인 이름, 이름 외 N명' / 권한 그룹 = 그룹 이름 배지 + '전체' 또는 고른 사람 / 수신자가 비면 '업무키 코드', 둘 다 비면 '미지정'(빨강). 템플릿은 제목(ID는 툴팁), 긴 제목 · 템플릿 · 연결화면은 말줄임 + 툴팁. 1366 화면에서 가로 스크롤 없음. 관리 칸은 오른쪽 고정" }, backend: null, result: 메일링 목록 }
+  - { id: link-mailing-title, label: "제목 (눌러서 수정 팝업 열기)", type: link, crud: N, area: 본문 표, event: onclick,
+      front: { handler: "amsMailingForm(idx)", file: "admin-asis-mail.js:amsMailingForm", logic: "[수정]과 같은 팝업을 엶" }, backend: null, result: 수정 팝업 }
   - { id: btn-mailing-add, label: "＋ 메일링 등록 (팝업 열기)", type: button, crud: C, area: "표 위 툴바", event: onclick,
-      front: { handler: "amsMailingForm(null)", file: "admin-asis-mail.js:amsMailingForm", logic: "입력: 구분 · 발송형식 · 제목(필수) · 연결 이벤트 · 업무키 · 템플릿(필수) · 연결화면 · 수신자유형 · 수신자(필수)" }, backend: null, result: 등록 팝업 }
-  - { id: sel-mailing-rcvtype, label: "수신자유형 (개인 · 권한 그룹)", type: select, crud: N, area: "등록/수정 팝업", event: onchange,
-      front: { handler: "amsRcvTypeChange(idx)", file: "admin-asis-mail.js:amsRcvTypeChange", logic: "개인 = 구성원 여러 명 체크 / 권한 그룹 = 권한 그룹 1개 선택으로 바뀜. [2026.11.27] 사용자 그룹은 제외(예전 저장분은 amsLoad 에서 권한 그룹로 바꿈)" }, backend: null, result: 수신자 고르기 칸 }
+      front: { handler: "amsMailingForm(null)", file: "admin-asis-mail.js:amsMailingForm", logic: "입력: 제목(필수) · 발송형식 · 연결 이벤트 · 템플릿(제목으로 고름) · 연결화면 · 받는 사람(수신자유형 · 수신자) · 업무키. 입력값은 AMS_FD 에 담겨 수신자 고르기 팝업을 다녀와도 남음" }, backend: null, result: 등록 팝업 }
+  - { id: btn-mailing-rcvtype, label: "수신자유형 (개인 · 권한 그룹 버튼)", type: toggle, crud: N, area: "등록/수정 팝업", event: onclick,
+      front: { handler: "amsFdType(유형)", file: "admin-asis-mail.js:amsFdType", logic: "AS-IS onChangeReceiverType 처럼 바꾸면 고른 권한 그룹 · 수신자를 비움" }, backend: null, result: 수신자 고르기 칸 바뀜 }
+  - { id: btn-mailing-member-pop, label: "구성원 검색 (개인 수신자 고르기 팝업 열기)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
+      front: { handler: "amsMpOpen('all')", file: "admin-asis-mail.js:amsMpOpen", logic: "AS-IS BizBaseMemberSearchPopup(여러 명)처럼: 이름/사번 검색 · 왼쪽 조직 트리 · 체크로 여러 명 · 아래 '고른 사람 N명' 칩(✕로 빼기) · 머리 체크 = 보이는 사람 모두. IP 소유자 팝업과 같은 모양(aav-pop-*)" }, backend: null, result: 구성원 검색 팝업 }
+  - { id: btn-mailing-role-pop, label: "권한 그룹 고르기 (입력칸 · 돋보기 — 팝업 열기)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
+      front: { handler: "amsRpOpen() → amsRpPick(id) → amsRpOk()", file: "admin-asis-mail.js:amsRpOpen", logic: "AS-IS BizBaseRoleSearchPopup 처럼 권한 관리의 권한 그룹 트리(aarTree): 권한 그룹 · 그룹 코드 · 사용자 수 · 사용. 미사용은 못 고름. 두 번 누르면 바로 선택. 그룹을 바꾸면 그룹 안에서 고른 사람은 비움. 이름 대신 id 로 저장해 권한 그룹 이름을 바꿔도 연결 유지" }, backend: null, result: 권한 그룹 지정 }
+  - { id: btn-mailing-role-clear, label: "권한 그룹 비우기 (✕)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
+      front: { handler: "amsFdRoleClear()", file: "admin-asis-mail.js:amsFdRoleClear", logic: "권한 그룹 · 그룹 안 수신자를 비움(업무키를 쓰려면 비워야 함)" }, backend: null, result: 수신자 비움 }
+  - { id: btn-mailing-rolemember-pop, label: "그룹 안에서 고르기 (권한 그룹 사용자 고르기 팝업 열기)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
+      front: { handler: "amsMpOpen('role')", file: "admin-asis-mail.js:amsMpOpen", logic: "AS-IS BizBaseRoleMultiSelectPopup 처럼 고른 권한 그룹의 사용자(AAR.roleUsers) 중 여러 명. 고르지 않으면 그룹 전체에게 보냄. 권한 그룹을 고르기 전에는 막힘" }, backend: null, result: 그룹 안 수신자 지정 }
+  - { id: btn-mailing-chip-drop, label: "수신자 빼기 (칩 ✕)", type: button, crud: N, area: "등록/수정 팝업 · 고르기 팝업", event: onclick,
+      front: { handler: "amsFdDrop(사번) · amsMpToggle(사번)", file: "admin-asis-mail.js:amsFdDrop", logic: "고른 사람 한 명을 뺌" }, backend: null, result: 수신자 갱신 }
+  - { id: btn-mailing-pop-ok, label: "선택 (고르기 팝업)", type: button, crud: N, area: "고르기 팝업", event: onclick,
+      front: { handler: "amsMpOk() · amsRpOk()", file: "admin-asis-mail.js:amsMpOk", logic: "고른 값을 등록/수정 팝업에 넣고 그 팝업으로 돌아감. 권한 그룹은 아무것도 안 고르면 '선택된 항목이 없습니다.'" }, backend: null, result: 등록/수정 팝업 }
+  - { id: btn-mailing-pop-cancel, label: "취소 (고르기 팝업)", type: button, crud: N, area: "고르기 팝업", event: onclick,
+      front: { handler: "amsMpCancel() · amsRpCancel()", file: "admin-asis-mail.js:amsMpCancel", logic: "바꾸지 않고 등록/수정 팝업으로 돌아감" }, backend: null, result: 등록/수정 팝업 }
+  - { id: btn-mailing-member-search, label: "검색 (구성원 고르기 팝업)", type: button, crud: R, area: "고르기 팝업", event: onclick,
+      front: { handler: "amsMpSearch() · amsMpBy(이름|사번) · amsMpOrg(조직)", file: "admin-asis-mail.js:amsMpSearch", logic: "이름 또는 사번에 들어간 글자로 찾음. 조직 트리를 누르면 그 조직(하위 포함) 사람" }, backend: null, result: 구성원 목록 }
+  - { id: inp-mailing-key, label: "업무키 (수신자를 비운 메일링에서만)", type: input, crud: U, area: "등록/수정 팝업", event: oninput,
+      front: { handler: "amsFdSet('key',값)", file: "admin-asis-mail.js:amsFormRender", logic: "AS-IS MailingList.vue: 수신자유형상세 · 수신자가 모두 비었을 때만 입력. 수신자가 있으면 막히고 '수신자를 모두 비우면 입력할 수 있습니다.' 안내" }, backend: null, result: 입력값 }
   - { id: btn-mailing-save, label: "메일링 등록 · 수정 (팝업)", type: button, crud: C, area: "등록/수정 팝업", event: onclick,
-      front: { handler: "amsMailingSave(idx|null)", file: "admin-asis-mail.js:amsMailingSave", logic: "검사: 제목 → '제목을 입력해 주세요.' · 템플릿 → '템플릿을 선택해 주세요.' · 수신자(amsRcvCheck) → '수신자 정보를 / 권한 그룹 정보를 선택해 주세요.'. 새 메일링ID 자동(ML-n)" }, backend: null, result: 목록 갱신 + 토스트 }
+      front: { handler: "amsMailingSave()", file: "admin-asis-mail.js:amsMailingSave", logic: "AS-IS 처럼 저장 필수는 제목만('제목을 입력해 주세요.'). 수신자유형 · 발송형식은 늘 값이 있음. 템플릿 · 수신자는 비워도 저장(업무키로 받는 메일링). 새 메일링ID 자동(ML-n). localStorage(budgetai.admin.asismail.v1)" }, backend: null, result: 목록 갱신 + 토스트 }
+  - { id: btn-mailing-cancel, label: "취소 (등록/수정 팝업)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
+      front: { handler: "amsFormClose()", file: "admin-asis-mail.js:amsFormClose", logic: "입력값을 버리고 닫음" }, backend: null, result: 팝업 닫힘 }
   - { id: btn-mailing-edit, label: "수정 (행)", type: button, crud: U, area: "관리 칸", event: onclick,
-      front: { handler: "amsMailingForm(idx) → amsMailingSave(idx)", file: "admin-asis-mail.js:amsMailingForm", logic: "같은 팝업에 값을 채워 엶" }, backend: null, result: 목록 갱신 }
+      front: { handler: "amsMailingForm(idx) → amsMailingSave()", file: "admin-asis-mail.js:amsMailingForm", logic: "같은 팝업에 값을 채워 엶" }, backend: null, result: 목록 갱신 }
   - { id: btn-mailing-del, label: "삭제 (행)", type: button, crud: D, area: "관리 칸", event: onclick,
       front: { handler: "amsAskDel('mailing',idx) → amsDel('mailing',idx)", file: "admin-asis-mail.js:amsAskDel", logic: "삭제 확인 후 지움" }, backend: null, result: 목록 갱신 }
   - { id: btn-mailing-send, label: "전송 (수동 발송 행만)", type: button, crud: N, area: "관리 칸", event: onclick,
-      front: { handler: "amsSendAsk(idx) → 확인 [전송]", file: "admin-asis-mail.js:amsSendAsk", logic: "목업 스텁, 동작 없음 — AS-IS 처럼 수신자 검사 후 '전송 하시겠습니까?'(수신자 · 템플릿 표시) 확인. AS-IS 는 processMail 호출" }, backend: "AS-IS /mailings command processMail", result: "토스트 '전송했습니다.'" }
-  - { id: btn-mailing-store, label: 저장, type: button, crud: U, area: "표 위 툴바", event: onclick,
-      front: { handler: "amsSave('메일링리스트')", file: "admin-asis-mail.js:amsSave", logic: "localStorage(budgetai.admin.asismail.v1) 저장" }, backend: null, result: 토스트 }
+      front: { handler: "amsSendAsk(idx) → 확인 [전송]", file: "admin-asis-mail.js:amsSendAsk", logic: "목업 스텁, 동작 없음 — 템플릿 검사('템플릿을 선택해 주세요.') · AS-IS 처럼 수신자유형별 검사('수신자 정보를 / 권한 그룹 정보를 선택해 주세요.') 후 '전송 하시겠습니까?'(수신자 · 템플릿 제목 표시) 확인. AS-IS 는 processMail 호출" }, backend: "AS-IS /mailings command processMail", result: "토스트 '전송했습니다.'" }
 
 requirements:
-  - { id: FR-MLS-01, text: "관리자는 구분과 제목으로 메일링을 조회할 수 있어야 한다" }
-  - { id: FR-MLS-02, text: "관리자는 메일링을 등록 · 수정 · 삭제할 수 있어야 한다(필수: 제목 · 템플릿 · 수신자)" }
-  - { id: FR-MLS-03, text: "메일링마다 연결 이벤트 · 업무키 · 연결화면 · 템플릿을 지정할 수 있어야 한다" }
-  - { id: FR-MLS-04, text: "수신자는 수신자유형에 따라 개인(여러 명) · 권한 그룹 중 하나로 지정할 수 있어야 한다" }
-  - { id: FR-MLS-05, text: "수신자가 비어 있으면 저장 · 전송되지 않고 수신자유형별 안내가 나와야 한다" }
-  - { id: FR-MLS-06, text: "발송형식이 '이벤트 수신 시'면 연결 이벤트가 생길 때 자동 발송되고, '수동'이면 관리자가 [전송]으로 보낼 수 있어야 한다" }
-  - { id: FR-MLS-07, text: "[전송] 전에는 수신자와 템플릿을 보여 주고 확인을 받아야 한다" }
+  - { id: FR-MLS-01, text: "관리자는 제목과 발송형식으로 메일링을 조회할 수 있어야 한다" }
+  - { id: FR-MLS-02, text: "관리자는 메일링을 등록 · 수정 · 삭제할 수 있어야 하고, 저장할 때 필수는 제목이어야 한다" }
+  - { id: FR-MLS-03, text: "메일링마다 연결 이벤트 · 연결화면 · 템플릿을 지정할 수 있어야 하고, 표에서 템플릿은 제목으로 보여야 한다" }
+  - { id: FR-MLS-04, text: "개인 수신자는 구성원 검색 팝업(이름 · 사번 · 조직)에서 여러 명을 고를 수 있어야 한다" }
+  - { id: FR-MLS-05, text: "권한 그룹 수신자는 권한 관리의 권한 그룹 트리에서 고르고, 그 그룹 안에서 사람을 골라 좁힐 수 있어야 한다(고르지 않으면 그룹 전체)" }
+  - { id: FR-MLS-06, text: "업무키는 수신자를 비워 둔 메일링에서만 입력할 수 있어야 한다" }
+  - { id: FR-MLS-07, text: "발송형식이 '이벤트 수신 시'면 연결 이벤트가 생길 때 자동 발송되고, '수동'이면 관리자가 [전송]으로 보낼 수 있어야 한다" }
+  - { id: FR-MLS-08, text: "[전송] 전에는 템플릿 · 수신자를 검사하고, 수신자와 템플릿을 보여 주며 확인을 받아야 한다" }
+  - { id: FR-MLS-09, text: "권한 그룹 이름을 바꿔도 메일링의 수신자 연결이 끊기지 않아야 한다" }

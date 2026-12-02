@@ -13,9 +13,17 @@
 //   · 그리드 행추가 · 바로 입력 → 등록/수정 팝업(목업 어드민 공통 방식)
 //   · 발송형식은 AS-IS 선택지(이벤트 수신 시 · 수동)만. 코드에만 남은 '예약(발송주기)' 경로는 선택지에 없어 뺌
 //   · [전송]은 AS-IS 처럼 수동 줄에서만, 수신자 검사 → "전송 하시겠습니까?" 확인 → 목업 토스트
+//
+// [2026.12.02 남주] 메일링리스트 UI/UX 개편
+//   · 구분(서비스) 칸 · 조회 · 입력 없앰 — 서비스가 하나로 통일됨(메뉴 · 화면 관리와 같음)
+//   · 수신자 고르기를 AS-IS 처럼 팝업으로: 개인 = 구성원 검색 팝업(여러 명, BizBaseMemberSearchPopup)
+//     권한 그룹 = 권한 그룹 트리 팝업(BizBaseRoleSearchPopup) + 그룹 안 사람 고르기 팝업(BizBaseRoleMultiSelectPopup, 비우면 그룹 전체)
+//     목록은 권한 관리의 실제 권한 그룹(AAR.roles · AAR.roleUsers). 권한 그룹은 이름 대신 id(rcvRole)로 이어 이름을 바꿔도 안 끊김
+//   · 하는 일 없던 [저장] 없앰(팝업에서 바로 저장됨). 제목을 누르면 수정 팝업. 템플릿은 ID 대신 제목으로
+//   · 업무키는 AS-IS 처럼 수신자를 비워 둔 메일링에서만 입력. 저장 때 필수는 제목만(수신자유형 · 발송형식은 늘 값이 있음),
+//     템플릿 · 수신자는 [전송]할 때 검사(AS-IS MailingList.vue onSave / onSend)
 
 // ── 선택지(AS-IS Mailing.ts) ──
-var AMS_SVC = ['기반', '수주', '플랫폼', '손익추정', '투자', 'Data Insight', 'UI/UX'];
 var AMS_SEND = ['이벤트 수신 시', '수동'];
 var AMS_RCV = ['개인', '권한 그룹'];   // [2026.11.27] 사용자 그룹은 쓰지 않아 제외
 // 연결 이벤트(AS-IS 는 서버 업무 이벤트 목록 skcc-mis-bizevents) — 목업 이벤트
@@ -30,11 +38,12 @@ var AMS_DEF = {
     { id: 'T-101', title: '[안내] ${마감월} 인건비 실적 생성 완료', date: '2026-10-28', body: '${마감월} 월마감 인건비 실적이 생성되었습니다.' },
   ],
   mailing: [
-    { id: 'ML-21', svc: '수주', title: '실행예산 결재요청 알림',   event: '예산 승인요청 도착', rcvType: '권한 그룹', rcvDetail: '팀장',            rcv: '',              key: 'BUDGET_APPROVAL', tpl: 'T-105', page: '실행예산 원가조정', send: '이벤트 수신 시' },
-    { id: 'ML-20', svc: '수주', title: '실행예산 승인완료 통지',   event: '예산 승인완료',     rcvType: '개인',        rcvDetail: '',                rcv: '21043,21055',   key: 'BUDGET_DONE',     tpl: 'T-104', page: '실행예산 원가현황', send: '이벤트 수신 시' },
-    { id: 'ML-19', svc: '수주', title: '프로젝트 종료 30일 전 안내', event: '프로젝트 종료 임박', rcvType: '권한 그룹', rcvDetail: 'PM',              rcv: '',              key: 'PJT_CLOSE_D30',   tpl: 'T-103', page: '프로젝트 현황',     send: '이벤트 수신 시' },
-    { id: 'ML-18', svc: '기반', title: 'ERP 전송 실패 경보',       event: 'ERP 전송 실패',     rcvType: '권한 그룹', rcvDetail: '시스템관리자',     rcv: '',              key: 'ERP_FAIL',        tpl: 'T-102', page: '',                  send: '이벤트 수신 시' },
-    { id: 'ML-17', svc: '수주', title: '월마감 인건비 반영 안내(수동)', event: '월마감 인건비 반영', rcvType: '권한 그룹', rcvDetail: '담당자',          rcv: '',            key: 'MONTH_CLOSE_LABOR', tpl: 'T-101', page: '실행예산 원가현황', send: '수동' },
+    // rcvRole = 권한 그룹 id(AAR.roles) · rcv = 사번(쉼표) — 권한 그룹이면 그 그룹 안에서 고른 사람(비우면 그룹 전체)
+    { id: 'ML-21', title: '실행예산 결재요청 알림',   event: '예산 승인요청 도착', rcvType: '권한 그룹', rcvRole: 12, rcv: '',            key: '',              tpl: 'T-105', page: '실행예산 원가조정', send: '이벤트 수신 시' },
+    { id: 'ML-20', title: '실행예산 승인완료 통지',   event: '예산 승인완료',     rcvType: '개인',     rcvRole: '', rcv: '21043,21055', key: '',              tpl: 'T-104', page: '실행예산 원가현황', send: '이벤트 수신 시' },
+    { id: 'ML-19', title: '프로젝트 종료 30일 전 안내', event: '프로젝트 종료 임박', rcvType: '권한 그룹', rcvRole: '', rcv: '',            key: 'PJT_CLOSE_D30', tpl: 'T-103', page: '프로젝트 현황',     send: '이벤트 수신 시' },
+    { id: 'ML-18', title: 'ERP 전송 실패 경보',       event: 'ERP 전송 실패',     rcvType: '권한 그룹', rcvRole: 1,  rcv: '',            key: '',              tpl: 'T-102', page: '',                  send: '이벤트 수신 시' },
+    { id: 'ML-17', title: '월마감 인건비 반영 안내(수동)', event: '월마감 인건비 반영', rcvType: '권한 그룹', rcvRole: 13, rcv: '',          key: '',              tpl: 'T-101', page: '실행예산 원가현황', send: '수동' },
   ],
 };
 var AMS_KEY = 'budgetai.admin.asismail.v1';
@@ -48,14 +57,36 @@ var AMS = {};
     if (r.rcvType === '사용자 역할') r.rcvType = '권한 그룹';   // [2026.12.01] 화면 말 '사용자 역할' → '권한 그룹' — 예전에 저장된 값도 바꿈
     if (r.rcvType !== '사용자 그룹') return;
     var d = AMS_DEF.mailing.find(function (x) { return x.id === r.id; });
-    r.rcvType = '권한 그룹'; r.rcvDetail = d && d.rcvType === '권한 그룹' ? d.rcvDetail : '';
+    r.rcvType = '권한 그룹'; delete r.rcvDetail; r.rcvRole = d && d.rcvType === '권한 그룹' ? d.rcvRole : ''; r.rcv = '';
   });
 })();
 function amsPersist() { try { localStorage.setItem(AMS_KEY, JSON.stringify(AMS)); } catch (e) {} }
 function amsE(s) { return (typeof admEsc === 'function') ? admEsc(s) : String(s == null ? '' : s); }
 function amsMembers() { return (typeof AAS !== 'undefined' && AAS.member) || []; }
-function amsGroups() { return (typeof AAS !== 'undefined' && AAS.ugroup) || []; }
-function amsRoles() { return (typeof ADM_ROLES !== 'undefined') ? ADM_ROLES : []; }
+// 권한 그룹 = 권한 관리의 실제 권한 그룹(AAR.roles, admin-asis-role.js 가 뒤에 로드되므로 쓸 때 찾음)
+function amsRoleList() { return (typeof AAR !== 'undefined' && AAR.roles) || []; }
+function amsRole(id) { return id === '' || id == null ? null : amsRoleList().find(function (r) { return String(r.id) === String(id); }) || null; }
+function amsRoleName(id) { var r = amsRole(id); return r ? r.name : (id === '' || id == null ? '' : '(지워진 권한 그룹)'); }
+function amsRoleUsers(id) {
+  if (typeof aarSeedUsers === 'function') aarSeedUsers();
+  return ((typeof AAR !== 'undefined' && AAR.roleUsers && AAR.roleUsers[id]) || []).filter(function (u) { return u.used !== false; });
+}
+// [2026.12.02] 예전 저장분: 구분(svc) 지움 · 권한 그룹 이름(rcvDetail) → id(rcvRole). AAR 이 있을 때(그릴 때) 한 번
+var AMS_FIXED = false;
+function amsFix() {
+  if (AMS_FIXED || typeof AAR === 'undefined') return;
+  AMS_FIXED = true; var ch = false;
+  (AMS.mailing || []).forEach(function (r) {
+    if ('svc' in r) { delete r.svc; ch = true; }
+    if ('rcvDetail' in r) {
+      var role = amsRoleList().find(function (x) { return x.name === r.rcvDetail; });
+      r.rcvRole = r.rcvType === '권한 그룹' && role ? role.id : ''; delete r.rcvDetail; ch = true;
+    }
+    if (r.rcvRole == null) { r.rcvRole = ''; ch = true; }
+  });
+  if (ch) amsPersist();
+}
+function amsHasRcv(o) { return o.rcvType === '개인' ? !!o.rcv : (o.rcvRole !== '' && o.rcvRole != null) || !!o.rcv; }
 function amsPages() { return ((typeof AAS !== 'undefined' && AAS.page) || []).map(function (p) { return p.name; }); }
 function amsTplTitle(id) { var t = AMS.tpl.find(function (x) { return x.id === id; }); return t ? t.title : ''; }
 function amsRcvNames(csv) {
@@ -80,101 +111,216 @@ function amsSearchBox(scr, fields) {
 }
 
 // ════ ① 메일링리스트 ════
-function amsRcvText(r) {
-  if (r.rcvType === '개인') return amsRcvNames(r.rcv) || '<span class="ams-need">미지정</span>';
-  return r.rcvDetail ? '<span class="adm-tag">' + amsE(r.rcvDetail) + '</span>' : '<span class="ams-need">미지정</span>';
+var AMS_IC = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+// 사번 → 사람(구성원 → 권한 그룹 사용자 순으로 찾음)
+function amsPerson(emp) {
+  var m = amsMembers().find(function (x) { return x.emp === emp; }); if (m) return m;
+  var all = (typeof AAR !== 'undefined' && AAR.roleUsers) || {}, hit = null;
+  Object.keys(all).some(function (k) { hit = (all[k] || []).find(function (u) { return u.emp === emp; }) || null; return !!hit; });
+  return hit;
+}
+function amsEmps(csv) { return String(csv || '').split(',').filter(Boolean); }
+function amsShortNames(csv) {
+  var n = amsEmps(csv).map(function (e) { var p = amsPerson(e); return p ? p.name : e; });
+  return n.length > 2 ? n.slice(0, 2).join(', ') + ' 외 ' + (n.length - 2) + '명' : n.join(', ');
+}
+// 표 '수신자' 칸 — 유형 · 받는 사람을 한 칸에(AS-IS 수신자유형상세 · 수신자 · 업무키 세 칸을 합쳐 1366 에 들어가게).
+// 업무키는 수신자가 비었을 때만 쓰므로(AS-IS 규칙) 둘 중 하나만 보임
+function amsRcvCell(r) {
+  if (!amsHasRcv(r)) return r.key ? '<span class="ams-rt">업무키</span><span class="adm-code">' + amsE(r.key) + '</span>' : '<span class="ams-need">미지정</span>';
+  if (r.rcvType === '개인') return '<span class="ams-rt">개인</span>' + amsE(amsShortNames(r.rcv));
+  var nm = amsRoleName(r.rcvRole);
+  return '<span class="adm-tag">' + amsE(nm || '권한 그룹 미지정') + '</span>' + (r.rcv ? ' <span class="adm-muted">' + amsE(amsShortNames(r.rcv)) + '</span>' : ' <span class="adm-muted">전체</span>');
 }
 function amsMailingHtml() {
+  amsFix();
   var q = amsQ.mailing;
   var rows = AMS.mailing.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
-    return (!q.svc || x.r.svc === q.svc) && (!q.title || x.r.title.toLowerCase().indexOf(q.title.toLowerCase()) >= 0);
+    return (!q.send || x.r.send === q.send) && (!q.title || x.r.title.toLowerCase().indexOf(q.title.toLowerCase()) >= 0);
   });
-  // AS-IS '발송기능' 칸의 [전송]은 오른쪽 고정 '관리' 칸으로 옮김 — 칸이 많아 1366 에서 가로 스크롤 뒤로 숨지 않게
-  var head = ['메일링ID', '구분', '제목', '연결 이벤트', '수신자유형', '수신자', '업무키', '템플릿', '연결화면', '발송형식', '관리'];
+  // AS-IS '발송기능' 칸의 [전송]은 오른쪽 고정 '관리' 칸으로
+  var head = ['메일링ID', '제목', '연결 이벤트', '수신자 · 업무키', '템플릿', '연결화면', '발송형식', '관리'];
   var body = rows.length ? rows.map(function (x) {
-    var r = x.r, i = x.i;
-    return '<tr><td class="adm-code">' + amsE(r.id) + '</td><td><span class="adm-tag">' + amsE(r.svc) + '</span></td><td><b>' + amsE(r.title) + '</b></td>'
-      + '<td>' + amsE(r.event || '-') + '</td><td>' + amsE(r.rcvType) + '</td><td>' + amsRcvText(r) + '</td>'
-      + '<td class="adm-code">' + amsE(r.key || '-') + '</td><td class="adm-muted" title="' + amsE(amsTplTitle(r.tpl)) + '">' + amsE(r.tpl || '-') + '</td>'
-      + '<td class="adm-muted">' + amsE(r.page || '-') + '</td>'
+    var r = x.r, i = x.i, tt = amsTplTitle(r.tpl);
+    return '<tr><td class="adm-code">' + amsE(r.id) + '</td>'
+      + '<td><button class="ams-link" onclick="amsMailingForm(' + i + ')" title="' + amsE(r.title) + ' — 눌러서 수정">' + amsE(r.title) + '</button></td>'
+      + '<td>' + amsE(r.event || '-') + '</td><td>' + amsRcvCell(r) + '</td>'
+      + '<td><span class="ams-ell" title="' + amsE(r.tpl ? r.tpl + ' · ' + tt : '') + '">' + (r.tpl ? amsE(tt || r.tpl) : '<span class="adm-muted">-</span>') + '</span></td>'
+      + '<td><span class="ams-ell w-p adm-muted" title="' + amsE(r.page || '') + '">' + amsE(r.page || '-') + '</span></td>'
       + '<td><span class="adm-pill ' + (r.send === '수동' ? 'amber' : 'blue') + '">' + amsE(r.send) + '</span></td>'
       + '<td class="ams-stick">' + (r.send === '수동' ? '<button class="adm-btn sm pri" onclick="amsSendAsk(' + i + ')">전송</button> ' : '')
       + '<button class="adm-btn sm" onclick="amsMailingForm(' + i + ')">수정</button> <button class="adm-btn sm del" onclick="amsAskDel(\'mailing\',' + i + ')">삭제</button></td></tr>';
   }).join('') : amsEmpty(head.length);
-  return amsSearchBox('mailing', [{ k: 'svc', label: '구분', opts: AMS_SVC }, { k: 'title', label: '제목' }])
+  return amsSearchBox('mailing', [{ k: 'title', label: '제목' }, { k: 'send', label: '발송형식', opts: AMS_SEND }])
     + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + AMS.mailing.length + '건</span></span><span class="aas-sp"></span>'
-    + '<button class="adm-btn" onclick="amsSave(\'메일링리스트\')">저장</button><button class="adm-btn pri" onclick="amsMailingForm(null)">＋ 메일링 등록</button></div>'
+    + '<button class="adm-btn pri" onclick="amsMailingForm(null)">＋ 메일링 등록</button></div>'
     + '<div class="aas-scroll"><table class="adm-table aas-table aas-nowrap"><thead><tr>' + head.map(function (h) { return '<th' + (h === '관리' ? ' class="ams-stick"' : '') + '>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
     + '<div class="adm-note">※ 연결 이벤트가 생기면(발송형식 = 이벤트 수신 시) 템플릿으로 메일을 만들어 수신자에게 자동 발송합니다. 발송형식 = 수동 은 [전송]을 눌러 보냅니다.<br>'
-    + '※ 수신자는 수신자유형에 따라 개인(사람 여러 명) · 권한 그룹(권한 관리 > 권한 그룹) 중 하나로 지정합니다. 발송 결과 확인 · 재발송은 [발송 현황] 탭에서 합니다.</div>';
+    + '※ 수신자는 개인(구성원 여러 명) 또는 권한 그룹(권한 관리 > 권한 그룹, 그 안에서 사람을 고르지 않으면 그룹 전체)입니다. 수신자를 비워 두면 업무키로 받는 사람을 정합니다.<br>'
+    + '※ 제목을 누르면 수정합니다. 발송 결과는 [발송 현황] 탭에서 봅니다.</div>';
 }
-function amsSave(noun) { amsPersist(); admToast(noun + ' 변경 내용을 저장했습니다.'); }
 
 function amsSel(id, opts, val, blank, onch) {
   return '<select id="' + id + '"' + (onch ? ' onchange="' + onch + '"' : '') + '>' + (blank ? '<option value="">' + blank + '</option>' : '')
     + opts.map(function (o) { var v = typeof o === 'string' ? o : o[0], t = typeof o === 'string' ? o : o[1]; return '<option value="' + amsE(v) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + amsE(t) + '</option>'; }).join('') + '</select>';
 }
-// 수신자 칸: 유형에 따라 다른 고르기
-function amsRcvField(type, r) {
-  if (type === '개인') {
-    var on = String(r.rcv || '').split(',');
-    return '<div class="ams-pick">' + amsMembers().map(function (m) {
-      return '<label class="ams-pick-i"><input type="checkbox" class="ams-rcv-emp" value="' + m.emp + '"' + (on.indexOf(m.emp) >= 0 ? ' checked' : '') + '> ' + amsE(m.name) + ' <span class="adm-muted">' + amsE(m.dept) + '</span></label>';
-    }).join('') + '</div>';
-  }
-  if (type === '사용자 그룹') return amsSel('ams-f-rcvDetail', amsGroups().map(function (g) { return g.name; }), r.rcvDetail, '사용자 그룹 선택');
-  return amsSel('ams-f-rcvDetail', amsRoles(), r.rcvDetail, '권한 그룹 선택');
-}
-function amsRcvTypeChange(i) {
-  var t = document.getElementById('ams-f-rcvType').value;
-  var r = i != null ? AMS.mailing[i] : {};
-  document.getElementById('ams-rcv-box').innerHTML = amsRcvField(t, r.rcvType === t ? r : {});
-  document.getElementById('ams-rcv-lbl').textContent = t === '개인' ? '수신자 (여러 명 선택)' : t === '사용자 그룹' ? '수신자유형상세 (사용자 그룹)' : '수신자유형상세 (권한 그룹)';
-}
+
+// ── 등록 · 수정 팝업 — 입력값은 AMS_FD 에 담아 두고 그림(수신자 팝업을 다녀와도 그대로) ──
+var AMS_FD = null;   // { i, o }
 function amsMailingForm(i) {
   i = (i == null || i === 'null') ? null : Number(i);
-  var r = i != null ? AMS.mailing[i] : { svc: '수주', rcvType: '개인', send: '이벤트 수신 시' };
-  var tpls = AMS.tpl.map(function (t) { return [t.id, t.id + ' · ' + t.title]; });
-  admModal('<div class="adm-modal wide ams-modal"><div class="adm-modal-head"><b>' + (i != null ? '메일링 수정' : '메일링 등록') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="adm-form">'
-    + '<div class="adm-field"><label>구분</label>' + amsSel('ams-f-svc', AMS_SVC, r.svc) + '</div>'
-    + '<div class="adm-field"><label>발송형식</label>' + amsSel('ams-f-send', AMS_SEND, r.send) + '</div>'
-    + '<div class="adm-field full"><label>제목<span class="req">*</span></label><input id="ams-f-title" value="' + amsE(r.title || '') + '"></div>'
-    + '<div class="adm-field"><label>연결 이벤트</label>' + amsSel('ams-f-event', AMS_EVENTS, r.event, '없음') + '</div>'
-    + '<div class="adm-field"><label>업무키</label><input id="ams-f-key" value="' + amsE(r.key || '') + '" placeholder="예: BUDGET_APPROVAL"></div>'
-    + '<div class="adm-field"><label>템플릿<span class="req">*</span></label>' + amsSel('ams-f-tpl', tpls, r.tpl, '템플릿 선택') + '</div>'
-    + '<div class="adm-field"><label>연결화면</label>' + amsSel('ams-f-page', amsPages(), r.page, '없음') + '</div>'
-    + '<div class="adm-field"><label>수신자유형</label>' + amsSel('ams-f-rcvType', AMS_RCV, r.rcvType, '', 'amsRcvTypeChange(' + (i != null ? i : 'null') + ')') + '</div>'
-    + '<div class="adm-field full"><label id="ams-rcv-lbl">' + (r.rcvType === '개인' ? '수신자 (여러 명 선택)' : '수신자유형상세 (' + r.rcvType.replace('사용자 ', '사용자 ') + ')') + '<span class="req">*</span></label><div id="ams-rcv-box">' + amsRcvField(r.rcvType, r) + '</div></div>'
-    + '</div><div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button>'
-    + '<button class="adm-btn pri" onclick="amsMailingSave(' + (i != null ? i : 'null') + ')">' + (i != null ? '수정' : '등록') + '</button></div></div>');
+  amsFix();
+  var o = i != null ? JSON.parse(JSON.stringify(AMS.mailing[i])) : { title: '', event: '', rcvType: '개인', rcvRole: '', rcv: '', key: '', tpl: '', page: '', send: '이벤트 수신 시' };
+  AMS_FD = { i: i, o: o }; amsFormRender();
 }
+function amsFdSet(k, v) { if (AMS_FD) AMS_FD.o[k] = v; }
+// 수신자유형을 바꾸면 받는 사람을 비움(AS-IS onChangeReceiverType)
+function amsFdType(v) { var o = AMS_FD.o; o.rcvType = v; o.rcvRole = ''; o.rcv = ''; amsFormRender(); }
+function amsFdDrop(emp) { var o = AMS_FD.o; o.rcv = amsEmps(o.rcv).filter(function (e) { return e !== emp; }).join(','); amsFormRender(); }
+function amsFdRoleClear() { var o = AMS_FD.o; o.rcvRole = ''; o.rcv = ''; amsFormRender(); }
+function amsChips(csv, empty) {
+  var emps = amsEmps(csv);
+  if (!emps.length) return '<span class="adm-muted ams-chip-empty">' + empty + '</span>';
+  return emps.map(function (e) {
+    var p = amsPerson(e);
+    return '<span class="ams-chip">' + amsE(p ? p.name : e) + ' <span class="adm-muted">' + amsE(e) + '</span><button onclick="amsFdDrop(\'' + amsE(e) + '\')" title="빼기">✕</button></span>';
+  }).join('');
+}
+function amsFormRender() {
+  var F = AMS_FD; if (!F) return;
+  var o = F.o, i = F.i, has = amsHasRcv(o);
+  var tpls = AMS.tpl.map(function (t) { return [t.id, t.title + '  (' + t.id + ')']; });
+  var rcv;
+  if (o.rcvType === '개인') {
+    rcv = '<div class="adm-field full"><label>수신자 <span class="adm-muted">(' + amsEmps(o.rcv).length + '명)</span></label>'
+      + '<div class="ams-chips">' + amsChips(o.rcv, '아직 고르지 않았습니다.') + '<button class="adm-btn sm" onclick="amsMpOpen(\'all\')">' + AMS_IC + ' 구성원 검색</button></div></div>';
+  } else {
+    var role = amsRole(o.rcvRole);
+    rcv = '<div class="adm-field"><label>권한 그룹</label><div class="ams-pick-in"><input readonly value="' + amsE(amsRoleName(o.rcvRole)) + '" placeholder="눌러서 권한 그룹 고르기" onclick="amsRpOpen()">'
+      + (o.rcvRole !== '' ? '<button class="ams-pick-x" onclick="amsFdRoleClear()" title="비우기">✕</button>' : '') + '<button class="ams-pick-b" onclick="amsRpOpen()" title="권한 그룹 검색">' + AMS_IC + '</button></div></div>'
+      + '<div class="adm-field"><label>&nbsp;</label><div class="adm-muted ams-hint">' + (role ? '그룹 사용자 ' + amsRoleUsers(role.id).length + '명' : '') + '</div></div>'
+      + '<div class="adm-field full"><label>그룹 안 수신자 <span class="adm-muted">(고르지 않으면 그룹 전체에게 보냅니다)</span></label>'
+      + '<div class="ams-chips">' + amsChips(o.rcv, role ? '그룹 전체' : '권한 그룹을 먼저 고르세요.')
+      + '<button class="adm-btn sm" onclick="amsMpOpen(\'role\')"' + (role ? '' : ' disabled') + '>' + AMS_IC + ' 그룹 안에서 고르기</button></div></div>';
+  }
+  admModal('<div class="adm-modal wide ams-modal"><div class="adm-modal-head"><b>' + (i != null ? '메일링 수정 · ' + amsE(o.id) : '메일링 등록') + '</b><button class="adm-modal-x" onclick="amsFormClose()">✕</button></div>'
+    + '<div class="adm-form">'
+    + '<div class="adm-field full"><label>제목<span class="req">*</span></label><input id="ams-f-title" value="' + amsE(o.title || '') + '" oninput="amsFdSet(\'title\',this.value)"></div>'
+    + '<div class="adm-field"><label>발송형식<span class="req">*</span></label>' + amsSel('ams-f-send', AMS_SEND, o.send, '', 'amsFdSet(\'send\',this.value)') + '</div>'
+    + '<div class="adm-field"><label>연결 이벤트</label>' + amsSel('ams-f-event', AMS_EVENTS, o.event, '없음', 'amsFdSet(\'event\',this.value)') + '</div>'
+    + '<div class="adm-field"><label>템플릿</label>' + amsSel('ams-f-tpl', tpls, o.tpl, '템플릿 선택', 'amsFdSet(\'tpl\',this.value)') + '</div>'
+    + '<div class="adm-field"><label>연결화면</label>' + amsSel('ams-f-page', amsPages(), o.page, '없음', 'amsFdSet(\'page\',this.value)') + '</div>'
+    + '<div class="adm-sec full">받는 사람</div>'
+    + '<div class="adm-field full"><label>수신자유형<span class="req">*</span></label><div class="ams-seg">' + AMS_RCV.map(function (t) {
+      return '<button class="' + (o.rcvType === t ? 'on' : '') + '" onclick="amsFdType(\'' + t + '\')">' + t + '</button>';
+    }).join('') + '</div></div>'
+    + rcv
+    + '<div class="adm-field full"><label>업무키</label><input id="ams-f-key" value="' + amsE(o.key || '') + '" placeholder="' + (has ? '' : '예: PJT_CLOSE_D30') + '"' + (has ? ' disabled' : '') + ' oninput="amsFdSet(\'key\',this.value)">'
+    + '<div class="adm-muted ams-hint">' + (has ? '수신자를 정해서 업무키는 입력할 수 없습니다. 수신자를 모두 비우면 입력할 수 있습니다.' : '수신자를 비워 둔 메일링에만 입력합니다.') + '</div></div>'
+    + '</div><div class="adm-modal-foot"><button class="adm-btn" onclick="amsFormClose()">취소</button>'
+    + '<button class="adm-btn pri" onclick="amsMailingSave()">' + (i != null ? '수정' : '등록') + '</button></div></div>');
+}
+function amsFormClose() { AMS_FD = null; admCloseModal(); }
+function amsMailingSave() {
+  var F = AMS_FD; if (!F) return;
+  var o = F.o, i = F.i;
+  o.title = String(o.title || '').trim(); o.key = String(o.key || '').trim();
+  if (!o.title) { admToast('제목을 입력해 주세요.'); var t = document.getElementById('ams-f-title'); if (t) t.focus(); return; }
+  if (i == null) o.id = 'ML-' + (Math.max.apply(null, AMS.mailing.map(function (m) { return Number(String(m.id).replace(/\D/g, '')) || 0; }).concat([0])) + 1);
+  if (i != null) AMS.mailing[i] = o; else AMS.mailing.unshift(o);
+  AMS_FD = null; amsPersist(); admCloseModal(); asiteRender(); admToast('메일링을 ' + (i != null ? '수정' : '등록') + '했습니다.');
+}
+// [전송] 때 검사(AS-IS onSend: 유형별 수신자 안내)
 function amsRcvCheck(o) {
   if (o.rcvType === '개인' && !o.rcv) return '수신자 정보를 선택해 주세요.';
-  if (o.rcvType === '사용자 그룹' && !o.rcvDetail) return '사용자 그룹 정보를 선택해 주세요.';
-  if (o.rcvType === '권한 그룹' && !o.rcvDetail) return '권한 그룹 정보를 선택해 주세요.';
+  if (o.rcvType === '권한 그룹' && !amsRole(o.rcvRole)) return '권한 그룹 정보를 선택해 주세요.';
   return '';
 }
-function amsMailingSave(i) {
-  i = (i == null || i === 'null') ? null : Number(i);
-  var v = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
-  var o = i != null ? JSON.parse(JSON.stringify(AMS.mailing[i])) : { id: 'ML-' + (Math.max.apply(null, AMS.mailing.map(function (m) { return Number(String(m.id).replace(/\D/g, '')) || 0; }).concat([0])) + 1) };
-  o.svc = v('ams-f-svc'); o.send = v('ams-f-send'); o.title = v('ams-f-title'); o.event = v('ams-f-event'); o.key = v('ams-f-key');
-  o.tpl = v('ams-f-tpl'); o.page = v('ams-f-page'); o.rcvType = v('ams-f-rcvType');
-  if (o.rcvType === '개인') { o.rcvDetail = ''; o.rcv = Array.prototype.slice.call(document.querySelectorAll('.ams-rcv-emp:checked')).map(function (el) { return el.value; }).join(','); }
-  else { o.rcv = ''; o.rcvDetail = v('ams-f-rcvDetail'); }
-  if (!o.title) { admToast('제목을 입력해 주세요.'); return; }
-  if (!o.tpl) { admToast('템플릿을 선택해 주세요.'); return; }
-  var msg = amsRcvCheck(o); if (msg) { admToast(msg); return; }
-  if (i != null) AMS.mailing[i] = o; else AMS.mailing.unshift(o);
-  amsPersist(); admCloseModal(); asiteRender(); admToast('메일링을 ' + (i != null ? '수정' : '등록') + '했습니다.');
+
+// ── 구성원 고르기 팝업(여러 명) — mode 'all' = 전체 구성원(조직 트리 · 이름/사번 검색), 'role' = 고른 권한 그룹의 사용자 ──
+var AMS_MP = null;   // { mode, by, q, qOn, org, sel:[사번], items }
+function amsMpOpen(mode) { AMS_MP = { mode: mode, by: 'name', q: '', qOn: '', org: '전체', sel: amsEmps(AMS_FD.o.rcv), items: [] }; amsMpRender(); }
+function amsMpBy(v) { AMS_MP.by = v; }
+function amsMpSearch() {
+  var el = document.getElementById('ams-mp-q'); AMS_MP.q = el ? el.value : AMS_MP.q;
+  AMS_MP.qOn = (AMS_MP.q || '').trim(); amsMpRender();
 }
+function amsMpOrg(name) { AMS_MP.org = name; AMS_MP.q = ''; AMS_MP.qOn = ''; amsMpRender(); }
+function amsMpToggle(emp) { var s = AMS_MP.sel, k = s.indexOf(emp); if (k >= 0) s.splice(k, 1); else s.push(emp); amsMpRender(); }
+function amsMpAll(on) {
+  AMS_MP.items.forEach(function (m) { var k = AMS_MP.sel.indexOf(m.emp); if (on && k < 0) AMS_MP.sel.push(m.emp); if (!on && k >= 0) AMS_MP.sel.splice(k, 1); });
+  amsMpRender();
+}
+function amsMpOk() { AMS_FD.o.rcv = AMS_MP.sel.join(','); AMS_MP = null; amsFormRender(); }
+function amsMpCancel() { AMS_MP = null; amsFormRender(); }
+function amsInOrg(dept, org) {
+  if (typeof aipInOrg === 'function') return aipInOrg(dept, org);
+  return !org || org === '전체' || dept === org;
+}
+function amsMpRender() {
+  var P = AMS_MP, isRole = P.mode === 'role';
+  var src = isRole ? amsRoleUsers(AMS_FD.o.rcvRole).map(function (u) { var m = amsMembers().find(function (x) { return x.emp === u.emp; }); return m || u; }) : amsMembers();
+  var items = src.filter(function (m) {
+    if (P.qOn) return String(P.by === 'emp' ? m.emp : m.name).indexOf(P.qOn) >= 0;
+    return isRole || amsInOrg(m.dept, P.org);
+  });
+  P.items = items;
+  var allOn = items.length && items.every(function (m) { return P.sel.indexOf(m.emp) >= 0; });
+  var radio = '<span class="aav-pop-lbl">조회</span>' + [['name', '이름'], ['emp', '사번']].map(function (o) {
+    return '<label class="aav-pop-radio"><input type="radio" name="ams-mp-by"' + (P.by === o[0] ? ' checked' : '') + ' onchange="amsMpBy(\'' + o[0] + '\')"> ' + o[1] + '</label>';
+  }).join('');
+  var orgs = ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).filter(function (o) { return o.lv > 0; });
+  var tree = isRole ? '' : '<div class="aav-pop-tree"><button class="aav-tree-i' + (!P.qOn && P.org === '전체' ? ' on' : '') + '" onclick="amsMpOrg(\'전체\')"><b>전체</b></button>' + orgs.map(function (o) {
+    return '<button class="aav-tree-i lv' + o.lv + (!P.qOn && P.org === o.name ? ' on' : '') + '" onclick="amsMpOrg(\'' + amsE(o.name).replace(/'/g, "\\'") + '\')">' + amsE(o.name) + '</button>';
+  }).join('') + '</div>';
+  var rows = items.length ? items.map(function (m) {
+    var on = P.sel.indexOf(m.emp) >= 0;
+    return '<tr class="aav-pr' + (on ? ' on' : '') + '" onclick="amsMpToggle(\'' + amsE(m.emp) + '\')"><td class="ams-ck"><input type="checkbox"' + (on ? ' checked' : '') + ' onclick="event.stopPropagation();amsMpToggle(\'' + amsE(m.emp) + '\')"></td>'
+      + '<td><b>' + amsE(m.name) + '</b></td><td class="adm-code">' + amsE(m.emp) + '</td><td>' + amsE(m.pos || '') + '</td><td>' + amsE(m.duty || '') + '</td><td>' + amsE(m.dept || '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="6" class="aas-empty">' + (isRole && !src.length ? '이 권한 그룹에 사용자가 없습니다.' : '조회된 데이터가 없습니다.') + '</td></tr>';
+  var picked = P.sel.map(function (e) { var p = amsPerson(e); return '<span class="ams-chip">' + amsE(p ? p.name : e) + '<button onclick="amsMpToggle(\'' + amsE(e) + '\')" title="빼기">✕</button></span>'; }).join('');
+  var title = isRole ? '그룹 안 수신자 — ' + amsRoleName(AMS_FD.o.rcvRole) : '수신자 — 구성원 검색';
+  admModal('<div class="adm-modal aav-pop-wide"><div class="adm-modal-head"><b>' + amsE(title) + '</b><button class="adm-modal-x" onclick="amsMpCancel()">✕</button></div>'
+    + '<div class="aav-pop"><div class="aav-pop-top">' + radio + '<div class="aav-pop-q"><input id="ams-mp-q" maxlength="50" value="' + amsE(P.q) + '" onkeydown="if(event.key===\'Enter\')amsMpSearch()"><button class="adm-btn" onclick="amsMpSearch()">검색</button></div></div>'
+    + '<div class="aav-pop-body">' + tree + '<div class="aav-pop-main"><div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="ams-ck"><input type="checkbox"' + (allOn ? ' checked' : '') + ' onclick="amsMpAll(this.checked)" title="보이는 사람 모두"></th><th>이름</th><th>사번</th><th>직위</th><th>직책</th><th>부서</th></tr></thead><tbody>' + rows + '</tbody></table></div></div></div>'
+    + '<div class="ams-picked"><b>고른 사람 ' + P.sel.length + '명</b>' + (picked || '<span class="adm-muted">목록에서 눌러 고르세요. 여러 명 고를 수 있습니다.</span>') + '</div></div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="amsMpCancel()">취소</button><button class="adm-btn pri" onclick="amsMpOk()">선택 (' + P.sel.length + '명)</button></div></div>');
+  setTimeout(function () { var q = document.getElementById('ams-mp-q'); if (q && document.activeElement !== q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 20);
+}
+
+// ── 권한 그룹 고르기 팝업(트리, 하나) — 권한 관리 > 권한 그룹과 같은 목록 ──
+var AMS_RP = null;   // { pick }
+function amsRpOpen() { AMS_RP = { pick: AMS_FD.o.rcvRole }; amsRpRender(); }
+function amsRpPick(id) { AMS_RP.pick = id; amsRpRender(); }
+function amsRpOk() {
+  if (!amsRole(AMS_RP.pick)) { admToast('선택된 항목이 없습니다.'); return; }
+  var o = AMS_FD.o;
+  if (String(o.rcvRole) !== String(AMS_RP.pick)) o.rcv = '';   // 그룹이 바뀌면 그룹 안에서 고른 사람은 비움
+  o.rcvRole = AMS_RP.pick; AMS_RP = null; amsFormRender();
+}
+function amsRpCancel() { AMS_RP = null; amsFormRender(); }
+function amsRpRender() {
+  var tree = typeof aarTree === 'function' ? aarTree() : amsRoleList().map(function (r) { return { r: r, lv: 0 }; });
+  var rows = tree.length ? tree.map(function (x) {
+    var r = x.r, off = r.used === false, on = String(AMS_RP.pick) === String(r.id);
+    return '<tr class="aav-pr' + (on ? ' on' : '') + (off ? ' ams-off' : '') + '"' + (off ? ' title="미사용 권한 그룹은 고를 수 없습니다."' : ' onclick="amsRpPick(' + r.id + ')" ondblclick="amsRpPick(' + r.id + ');amsRpOk()"') + '>'
+      + '<td><span style="padding-left:' + (x.lv * 18) + 'px">' + (x.lv ? '<span class="adm-muted">└ </span>' : '') + '<b>' + amsE(r.name) + '</b></span></td>'
+      + '<td class="adm-code">' + amsE(r.identity || '') + '</td><td style="text-align:right">' + amsRoleUsers(r.id).length + '명</td><td>' + (off ? '<span class="adm-muted">미사용</span>' : '사용') + '</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="aas-empty">권한 그룹이 없습니다.</td></tr>';
+  var sel = amsRole(AMS_RP.pick);
+  admModal('<div class="adm-modal" style="width:560px;max-width:96vw"><div class="adm-modal-head"><b>권한 그룹 고르기</b><button class="adm-modal-x" onclick="amsRpCancel()">✕</button></div>'
+    + '<div class="aav-pop"><div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th>권한 그룹</th><th>그룹 코드</th><th style="text-align:right">사용자</th><th>사용</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<input class="aav-pop-picked" readonly value="' + amsE(sel ? sel.name + ' (' + (sel.identity || '') + ')' : '') + '" placeholder="목록에서 고르세요 (두 번 누르면 바로 선택)"></div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="amsRpCancel()">취소</button><button class="adm-btn pri" onclick="amsRpOk()">선택</button></div></div>');
+}
+
 function amsSendAsk(i) {
   var r = AMS.mailing[i]; if (!r) return;
+  if (!r.tpl || !amsTplTitle(r.tpl)) { admToast('템플릿을 선택해 주세요.'); return; }
   var msg = amsRcvCheck(r); if (msg) { admToast(msg); return; }
-  var who = r.rcvType === '개인' ? amsRcvNames(r.rcv) : r.rcvType + ' · ' + r.rcvDetail;
+  var who = r.rcvType === '개인' ? amsShortNames(r.rcv) : '권한 그룹 · ' + amsRoleName(r.rcvRole) + (r.rcv ? ' (' + amsShortNames(r.rcv) + ')' : ' (전체)');
   admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>메일 전송</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aas-confirm">전송 하시겠습니까?<br><br><b>' + amsE(r.title) + '</b><br><span class="adm-muted">수신자 · ' + amsE(who) + '<br>템플릿 · ' + amsE(r.tpl + ' ' + amsTplTitle(r.tpl)) + '</span></div>'
+    + '<div class="aas-confirm">전송 하시겠습니까?<br><br><b>' + amsE(r.title) + '</b><br><span class="adm-muted">수신자 · ' + amsE(who) + '<br>템플릿 · ' + amsE(amsTplTitle(r.tpl)) + '</span></div>'
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="admCloseModal();admToast(\'전송했습니다. (목업: 실제 발송 없음)\')">전송</button></div></div>');
 }
 function amsAskDel(scr, i) {
@@ -261,8 +407,19 @@ function amsTplSave() {
     + '.adm-table .ams-stick{position:sticky;right:0;text-align:right;white-space:nowrap;background:#fff;box-shadow:-8px 0 8px -8px rgba(15,23,42,.18);z-index:1}'
     + '.adm-table th.ams-stick{background:var(--sk-head,#f7f9fc);text-align:center}.adm-table tr:hover td.ams-stick{background:#fafbfc}'
     + '.ams-modal .adm-form{max-height:64vh;overflow:auto}'
-    + '.ams-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;max-height:170px;overflow:auto;border:1px solid var(--sk-border,#e5e7eb);border-radius:8px;padding:8px 10px}'
-    + '.ams-pick-i{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // [2026.12.02] 메일링리스트 개편 — 제목 링크 · 칸 줄임 · 수신자 칩 · 고르기 팝업
+    + '.ams-link{border:0;background:none;padding:0;font:inherit;font-weight:800;color:#0f172a;cursor:pointer;text-align:left}.ams-link:hover{color:var(--sk-blue-deep,#1d4ed8);text-decoration:underline}'
+    + '.ams-ell{display:inline-block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}'
+    + '.ams-ell.w-p{max-width:105px}.ams-link{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}'
+    + '.ams-rt{font-size:12px;color:#64748b;margin-right:6px}'
+    + '.ams-modal .adm-sec{grid-column:1/-1;font-size:13px;font-weight:900;color:#334155;border-top:1px solid var(--sk-border,#e5e7eb);padding-top:12px;margin-top:2px}'
+    + '.ams-seg{display:inline-flex;border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;overflow:hidden;width:max-content}.ams-seg button{border:0;background:#fff;padding:7px 18px;font:inherit;font-size:13.5px;cursor:pointer;color:#475569}.ams-seg button+button{border-left:1px solid var(--sk-border-strong,#cbd5e1)}.ams-seg button.on{background:var(--sk-blue-soft,#e8f0fe);color:var(--sk-blue-deep,#1d4ed8);font-weight:800}'
+    + '.ams-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;border:1px solid var(--sk-border,#e5e7eb);border-radius:8px;padding:6px 8px;background:#fafbfc}.ams-chips .adm-btn{margin-left:auto}.ams-chip-empty{font-size:13px;padding:0 4px}'
+    + '.ams-chip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #cfe0fb;border-radius:999px;padding:3px 6px 3px 10px;font-size:13px}.ams-chip button{border:0;background:none;color:#94a3b8;cursor:pointer;font-size:11px;padding:0 3px}.ams-chip button:hover{color:#c40025}'
+    + '.ams-pick-in{position:relative}.ams-modal .ams-pick-in input{width:100%;box-sizing:border-box;padding-right:56px;cursor:pointer;background:#fff!important}.ams-pick-b,.ams-pick-x{position:absolute;top:50%;transform:translateY(-50%);border:0;background:none;color:#64748b;cursor:pointer;padding:3px;display:flex}.ams-pick-b{right:5px}.ams-pick-x{right:28px;font-size:11px}.ams-pick-b:hover{color:#1d4ed8}.ams-pick-x:hover{color:#c40025}'
+    + '.ams-hint{font-size:12.5px;margin-top:4px}.ams-modal input:disabled{background:#f1f5f9;color:#94a3b8;cursor:not-allowed}'
+    + '.ams-ck{width:34px;text-align:center}.ams-picked{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding:8px 10px;border:1px solid var(--sk-border,#e5e7eb);border-radius:8px;max-height:84px;overflow:auto;font-size:13px}'
+    + '.adm-table tr.ams-off td{color:#94a3b8;cursor:not-allowed}'
     + '.ams-edit{flex:0 0 46%;background:#fff;border:1px solid var(--sk-border,#e5e7eb);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}'
     + '.ams-edit .adm-field{display:flex;flex-direction:column;gap:5px}.ams-edit .adm-field label{font-size:12.5px;font-weight:800;color:#475569}'
     + '.ams-edit input,.ams-edit textarea{border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;padding:9px 11px;font-family:inherit;font-size:13.5px;line-height:1.6}'
