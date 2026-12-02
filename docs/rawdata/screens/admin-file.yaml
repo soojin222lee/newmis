@@ -1,56 +1,67 @@
 # rawdata: 관리자 > 게시판 · 자료 관리 > [첨부파일] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
+# [2026.12.02 남주] AS-IS 칸 · 동작 맞춤(폴더 = 그 폴더 파일만, 파일 삭제 없음) · 버그 고침 · 폴더 추가는 [수정]에서 (public/js/admin-asis-board.js)
 
 screen:
   id: s-admin-file
   name: 첨부파일 관리
   menu_path: "관리자 > 게시판 · 자료 관리 > [첨부파일] 탭"
   route: "/admin.html#board (옛 주소 #file 로 와도 이 탭으로 열림)"
-  entry: "adminGo('board') → amgTab('board', 탭) → admSectionBody → amgBody → AAS_RENDER.file"
+  entry: "adminGo('board') → amgTab('board','file') → amgBody → admSectionBody('file') → AAS_RENDER.file = abdFileHtml"
   data_source: "시스템 파일 저장소"
-  asis_source: "base-front src/views/admin/attachedFile/AttachedFileManagement.vue"
+  asis_source: "base-front src/views/admin/attachedFile/AttachedFileManagement.vue (첨부파일 관리)"
   source_files:
-    - public/js/admin-asis.js   # 메뉴 등록(ADMIN_SECTIONS) · admSectionBody 데코레이터 · 렌더 · 핸들러 · 목업 데이터(AAS_DEF) · 전용 CSS(.aas-*)
-    - public/js/admin-menu-group.js # 메뉴 12개 묶음 · 묶음 안 탭(amgTab) · 옛 주소 연결
-    - public/js/admin.js        # 관리자 사이트 셸 · admModal · admToast — 수정하지 않음
-    - public/admin.html         # admin-asis.js 로드(admin-approval.js 다음)
+    - public/js/admin-asis-board.js # 첨부파일 화면(abdFileHtml) · 폴더 추가 · 업로드 · 전용 CSS(.abd-*) — AAS_RENDER.file 을 덮음
+    - public/js/admin-asis.js       # 데이터(AAS.folder · AAS.file) · 상세 팝업(aasFileDetail) · 다운로드(aasFileDown) — 수정하지 않음
+    - public/js/admin-menu-group.js # 묶음 안 탭(amgTab)
+    - public/admin.html             # admin-asis-board.js 로드
   purpose: >
-    공지 · 매뉴얼 · 결재 첨부 등 시스템에 올라온 파일을 폴더별로 조회 · 업로드 · 다운로드한다.
-  asis_diff: "AS-IS 의 그리드 행추가 · 바로 입력 · 행삭제 후 [저장] 방식을 목업 공통 방식(등록/수정 팝업 · 행별 삭제 확인)으로 바꿈. 페이지 이동(페이징)은 목업 건수가 적어 뺌"
+    공지 · Q&A · 결재 첨부 등 시스템에 올라온 파일을 폴더별로 보고, 상세 확인 · 다운로드 · 업로드하며 폴더를 추가한다.
+  asis_diff: >
+    표 칸과 동작은 AS-IS 와 같음(폴더를 고르면 그 폴더 파일만, 파일명 검색은 전체 폴더, 업로드는 폴더를 고른 뒤에만, 파일 삭제 없음).
+    목업의 줄마다 [삭제] · 하는 일 없던 [저장] · 하위 폴더 파일까지 함께 보이던 것은 없앰. '전체'(모든 파일 보기)는 둠.
+    폴더 추가: 팝업 → AS-IS 처럼 [수정] → [상위추가] [하위추가] 트리에 바로 → [저장]. AS-IS 의 '한 번에 하나만 추가'(변경된 정보가 있습니다) 제한은 없앰.
+  asis_check:
+    bugs_fixed:
+      - "폴더 [수정] 중 기존 폴더 이름을 고치면 이름이 바뀌지 않고 새 폴더가 만들어짐(mkdir 만 호출) — 목업은 기존 폴더 이름을 고칠 수 없게"
+      - "업로드 때 같은 이름 검사(existsByOriginalName) 결과를 쓰지 않음 — 같은 폴더에 같은 이름이 있으면 막음"
+      - "파일명을 비우고 [조회]하면 '검색할 파일 명을 입력하세요.' — 목업은 고른 폴더 목록으로 돌아감"
+    no_delete: "AS-IS 화면에 파일 삭제 버튼 없음(코드에 '삭제되는 데이터 있음' 문구만 남음). 공지 · 결재 첨부가 깨질 수 있어 목업도 없음(2026.12.02 남주)"
+    no_rename: "폴더 이름 바꾸기 · 지우기 없음(AS-IS 와 같음)"
 
 elements:
-  - { id: inp-file-name, label: "파일명", type: input, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "aasSetDraft('file','name',값) · Enter=aasSearch('file')", file: "admin-asis.js:aasSetDraft", logic: "값이 들어간 줄만(부분 일치)" }, backend: null, result: "조회 조건 입력값" }
-  - { id: btn-file-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: onclick,
-      front: { handler: "aasReset('file')", file: "admin-asis.js:aasReset", logic: "조회 조건 · 선택 줄을 비우고 다시 그림" }, backend: null, result: "전체 목록" }
+  - { id: inp-file-name, label: "파일명 (전체 폴더 대상)", type: input, crud: R, area: "조회 조건", event: oninput,
+      front: { handler: "aasSetDraft('file','name',값) · Enter=abdFileSearch()", file: "admin-asis-board.js:abdFileSearch", logic: "전체 폴더에서 이름이 들어간 파일(대소문자 무시). 비우고 조회하면 고른 폴더 목록" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-file-search, label: "조회", type: button, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "aasSearch('file')", file: "admin-asis.js:aasSearch", logic: "입력한 조건을 적용(aasApplied)해 표를 다시 그림" }, backend: null, result: "검색결과 N건 / 총 M건" }
-  - { id: tree-file-folder, label: "폴더 트리 (전체 · 폴더, 파일 수)", type: tree, crud: R, area: "왼쪽 폴더 패널", event: onclick,
-      front: { handler: "aasFolderPick(id|null)", file: "admin-asis.js:aasFolderPick", logic: "폴더를 고르면 그 폴더와 하위 폴더 파일만(aasFolderUnder)" }, backend: null, result: "오른쪽 표 필터" }
-  - { id: btn-file-folder-top, label: "＋ 상위 폴더 (등록 팝업)", type: button, crud: C, area: "폴더 패널 아래", event: onclick,
-      front: { handler: "aasFolderForm(0) → aasFolderSave(0)", file: "admin-asis.js:aasFolderForm", logic: "최상위 폴더 등록. 이름 공백은 지우고 저장" }, backend: null, result: "폴더 트리 갱신" }
-  - { id: btn-file-folder-child, label: "＋ 하위 폴더 (등록 팝업)", type: button, crud: C, area: "폴더 패널 아래", event: onclick,
-      front: { handler: "aasFolderForm(aasFolderSel) → aasFolderSave(id)", file: "admin-asis.js:aasFolderForm", logic: "선택 폴더 아래 등록. 선택이 없으면 안내" }, backend: null, result: "폴더 트리 갱신" }
-  - { id: grid-file, label: "파일 표 (No. · 폴더경로 · 파일명 · 등록일)", type: grid, crud: R, area: "오른쪽 표", event: onclick,
-      front: { handler: "aasFileHtml", file: "admin-asis.js:aasFileHtml", logic: "폴더 · 파일명 조건에 맞는 파일" }, backend: null, result: "파일 목록" }
-  - { id: btn-file-detail, label: "상세 조회 (행)", type: button, crud: R, area: "파일 표 관리 칸", event: onclick,
-      front: { handler: "aasFileDetail(idx)", file: "admin-asis.js:aasFileDetail", logic: "파일명 · 실제파일명 · 파일크기 · 확장자 · 폴더경로 · 업로드일자 · 다운로드URL 팝업" }, backend: null, result: "첨부파일 상세 팝업" }
-  - { id: btn-file-down, label: "⬇ 다운로드 (행 · 상세 팝업)", type: button, crud: R, area: "파일 표 관리 칸", event: onclick,
-      front: { handler: "aasFileDown(idx)", file: "admin-asis.js:aasFileDown", logic: "목업 스텁, 동작 없음" }, backend: null, result: "토스트" }
-  - { id: btn-file-del, label: "삭제 (행)", type: button, crud: D, area: "파일 표 관리 칸", event: onclick,
-      front: { handler: "aasAskDel('file',idx) → aasDel('file',idx)", file: "admin-asis.js:aasAskDel", logic: "삭제 확인 후 지움" }, backend: null, result: "목록 갱신" }
-  - { id: btn-file-upload, label: "⬆ 파일 업로드 (팝업 열기)", type: button, crud: C, area: "표 위 툴바", event: onclick,
-      front: { handler: "aasFileUpload()", file: "admin-asis.js:aasFileUpload", logic: "올릴 폴더(선택 폴더) 안내 + 파일 선택" }, backend: null, result: "업로드 팝업" }
-  - { id: btn-file-upload-save, label: "업로드 (팝업)", type: button, crud: C, area: "업로드 팝업", event: onclick,
-      front: { handler: "aasFileUploadSave(fid)", file: "admin-asis.js:aasFileUploadSave", logic: "파일이 없으면 안내. 목업은 이름 · 크기 · 확장자만 기록" }, backend: null, result: "파일 표 갱신" }
-  - { id: btn-file-save, label: "저장", type: button, crud: U, area: "표 위 툴바", event: onclick,
-      front: { handler: "aasSaveAll('첨부파일')", file: "admin-asis.js:aasSaveAll", logic: "localStorage 저장" }, backend: null, result: "토스트" }
+      front: { handler: "abdFileSearch()", file: "admin-asis-board.js:abdFileSearch", logic: "목록 제목이 '전체 폴더에서 ○○ 검색'으로" }, backend: null, result: "검색 결과" }
+  - { id: btn-file-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: onclick,
+      front: { handler: "aasReset('file')", file: "admin-asis.js:aasReset", logic: "검색어를 비우고 고른 폴더 목록으로" }, backend: null, result: "폴더 목록" }
+  - { id: tree-file-folder, label: "폴더 트리 (전체 · 폴더별 파일 수)", type: tree, crud: R, area: "왼쪽", event: onclick,
+      front: { handler: "abdFdPick(id|null)", file: "admin-asis-board.js:abdFdPick", logic: "폴더를 고르면 그 폴더 파일만(AS-IS). 전체 = 모든 파일. 고르면 검색어는 비움" }, backend: null, result: "파일 목록" }
+  - { id: btn-folder-edit, label: "수정 (폴더)", type: button, crud: N, area: "왼쪽 아래", event: onclick,
+      front: { handler: "abdFdEdit()", file: "admin-asis-board.js:abdFdEdit", logic: "폴더 수정 모드 — [상위추가] [하위추가] [취소] [저장]이 나옴" }, backend: null, result: "폴더 수정 모드" }
+  - { id: btn-folder-add, label: "상위추가 · 하위추가 (폴더 수정 모드)", type: button, crud: C, area: "왼쪽 아래", event: onclick,
+      front: { handler: "abdFdAdd(0) · abdFdAdd(ABD_FD)", file: "admin-asis-board.js:abdFdAdd", logic: "상위추가 = 맨 위 단계, 하위추가 = 고른 폴더 안(안 골랐으면 '하위 폴더를 만들 폴더를 먼저 고르세요.'). 트리에 입력칸이 바로 생김 · 여러 개 가능 · ✕로 추가 취소" }, backend: null, result: "새 폴더 입력칸" }
+  - { id: inp-folder-name, label: "폴더명 (폴더 수정 모드)", type: input, crud: C, area: "폴더 트리", event: oninput,
+      front: { handler: "abdFdName(id,값)", file: "admin-asis-board.js:abdFdName", logic: "새 폴더만. 기존 폴더 이름은 고칠 수 없음" }, backend: null, result: "저장 전 변경" }
+  - { id: btn-folder-save, label: "저장 · 취소 (폴더 수정 모드)", type: button, crud: C, area: "왼쪽 아래", event: onclick,
+      front: { handler: "abdFdSave() · abdFdCancel()", file: "admin-asis-board.js:abdFdSave", logic: "공백을 지우고 저장. 비었으면 '폴더명을 넣어 주세요.', 같은 위치에 같은 이름이면 막음. '저장했습니다. (폴더 N개)'. 추가할 게 없으면 '변경사항이 없습니다.'" }, backend: null, result: "폴더 추가 · 토스트" }
+  - { id: grid-file, label: "파일 목록 (No. · 폴더경로 · 파일명 · 상세조회 · 등록일 · 다운로드)", type: grid, crud: R, area: "오른쪽", event: none,
+      front: { handler: "abdFileHtml", file: "admin-asis-board.js:abdFileHtml", logic: "AS-IS 와 같은 칸. 위에 '파일 목록 · 폴더 경로(또는 검색) · N건'" }, backend: null, result: "파일 목록" }
+  - { id: btn-file-detail, label: "상세조회", type: button, crud: R, area: "파일 목록", event: onclick,
+      front: { handler: "aasFileDetail(순번)", file: "admin-asis.js:aasFileDetail", logic: "파일명 · 실제파일명 · 파일크기 · 확장자 · 폴더경로 · 업로드일자 · 다운로드URL" }, backend: null, result: "상세 팝업" }
+  - { id: btn-file-down, label: "다운로드", type: button, crud: R, area: "파일 목록", event: onclick,
+      front: { handler: "aasFileDown(순번)", file: "admin-asis.js:aasFileDown", logic: "목업 스텁, 동작 없음 — 토스트만" }, backend: null, result: "토스트" }
+  - { id: btn-file-upload, label: "업로드 (팝업 열기)", type: button, crud: N, area: "파일 목록 오른쪽 위", event: onclick,
+      front: { handler: "abdUpload()", file: "admin-asis-board.js:abdUpload", logic: "폴더를 고른 뒤에만 눌림(전체 · 검색 중에는 꺼짐 + '올릴 폴더를 먼저 고르세요')" }, backend: null, result: "업로드 팝업" }
+  - { id: btn-file-upload-save, label: "업로드 (팝업 안, 여러 개)", type: button, crud: C, area: "업로드 팝업", event: onclick,
+      front: { handler: "abdUploadSave()", file: "admin-asis-board.js:abdUploadSave", logic: "파일이 없으면 '업로드할 파일을 선택해 주세요.', 같은 폴더에 같은 이름이 있으면 막고 이름을 보여 줌. 목업은 이름 · 크기만 기록. '저장했습니다. (N개)'" }, backend: null, result: "목록에 추가 · 토스트" }
 
 requirements:
-  - { id: FR-FIL-01, text: "관리자는 폴더 트리에서 폴더를 골라 그 폴더(하위 포함)의 파일을 볼 수 있어야 한다" }
-  - { id: FR-FIL-02, text: "관리자는 파일명으로 첨부파일을 조회할 수 있어야 한다" }
-  - { id: FR-FIL-03, text: "관리자는 상위 폴더와 선택한 폴더의 하위 폴더를 등록할 수 있어야 하며, 폴더 이름의 공백은 지워져야 한다" }
-  - { id: FR-FIL-04, text: "관리자는 선택한 폴더에 파일을 업로드할 수 있어야 한다" }
-  - { id: FR-FIL-05, text: "관리자는 파일 상세(실제파일명 · 크기 · 확장자 · 다운로드URL 등)를 볼 수 있어야 한다" }
-  - { id: FR-FIL-06, text: "관리자는 파일을 다운로드하고 삭제할 수 있어야 한다" }
+  - { id: FR-FILE-01, text: "관리자는 왼쪽 폴더를 골라 그 폴더의 파일(폴더경로 · 파일명 · 등록일)을 볼 수 있어야 하며, 전체를 고르면 모든 파일을 볼 수 있어야 한다" }
+  - { id: FR-FILE-02, text: "관리자는 파일명으로 전체 폴더에서 파일을 찾을 수 있어야 한다" }
+  - { id: FR-FILE-03, text: "관리자는 파일의 상세(실제파일명 · 크기 · 확장자 · 업로드일자 · 다운로드URL)를 보고 내려받을 수 있어야 한다" }
+  - { id: FR-FILE-04, text: "관리자는 폴더를 고른 뒤에만 그 폴더에 파일(여러 개)을 올릴 수 있어야 하며, 같은 폴더에 같은 이름의 파일은 올라가지 않아야 한다" }
+  - { id: FR-FILE-05, text: "관리자는 [수정]에서 상위 · 하위 폴더를 여러 개 추가하고 [저장]할 수 있어야 하며, 폴더명의 공백은 지워져야 하고 같은 위치에 같은 이름은 막혀야 한다" }
+  - { id: FR-FILE-06, text: "이 화면에서는 파일을 지우거나 기존 폴더 이름을 바꿀 수 없어야 한다" }
