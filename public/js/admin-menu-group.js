@@ -163,3 +163,151 @@ function amgBody(grp, inner) {
     + '@media (max-width:900px){.asite-page{padding:16px 12px}.asite-content{padding:4px 12px 16px}.amg-tabs{margin:0 -12px;padding:0 6px}}';
   document.head.appendChild(st);
 })();
+
+// ════ 메뉴 전체 보기 — [2026.12.01 남주] 팝업 → 페이지 ════
+// 레일의 [메뉴 보기] 팝업(admin.js adminOpenMenu)을 덮어 「메뉴 전체 보기」 페이지(키 allmenu)로 엶.
+//   · 조직도(aasOrgHtml)와 같은 트리: 레일 묶음 → 메뉴 → 묶음 안 탭. 꺾쇠로 접고 펴기(aorg-* 스타일 재사용)
+//   · 검색하면 맞는 메뉴 · 탭과 그 상위가 함께 보이고(상위는 흐리게) 맞는 글자는 노란 표시 — 조직도와 같은 방식
+//   · 이름을 누르면 그 메뉴(탭이면 그 탭)로 이동. 이 페이지 탭은 고른 화면으로 바뀜(탭이 쌓이지 않게)
+//   · 이 페이지는 왼쪽 메뉴 목록에는 넣지 않음(레일 묶음이 없는 group '_all')
+var AMG_ALL = { q: '', qOn: '', open: {} };
+function amgAllRows() {
+  var rows = [];
+  AMG_RAIL.forEach(function (rl) {
+    var gs = AMG_GROUPS.filter(function (g) { return g.group === rl.id; });
+    if (!gs.length) return;
+    rows.push({ id: 'r:' + rl.id, lv: 0, name: rl.label, up: [] });
+    gs.forEach(function (g) {
+      var multi = g.tabs.length > 1;
+      rows.push({ id: 'g:' + g.key, lv: 1, name: g.title, icon: g.icon, desc: g.desc || '', up: ['r:' + rl.id], go: g.key, kids: multi });
+      if (multi) g.tabs.forEach(function (k) {
+        var m = amgSubMeta(k);
+        rows.push({ id: 't:' + k, lv: 2, name: m.title, desc: m.desc || '', up: ['r:' + rl.id, 'g:' + g.key], go: g.key, tab: k });
+      });
+    });
+  });
+  return rows;
+}
+function amgAllIsOpen(id) { return id in AMG_ALL.open ? AMG_ALL.open[id] : true; }   // 처음엔 모두 펼침
+function amgAllToggle(id) { AMG_ALL.open[id] = !amgAllIsOpen(id); asiteRender(); }
+function amgAllSetAll(on) { AMG_ALL.open = {}; amgAllRows().forEach(function (r) { AMG_ALL.open[r.id] = on; }); asiteRender(); }
+function amgAllSet(v) { AMG_ALL.q = v; }
+function amgAllSearch() { AMG_ALL.qOn = (AMG_ALL.q || '').trim(); asiteRender(); }
+function amgAllReset() { AMG_ALL.q = ''; AMG_ALL.qOn = ''; asiteRender(); }
+function amgAllGo(key, tab) {
+  if (tab) AMG_TAB[key] = tab;
+  var cur = adminTabs.find(function (t) { return t.id === adminActiveId; });
+  if (!cur || cur.key !== 'allmenu') { adminGo(key); return; }
+  var ex = adminTabs.find(function (t) { return t.key === key; });
+  if (ex) { adminTabs = adminTabs.filter(function (t) { return t !== cur; }); adminActiveId = ex.id; }
+  else cur.key = key;
+  adminCur = key;
+  try { history.replaceState(null, '', '#' + key); } catch (e) {}
+  asiteRender();
+  var m = document.getElementById('asite-main'); if (m) m.scrollTop = 0;
+}
+function amgAllHtml() {
+  var E = typeof admEsc === 'function' ? admEsc : function (v) { return String(v == null ? '' : v); };
+  var all = amgAllRows(), w = AMG_ALL.qOn.toLowerCase();
+  var mark = function (v) {
+    var t = String(v == null ? '' : v), k = w ? t.toLowerCase().indexOf(w) : -1;
+    return k < 0 ? E(t) : E(t.slice(0, k)) + '<mark class="aorg-hit">' + E(t.slice(k, k + w.length)) + '</mark>' + E(t.slice(k + w.length));
+  };
+  var hit = {}, keep = {};
+  if (w) all.forEach(function (r) {
+    if (r.lv > 0 && [r.name, r.desc].some(function (v) { return String(v || '').toLowerCase().indexOf(w) >= 0; })) { hit[r.id] = 1; keep[r.id] = 1; r.up.forEach(function (u) { keep[u] = 1; }); }
+  });
+  var rows = all.filter(function (r) { return w ? keep[r.id] : r.up.every(amgAllIsOpen); });
+  var nHit = Object.keys(hit).length;
+  var body = rows.length ? rows.map(function (r) {
+    var guides = ''; for (var d = 0; d < r.lv; d++) guides += '<span class="aorg-g"></span>';
+    var kid = r.lv === 0 || r.kids, open = w ? true : amgAllIsOpen(r.id);
+    var tog = kid && !w ? '<button class="aorg-tog" onclick="amgAllToggle(\'' + r.id + '\')" title="' + (open ? '접기' : '펼치기') + '"><span class="aorg-chev' + (open ? ' on' : '') + '"></span></button>' : '<span class="aorg-tog aorg-tog-x"></span>';
+    var nm = r.lv === 0 ? '<span class="amg-all-rail">' + mark(r.name) + '</span>'
+      : '<a class="amg-all-link' + (r.lv === 1 ? ' lv1' : '') + '" onclick="amgAllGo(\'' + r.go + '\'' + (r.tab ? ',\'' + r.tab + '\'' : '') + ')" title="눌러서 열기">'
+        + (r.lv === 1 ? '<span class="amg-all-ic">' + r.icon + '</span>' : '') + '<span>' + mark(r.name) + '</span></a>';
+    var where = r.lv === 2 ? '<span class="adm-muted">탭</span>' : r.lv === 1 ? '메뉴' + (r.kids ? ' <span class="adm-muted">(탭 ' + amgGroup(r.go).tabs.length + '개)</span>' : '') : '';
+    return '<tr class="' + (r.lv === 0 ? 'amg-all-r0' : '') + (w && !hit[r.id] ? ' aorg-dim' : '') + '"><td class="aorg-td"><div class="aorg-name">' + guides + tog + nm + '</div></td>'
+      + '<td class="amg-all-desc">' + (r.lv ? mark(r.desc) : '') + '</td><td>' + where + '</td></tr>';
+  }).join('') : '<tr><td colspan="3" class="aas-empty">조건에 맞는 메뉴가 없습니다.</td></tr>';
+  var nMenu = all.filter(function (r) { return r.lv > 0; }).length;
+  var search = '<div class="aas-searchbox"><div class="aas-sf"><label>메뉴</label>'
+    + '<input class="adm-search aorg-q" placeholder="메뉴명 · 탭 이름 · 설명" value="' + E(AMG_ALL.q) + '" oninput="amgAllSet(this.value)" onkeydown="if(event.key===\'Enter\')amgAllSearch()"></div>'
+    + '<div class="aas-sbtns"><button class="adm-btn" onclick="amgAllReset()">초기화</button><button class="adm-btn pri" onclick="amgAllSearch()">조회</button></div></div>';
+  var bar = '<div class="adm-toolbar aas-bar"><span class="aas-cnt">' + (w ? '검색결과 <b>' + nHit + '</b>건 <span class="adm-muted">/ 메뉴 · 탭 ' + nMenu + '개 · 상위는 흐리게</span>' : '메뉴 <b>' + AMG_GROUPS.length + '</b>개 · 탭 포함 <b>' + nMenu + '</b>개') + '</span>'
+    + (w ? '' : '<span class="aas-sp"></span><button class="adm-btn sm" onclick="amgAllSetAll(true)">모두 펼치기</button><button class="adm-btn sm" onclick="amgAllSetAll(false)">모두 접기</button>') + '</div>';
+  return search + bar
+    + '<table class="adm-table aas-table aorg-table amg-all-table"><colgroup><col style="width:34%"><col><col style="width:130px"></colgroup>'
+    + '<thead><tr><th>메뉴</th><th>설명</th><th>구분</th></tr></thead><tbody>' + body + '</tbody></table>'
+    + '<div class="adm-note">※ 메뉴나 탭 이름을 누르면 그 화면으로 이동합니다. 검색하면 맞는 메뉴 · 탭과 그 상위가 함께 보입니다.</div>';
+}
+(function amgAllInstall() {
+  if (typeof ADMIN_SECTIONS === 'undefined' || typeof admSectionBody !== 'function') return;
+  ADMIN_SECTIONS.push({ key: 'allmenu', icon: '☰', title: '메뉴 전체 보기', group: '_all', desc: '관리자 메뉴와 메뉴 안 탭을 한눈에 보고, 찾아서 바로 이동합니다.' });
+  var before = admSectionBody;
+  admSectionBody = function (key) {
+    setTimeout(function () { var b = document.querySelector('.asite-menuview'); if (b) b.classList.toggle('on', adminCur === 'allmenu'); }, 0);
+    return key === 'allmenu' ? amgAllHtml() : before(key);
+  };
+  adminOpenMenu = function () { adminGo('allmenu'); };   // 레일 버튼 · 탭 줄 [＋] 모두 이 페이지로
+  var b = document.querySelector('.asite-menuview');
+  if (b) { b.title = '메뉴 전체 보기'; var t = b.querySelector('.mv-t'); if (t) t.textContent = '메뉴 전체 보기'; }
+  if (!document.getElementById('amg-all-style')) {
+    var st = document.createElement('style'); st.id = 'amg-all-style';
+    st.textContent = '.amg-all-table td{vertical-align:middle}.amg-all-r0 td{background:#f8fafc}.amg-all-rail{font-weight:900;color:#334155;font-size:13.5px}'
+      + '.amg-all-link{cursor:pointer;color:#0f172a;display:inline-flex;align-items:center;gap:8px}.amg-all-link.lv1{font-weight:800}.amg-all-link:hover{color:var(--sk-blue,#2563eb);text-decoration:underline}'
+      + '.amg-all-ic{font-size:15px;width:20px;text-align:center}.amg-all-desc{color:#475569;white-space:normal!important}'
+      + '.asite-menuview.on{border-color:var(--sk-blue,#2563eb);color:var(--sk-blue,#2563eb);background:var(--sk-blue-soft,#eaf2fe)}';
+    document.head.appendChild(st);
+  }
+})();
+
+// ════ 왼쪽 메뉴 아코디언 — [2026.12.01 남주] AS-IS 처럼 ════
+// AS-IS base-front layout/Left.vue → DrawerListItem.vue: v-list-group(대분류를 누르면 하위가 펼쳐짐)을 expand 없는 v-list 로 감싸
+// 한 번에 하나만 펼쳐짐. → 목업도 레일 묶음(대분류)을 누르면 그 메뉴(중분류)가 펼쳐지고 다른 묶음은 접힘.
+//   · 처음 · 다른 묶음의 메뉴로 이동하면 그 메뉴가 있는 묶음이 펼쳐짐. 펼친 묶음을 다시 누르면 접힘
+//   · 레일을 아이콘으로 접은 상태(asite-min)에서는 묶음 이름이 안 보이므로 모든 메뉴 아이콘을 그대로 보여 줌
+//   · admin.js asiteRender 는 고치지 않고, 그린 뒤 왼쪽 메뉴(#asite-nav)만 다시 그림
+var AMG_NAV_OPEN = null;      // 펼친 레일 묶음 id ('' = 모두 접음)
+var AMG_NAV_CUR = null;       // 마지막으로 그린 화면 — 화면이 바뀌면 그 묶음을 펼침
+function amgNavToggle(id) { AMG_NAV_OPEN = AMG_NAV_OPEN === id ? '' : id; amgNavRender(); }
+function amgNavRender() {
+  var nav = document.getElementById('asite-nav'); if (!nav || typeof ADMIN_GROUPS === 'undefined') return;
+  var E = typeof admEsc === 'function' ? admEsc : function (v) { return String(v == null ? '' : v); };
+  var curSec = ADMIN_SECTIONS.find(function (s) { return s.key === adminCur; });
+  var curGrp = curSec ? admGroupOf(curSec) : '';
+  if (AMG_NAV_OPEN === null || AMG_NAV_CUR !== adminCur) {
+    if (ADMIN_GROUPS.some(function (g) { return g.id === curGrp; })) AMG_NAV_OPEN = curGrp;
+    else if (AMG_NAV_OPEN === null) AMG_NAV_OPEN = '';
+    AMG_NAV_CUR = adminCur;
+  }
+  nav.innerHTML = ADMIN_GROUPS.map(function (g) {
+    var items = ADMIN_SECTIONS.filter(function (s) { return admGroupOf(s) === g.id; });
+    if (!items.length) return '';
+    var open = AMG_NAV_OPEN === g.id, has = g.id === curGrp;
+    return '<div class="amg-nav-g' + (open ? ' open' : '') + '">'
+      + '<button class="amg-nav-h' + (has ? ' has' : '') + '" onclick="amgNavToggle(\'' + g.id + '\')" aria-expanded="' + open + '">'
+      + '<span class="amg-nav-ht">' + E(g.label) + '</span><span class="amg-nav-n">' + items.length + '</span><span class="amg-nav-chev"></span></button>'
+      + '<div class="amg-nav-items">' + items.map(function (s) {
+        return '<button class="asite-navi' + (s.key === adminCur ? ' on' : '') + '" onclick="adminGo(\'' + s.key + '\')" title="' + E(s.desc || '') + '">'
+          + '<span class="asite-navi-ic">' + s.icon + '</span><span class="asite-navi-t">' + s.title + '</span></button>';
+      }).join('') + '</div></div>';
+  }).join('');
+}
+(function amgNavInstall() {
+  if (typeof asiteRender !== 'function') return;
+  var before = asiteRender;
+  asiteRender = function () { before.apply(this, arguments); amgNavRender(); };
+  if (!document.getElementById('amg-nav-style')) {
+    var st = document.createElement('style'); st.id = 'amg-nav-style';
+    st.textContent = '.amg-nav-g{margin-bottom:2px}'
+      + '.amg-nav-h{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;border-radius:9px;padding:10px 11px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:900;color:#475569;text-align:left}'
+      + '.amg-nav-h:hover{background:#e4e9f2;color:#0f172a}.amg-nav-h.has .amg-nav-ht{color:var(--sk-blue-deep,#1d4ed8)}'
+      + '.amg-nav-ht{flex:1}.amg-nav-n{font-size:11.5px;font-weight:800;color:#94a3b8;background:#eef2f7;border-radius:999px;padding:1px 8px}'
+      + '.amg-nav-chev{width:7px;height:7px;border-right:2px solid #64748b;border-bottom:2px solid #64748b;transform:rotate(45deg) translateY(-2px);transition:transform .15s}'
+      + '.amg-nav-g.open .amg-nav-chev{transform:rotate(-135deg) translateY(-1px)}'
+      + '.amg-nav-items{display:none;padding:2px 0 6px 8px}.amg-nav-g.open .amg-nav-items{display:flex;flex-direction:column;gap:2px}'
+      + 'body.asite-min .amg-nav-h{display:none}body.asite-min .amg-nav-items{display:flex!important;flex-direction:column;gap:2px;padding:0}';
+    document.head.appendChild(st);
+  }
+})();
