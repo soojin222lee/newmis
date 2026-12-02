@@ -5,6 +5,7 @@
 # [2026.12.02 남주] UI/UX 개편 — 구분(서비스) 없앰(서비스 통일) · 수신자 고르기 팝업(구성원 검색 여러 명 / 권한 그룹 트리 + 그룹 안 사람) ·
 #   권한 그룹은 권한 관리의 실제 목록(AAR.roles)을 id 로 이음 · 하는 일 없던 [저장] 없앰 · 제목 누르면 수정 · 템플릿은 제목으로 ·
 #   수신자 · 업무키 한 칸(1366 에 들어가게) · 업무키는 수신자를 비운 메일링에서만(AS-IS) · 저장 필수는 제목만, 템플릿 · 수신자는 [전송] 때 검사
+# [2026.12.02 남주] 메일링 코드 추가 — 업무 프로그램이 메일링을 찾는 고정 코드(필수 · 겹침 불가 · 저장 뒤 잠금). AS-IS 는 제목 앞부분으로 찾아 제목을 바꾸면 메일이 안 나감
 
 screen:
   id: s-admin-mailing
@@ -26,26 +27,32 @@ screen:
     발송형식은 AS-IS 선택지(이벤트 수신 시 · 수동)만 — 코드에만 남은 '예약(발송주기 팝업)'은 선택지에 없어 뺌.
     AS-IS '발송기능' 칸의 [전송]은 오른쪽 고정 '관리' 칸으로 옮김. AS-IS 수신자유형상세 · 수신자 · 업무키 세 칸은 표에서 '수신자 · 업무키' 한 칸
     (업무키는 수신자가 빈 줄에서만 쓰므로 둘 중 하나만 보임). 수신자유형 '사용자 그룹'은 쓰지 않아 뺌(개인 · 권한 그룹).
+  backend_change: >
+    [백엔드 변경 필요 — 개발 협의 전] AS-IS 업무 코드는 메일링을 제목 앞부분으로 찾는다(MailAdapterLogic.processMailId(mailTitle…) →
+    mailingFeignClient.findByTitleStartsWith, 예: ExecutionBudgetLogic "무상AS 프로젝트 관련 변경사항 안내"). 관리자가 제목을 바꾸면 못 찾아
+    메일이 조용히 안 나간다. 메일링 ID 는 서버(개발 · 검증 · 운영)마다 달라질 수 있어 코드에 적기 어렵다 → 메일링 코드(code)로 찾게 바꾸자는 제안.
   data_model: >
-    메일링 { id(ML-n) · title · event · rcvType(개인|권한 그룹) · rcvRole(권한 그룹 id, AAR.roles) · rcv(사번 쉼표 — 개인이면 받는 사람,
+    메일링 { id(ML-n) · code(메일링 코드) · title · event · rcvType(개인|권한 그룹) · rcvRole(권한 그룹 id, AAR.roles) · rcv(사번 쉼표 — 개인이면 받는 사람,
     권한 그룹이면 그 그룹 안에서 고른 사람, 비우면 그룹 전체) · key(업무키) · tpl(템플릿 id) · page(화면 이름) · send }.
-    예전 저장분(svc · rcvDetail=권한 그룹 이름)은 amsFix 가 처음 그릴 때 id 로 바꾸고 svc 를 지움.
+    예전 저장분(svc · rcvDetail=권한 그룹 이름)은 amsFix 가 처음 그릴 때 id 로 바꾸고 svc 를 지움. 코드가 없으면 기본 데이터의 코드, 없으면 MAILING_번호.
 
 elements:
-  - { id: inp-mailing-title, label: 제목, type: input, crud: R, area: "조회 조건", event: oninput,
-      front: { handler: "amsSet('mailing','title',값) · Enter=amsSearch('mailing')", file: "admin-asis-mail.js:amsSet", logic: "제목에 들어간 글자로 찾음. [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
+  - { id: inp-mailing-title, label: "제목 · 메일링 코드", type: input, crud: R, area: "조회 조건", event: oninput,
+      front: { handler: "amsSet('mailing','title',값) · Enter=amsSearch('mailing')", file: "admin-asis-mail.js:amsSet", logic: "제목 또는 메일링 코드에 들어간 글자로 찾음. [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
   - { id: sel-mailing-send-filter, label: "발송형식 (전체 · 이벤트 수신 시 · 수동)", type: select, crud: R, area: "조회 조건", event: onchange,
       front: { handler: "amsSet('mailing','send',값)", file: "admin-asis-mail.js:amsSet", logic: "구분(서비스) 조회를 빼면서 넣음(목업 추가). [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-mailing-reset, label: 초기화, type: button, crud: N, area: "조회 조건", event: onclick,
       front: { handler: "amsReset('mailing')", file: "admin-asis-mail.js:amsReset", logic: "조건 비움" }, backend: null, result: 전체 목록 }
   - { id: btn-mailing-search, label: 조회, type: button, crud: R, area: "조회 조건", event: onclick,
       front: { handler: "amsSearch('mailing')", file: "admin-asis-mail.js:amsSearch", logic: "조건 적용 후 다시 그림" }, backend: null, result: "검색결과 N건 / 총 M건" }
-  - { id: grid-mailing, label: "메일링 표 (메일링ID · 제목 · 연결 이벤트 · 수신자 · 업무키 · 템플릿 · 연결화면 · 발송형식 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
+  - { id: grid-mailing, label: "메일링 표 (메일링ID · 제목 · 메일링 코드 · 연결 이벤트 · 수신자 · 업무키 · 템플릿 · 연결화면 · 발송형식 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
       front: { handler: "amsMailingHtml · amsRcvCell", file: "admin-asis-mail.js:amsMailingHtml", logic: "수신자 · 업무키 칸: 개인 = '개인 이름, 이름 외 N명' / 권한 그룹 = 그룹 이름 배지 + '전체' 또는 고른 사람 / 수신자가 비면 '업무키 코드', 둘 다 비면 '미지정'(빨강). 템플릿은 제목(ID는 툴팁), 긴 제목 · 템플릿 · 연결화면은 말줄임 + 툴팁. 1366 화면에서 가로 스크롤 없음. 관리 칸은 오른쪽 고정" }, backend: null, result: 메일링 목록 }
   - { id: link-mailing-title, label: "제목 (눌러서 수정 팝업 열기)", type: link, crud: N, area: 본문 표, event: onclick,
       front: { handler: "amsMailingForm(idx)", file: "admin-asis-mail.js:amsMailingForm", logic: "[수정]과 같은 팝업을 엶" }, backend: null, result: 수정 팝업 }
   - { id: btn-mailing-add, label: "＋ 메일링 등록 (팝업 열기)", type: button, crud: C, area: "표 위 툴바", event: onclick,
       front: { handler: "amsMailingForm(null)", file: "admin-asis-mail.js:amsMailingForm", logic: "입력: 제목(필수) · 발송형식 · 연결 이벤트 · 템플릿(제목으로 고름) · 연결화면 · 받는 사람(수신자유형 · 수신자) · 업무키. 입력값은 AMS_FD 에 담겨 수신자 고르기 팝업을 다녀와도 남음" }, backend: null, result: 등록 팝업 }
+  - { id: inp-mailing-code, label: "메일링 코드 (필수 · 저장 뒤 잠금)", type: input, crud: C, area: "등록/수정 팝업", event: oninput,
+      front: { handler: "amsCodeIn(this)", file: "admin-asis-mail.js:amsCodeIn", logic: "영문 대문자 · 숫자 · _ 만(소문자는 대문자로, 띄어쓰기 · - 는 _ 로). 저장 검사(amsMailingSave): 비면 '메일링 코드를 입력해 주세요.' · 형식 · 겹치면 '이미 있는 메일링 코드입니다'. 수정 팝업에서는 막힘('저장된 코드는 고칠 수 없습니다'). 표에서는 제목 아래 작은 글씨" }, backend: "백엔드 변경 필요 — 업무 코드가 이 코드로 메일링을 찾게(backend_change)", result: 입력값 }
   - { id: btn-mailing-rcvtype, label: "수신자유형 (개인 · 권한 그룹 버튼)", type: toggle, crud: N, area: "등록/수정 팝업", event: onclick,
       front: { handler: "amsFdType(유형)", file: "admin-asis-mail.js:amsFdType", logic: "AS-IS onChangeReceiverType 처럼 바꾸면 고른 권한 그룹 · 수신자를 비움" }, backend: null, result: 수신자 고르기 칸 바뀜 }
   - { id: btn-mailing-member-pop, label: "구성원 검색 (개인 수신자 고르기 팝업 열기)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
@@ -86,4 +93,5 @@ requirements:
   - { id: FR-MLS-06, text: "업무키는 수신자를 비워 둔 메일링에서만 입력할 수 있어야 한다" }
   - { id: FR-MLS-07, text: "발송형식이 '이벤트 수신 시'면 연결 이벤트가 생길 때 자동 발송되고, '수동'이면 관리자가 [전송]으로 보낼 수 있어야 한다" }
   - { id: FR-MLS-08, text: "[전송] 전에는 템플릿 · 수신자를 검사하고, 수신자와 템플릿을 보여 주며 확인을 받아야 한다" }
+  - { id: FR-MLS-10, text: "메일링마다 겹치지 않는 메일링 코드가 있어야 하고, 저장 뒤에는 고칠 수 없어야 한다(업무 프로그램이 이 코드로 메일링을 찾음)" }
   - { id: FR-MLS-09, text: "권한 그룹 이름을 바꿔도 메일링의 수신자 연결이 끊기지 않아야 한다" }
