@@ -1,0 +1,83 @@
+# rawdata: 관리자 > 코드 · 단가 관리 > [P단가] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.12.02 남주] AS-IS 표준노무비 관리를 옮김 — 연도별 단가표 · [수정] 표에서 바로 고침 + [저장] · [확정] · [다음 연도 등록](인상률 7%) · 역할 칸 없앰
+
+screen:
+  id: s-admin-price
+  name: P단가
+  menu_path: "관리자 > 코드 · 단가 관리 > [P단가] 탭"
+  route: "/admin.html#base (옛 주소 #price 로 와도 이 탭으로 열림)"
+  entry: "adminGo('base') → amgTab('base','price') → amgBody → admSectionBody('price') → aprHtml"
+  data_source: "관리자 직접 관리 (AS-IS 표준노무비 관리)"
+  asis_source: "base-front src/views/admin/unitPrice/UnitPriceManagement.vue (표준노무비 관리) · SelectUnitPricePopup.vue (표준노무비 선택)"
+  backend_source: "its-biz-project-master — 인건비 계산 때 UnitPriceProxy.get(날짜, 등급)으로 단가를 꺼냄. 단가표 원본 클래스는 외부 라이브러리라 이 저장소에 없음"
+  source_files:
+    - public/js/admin-asis-price.js  # P단가 화면(aprHtml) · 수정 모드 · 확정 · 다음 연도 등록 팝업 · 전용 CSS(.apr-*) — admin.js 의 P단가 표를 admSectionBody 데코레이터로 덮음
+    - public/js/admin.js             # 처음 데이터(ADM_DEFAULTS.price 월 표준단가)를 2026년 인건비로 보고 나눠 씀 — 수정하지 않음
+    - public/js/admin-menu-group.js  # 코드 · 단가 관리 묶음 · 탭(amgTab)
+    - public/admin.html              # admin-asis-price.js 로드(admin-asis-acct.js 다음, admin-menu-group.js 앞)
+  purpose: >
+    인건비 계산의 기준인 연도별 표준노무비 단가표(구분 P0~P10별 직접비 · 간접비 · IB)를 관리한다.
+    인건비를 계산할 때 그 날짜가 든 적용기간의 단가표에서, 사람의 PR등급(없으면 총경력 연차 코드)에 맞는 구분 줄을 꺼내 쓴다.
+  usage_in_backend:
+    direct: "직접비(standardUnitPrice) → 투입계획 금액 계산"
+    indirect: "간접비(indirectPrimeCost) → 실행예산 인건비의 간접비 — 실행예산에 값으로 저장됨"
+    grade: "planDetail.getPrGrd(), 없으면 getTotCrrAnhdCd()"
+  asis_diff: >
+    AS-IS 와 같은 칸(구분 · 인건비(월단가) · 직접비 · 간접비 · IB(인센티브) · 급여단가)과 머리(확정/임시 · 적용기간 · 확정일자 · 확정자).
+    목업의 행별 등록 · 수정 · 삭제 표와 '역할' 칸은 없앰(AS-IS · 백엔드 모두 P레벨 → 역할 짝이 없음).
+    연도 고르면 바로 바뀜(AS-IS 는 [검색]). [완료] → [저장]. 임시 → 확정은 [확정] 버튼 따로. 전년 대비 % 칸 추가.
+  asis_check:
+    bugs_not_copied:
+      - "등록 팝업의 인건비(reflectUnitPrice) = 직접비 + 간접비를 문자열로 붙임(예: '7000000' + '300000') — 목업은 숫자로 더함"
+      - "등록 팝업에서 '확정'을 고르면 인상률 칸이 꺼지는데 값은 그대로 적용됨 — 목업은 늘 고칠 수 있음"
+      - "적용기간 끝을 2월 28일로 고정 — 목업은 2월 말일(윤년 29일)"
+      - "확정자에 마지막 수정자(audit.modifiedBy)를 보여 줌 — 목업은 [확정]을 누른 사람"
+    to_confirm: "실제 단가표 구분 코드가 P0~P10 뿐인지 — AS-IS 다른 팝업에 P1B · P1P 를 거르는 코드가 있음(뜻은 소스에 없음)"
+    edit_after_confirm: "AS-IS 처럼 확정 뒤에도 고칠 수 있음. 다만 이미 만든 실행예산은 간접비를 값으로 저장해 두어 옛 단가로 남으므로, 확정된 표를 [수정]할 때 확인창으로 알림(제 해석)"
+
+elements:
+  - { id: sel-price-year, label: "적용연도 (연도 · 적용 중 · 임시 표시)", type: select, crud: R, area: "맨 위", event: onchange,
+      front: { handler: "aprPick(값)", file: "admin-asis-price.js:aprPick", logic: "고르면 바로 그 연도 단가표로 바뀜. 처음엔 오늘이 든 적용기간의 연도(적용 중). 수정 중에는 꺼짐" }, backend: null, result: "그 연도 단가표" }
+  - { id: txt-price-head, label: "단가표 머리 (연도 · 확정/임시 · 적용 중 · 적용기간 · 확정일자 · 확정자)", type: text, crud: R, area: "단가표 위", event: none,
+      front: { handler: "aprHtml", file: "admin-asis-price.js:aprHtml", logic: "확정은 초록, 임시는 주황 표시. 오늘이 든 단가표에 '적용 중'. 확정자는 사번 + 이름" }, backend: null, result: "단가표 정보" }
+  - { id: grid-price, label: "단가표 (구분 · 인건비(월단가) · 직접비 · 간접비 · IB(인센티브) · 급여단가 · 전년 대비)", type: grid, crud: R, area: "가운데", event: none,
+      front: { handler: "aprHtml", file: "admin-asis-price.js:aprHtml", logic: "P10 → P0 순. 인건비 = 직접비 + 간접비(자동). 전년 대비 = 앞 연도 같은 구분의 인건비와 비교(오르면 주황, 내리면 파랑)" }, backend: null, result: "구분별 단가" }
+  - { id: btn-price-new, label: "다음 연도 등록 (팝업 열기)", type: button, crud: N, area: "단가표 위 툴바", event: onclick,
+      front: { handler: "aprNewOpen()", file: "admin-asis-price.js:aprNewOpen", logic: "등록 팝업을 엶. 적용연도 = 마지막 연도 + 1(고칠 수 없음), 적용기간 = 마지막 단가표 끝 다음 날 ~ 다음 해 2월 말일, 상태 임시, 인상률 7" }, backend: null, result: "등록 팝업" }
+  - { id: btn-price-confirm, label: "확정 (임시 단가표만)", type: button, crud: U, area: "단가표 위 툴바", event: onclick,
+      front: { handler: "aprConfirm() → aprConfirmDo()", file: "admin-asis-price.js:aprConfirmDo", logic: "확인창 뒤 확정. 확정일자 = 오늘, 확정자 = 누른 사람. 확정된 단가표에는 버튼이 없음" }, backend: null, result: "토스트 · 확정 표시" }
+  - { id: btn-price-edit, label: "수정 (단가표 위)", type: button, crud: N, area: "단가표 위 툴바", event: onclick,
+      front: { handler: "aprEdit() → aprEditDo()", file: "admin-asis-price.js:aprEdit", logic: "확정된 단가표면 먼저 확인창(저장 뒤 그 기간 인건비 계산은 새 단가, 이미 만든 실행예산은 옛 단가로 남음 — 제 해석). 수정 모드: 직접비 · 간접비 · IB · 적용기간이 입력칸, 툴바는 '수정 중 · 바뀐 것 N건 · [취소] [저장]'" }, backend: null, result: "수정 모드" }
+  - { id: inp-price-amount, label: "직접비 · 간접비 · IB 입력 (수정 모드)", type: input, crud: U, area: "단가표 (수정 모드)", event: oninput,
+      front: { handler: "aprEdSet(구분,칸,this) · onblur=aprEdBlur", file: "admin-asis-price.js:aprEdSet", logic: "숫자만 받음, 칸을 나가면 천 단위 쉼표. 칠 때마다 인건비 · 전년 대비 · 바뀐 건수가 바로 바뀜. 고친 칸 노란 바탕" }, backend: null, result: "저장 전 변경" }
+  - { id: inp-price-period, label: "적용기간 시작 · 끝 (수정 모드)", type: input, crud: U, area: "단가표 머리 (수정 모드)", event: onchange,
+      front: { handler: "aprEdPeriod('from'|'to',값)", file: "admin-asis-price.js:aprEdPeriod", logic: "날짜 고르기. 저장 때 aprPeriodErr 로 검사 — 시작 ≤ 끝, 앞 연도 끝보다 뒤, 뒤 연도 시작보다 앞(날짜로 단가표가 하나만 찾아지게)" }, backend: null, result: "저장 전 변경" }
+  - { id: btn-price-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "수정 중 줄", event: onclick,
+      front: { handler: "aprEdCancel()", file: "admin-asis-price.js:aprEdCancel", logic: "저장하지 않은 변경을 모두 버리고 보기 모드로" }, backend: null, result: "보기 모드" }
+  - { id: btn-price-ed-save, label: "저장 (수정 모드)", type: button, crud: U, area: "수정 중 줄", event: onclick,
+      front: { handler: "aprEdSave()", file: "admin-asis-price.js:aprEdSave", logic: "검사: 금액 빈칸 안 됨 · 적용기간 규칙. 틀리면 칸 아래 빨간 안내 + '입력 내용을 확인해 주세요.'. 바뀐 게 없으면 '바뀐 내용이 없습니다.'. 저장하면 'N년 단가표를 저장했습니다. (N건)'. AS-IS [완료]" }, backend: null, result: "토스트 · 보기 모드" }
+  - { id: txt-price-ed-count, label: "바뀐 것 N건 (수정 모드)", type: text, crud: N, area: "수정 중 줄", event: none,
+      front: { handler: "aprDirty()", file: "admin-asis-price.js:aprDirty", logic: "금액이 바뀐 구분 줄 수 + 적용기간이 바뀌었으면 1" }, backend: null, result: "건수" }
+  - { id: inp-price-new-period, label: "적용기간 (등록 팝업)", type: input, crud: C, area: "등록 팝업", event: onchange,
+      front: { handler: "aprNewSet('from'|'to',값)", file: "admin-asis-price.js:aprNewSet", logic: "기본 3/1 ~ 다음 해 2월 말일(윤년 29일). 앞 연도 끝보다 뒤여야 함" }, backend: null, result: "팝업 입력값" }
+  - { id: rdo-price-new-status, label: "상태 임시 / 확정 (등록 팝업)", type: radio, crud: C, area: "등록 팝업", event: onclick,
+      front: { handler: "aprNewSet('confirmed',true|false)", file: "admin-asis-price.js:aprNewSet", logic: "기본 임시. 확정으로 등록하면 확정일자 오늘 · 확정자 누른 사람" }, backend: null, result: "팝업 입력값" }
+  - { id: inp-price-new-rate, label: "인상률 % (등록 팝업)", type: input, crud: C, area: "등록 팝업", event: oninput,
+      front: { handler: "aprNewRate(값)", file: "admin-asis-price.js:aprNewRate", logic: "기본 7(현업 확인). 칠 때마다 미리 보기 표가 바뀜. 0 ~ 100 숫자. AS-IS 와 달리 확정을 골라도 꺼지지 않음" }, backend: null, result: "미리 보기 갱신" }
+  - { id: grid-price-new-preview, label: "새 단가 미리 보기 (구분 · 전년 인건비 · 새 인건비 · 직접비 · 간접비)", type: grid, crud: R, area: "등록 팝업", event: none,
+      front: { handler: "aprNewRows", file: "admin-asis-price.js:aprNewRows", logic: "앞 연도 직접비 · 간접비 × (1 + 인상률/100), 원 단위 반올림. IB · 급여단가는 그대로 옮김" }, backend: null, result: "새 단가" }
+  - { id: btn-price-new-save, label: "등록 (등록 팝업)", type: button, crud: C, area: "등록 팝업 아래", event: onclick,
+      front: { handler: "aprNewSave()", file: "admin-asis-price.js:aprNewSave", logic: "적용기간 · 인상률 검사, 틀리면 칸 아래 안내. 통과하면 새 연도 단가표를 만들고 그 연도로 이동, 'N년 단가표를 등록했습니다. (임시|확정)'" }, backend: null, result: "새 단가표 · 토스트" }
+  - { id: btn-price-new-cancel, label: "취소 · ✕ (등록 팝업 닫기)", type: button, crud: N, area: "등록 팝업", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "등록하지 않고 닫음" }, backend: null, result: "팝업 닫힘" }
+
+requirements:
+  - { id: FR-PRC-01, text: "관리자는 적용연도를 골라 그 연도 단가표(구분별 인건비 · 직접비 · 간접비 · IB · 급여단가)와 적용기간 · 확정 여부 · 확정일자 · 확정자를 볼 수 있어야 한다" }
+  - { id: FR-PRC-02, text: "인건비(월단가)는 직접비 + 간접비로 자동 계산되어야 하며, 앞 연도 대비 증감률이 보여야 한다" }
+  - { id: FR-PRC-03, text: "관리자는 [수정] 뒤 직접비 · 간접비 · IB 와 적용기간을 표에서 바로 고치고 [저장] 한 번으로 반영하거나 [취소]로 버릴 수 있어야 한다" }
+  - { id: FR-PRC-04, text: "확정된 단가표를 수정하려 할 때는 이미 만든 실행예산에 영향이 없다는 점(옛 단가로 남음)을 확인창으로 알려야 한다" }
+  - { id: FR-PRC-05, text: "관리자는 임시 단가표를 [확정]할 수 있어야 하며, 확정일자와 확정한 사람이 남아야 한다" }
+  - { id: FR-PRC-06, text: "관리자는 마지막 연도의 다음 해 단가표를 앞 연도 단가 × 인상률(기본 7%)로 등록할 수 있어야 하며, 등록 전에 새 단가를 미리 볼 수 있어야 한다" }
+  - { id: FR-PRC-07, text: "적용기간은 시작이 끝보다 앞이어야 하고 다른 연도 적용기간과 겹칠 수 없어야 한다 — 틀리면 칸 아래 안내가 보이고 저장되지 않아야 한다" }
+  - { id: FR-PRC-08, text: "적용기간 기본값은 3월 1일 ~ 다음 해 2월 말일(윤년이면 29일)이어야 한다" }
