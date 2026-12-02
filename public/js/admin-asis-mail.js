@@ -543,7 +543,8 @@ function amsTplOpenMailing(i) {
 // AS-IS 발송이력(postbox/SendHistory.vue · popup/SendHistoryViewPopup.vue) 기준 + 목업의 성공 · 실패 · 재발송 유지
 //   · 조회: 제목(메일 제목 · 메일링 제목 · 메일링 코드) · 발송일 기간(처음 어제~오늘, AS-IS initDate) · 빠른 기간(오늘 · 7일 · 30일) · 상태 → [조회]
 //     [초기화]는 처음 기간(어제~오늘)으로(AS-IS 는 기간까지 비워 전체 기간이 됨)
-//   · 칸: 발송일시 · 메일링(제목 + 코드) · 제목(누르면 보낸 메일 보기) · 수신자(이름 외 N명) · 상태(실패면 사유) · 재발송
+//   · 칸: 발송일시 · 메일링(제목 + 코드) · 제목(누르면 보낸 메일 보기) · 수신자(이름 외 N명) · 상태 · 재발송
+//   · [2026.12.02 남주] 실패 사유를 화면에서 모두 뺌(상태 칸 · 보낸 메일 보기 · 재발송 확인창 · 실패 전체 재발송의 '주소 오류 빼기') — 성공 / 실패만
 //     AS-IS 등록일자 · 발송일시는 같은 값(audit.createdDateTime)이라 하나만. 채널 칸은 메일 관리라 뺌. 100건씩 페이지(AS-IS paging.size)
 //   · 보낸 메일 보기: 제목 · 발송일시 · 메일링 · 상태 · 수신자 전체 + 내용(서식 그대로, AS-IS Viewer)
 //   · 요약 카드는 조회 결과 기준, 누르면 그 상태만. 재발송은 확인 후 새 발송 기록을 만들고 원래 실패 줄은 '재발송함'으로 남김(이력 보존)
@@ -629,8 +630,7 @@ function amhHtml() {
     return '<button class="amh-card' + (q.status === st ? ' on' : '') + '" onclick="amhCard(\'' + st + '\')"><span>' + label + '</span><b class="' + cls + '">' + n + '</b>건</button>';
   };
   var body = view.length ? view.map(function (h) {
-    var st = h.status === '성공' ? '<span class="adm-pill green">성공</span>' : '<span class="adm-pill red">실패</span>'
-      + '<div class="amh-reason" title="' + amsE(h.reason) + '">' + amsE(h.reason) + '</div>';
+    var st = h.status === '성공' ? '<span class="adm-pill green">성공</span>' : '<span class="adm-pill red">실패</span>';   // [2026.12.02 남주] 상태 칸의 실패 사유 뺌
     if (h.resentOf) st += '<div class="adm-muted amh-sub">' + amsE(h.resentOf) + ' 재발송</div>';
     var act = h.status !== '실패' ? '<span class="adm-muted">-</span>'
       : h.resentTo ? '<span class="adm-muted amh-sub">재발송함<br>' + amsE(h.resentTo) + '</span>'
@@ -665,7 +665,7 @@ function amhView(id) {
   var chips = (h.rcv || []).map(function (r) { return '<span class="ams-chip" style="padding-right:10px">' + amsE(r.name) + ' <span class="adm-muted">' + amsE(r.emp) + '</span></span>'; }).join('');
   admModal('<div class="adm-modal wide amh-view"><div class="adm-modal-head"><b>보낸 메일 보기</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="amh-v-body"><div class="amh-v-title">' + amsE(h.title) + '</div>'
-    + '<table class="amh-v-meta"><tr><th>발송일시</th><td class="adm-code">' + amsE(h.dt) + '</td><th>상태</th><td>' + (h.status === '성공' ? '<span class="adm-pill green">성공</span>' : '<span class="adm-pill red">실패</span> <span class="amh-reason-in">' + amsE(h.reason) + '</span>') + (h.resentTo ? ' <span class="adm-muted">· ' + amsE(h.resentTo) + ' 로 재발송함</span>' : '') + (h.resentOf ? ' <span class="adm-muted">· ' + amsE(h.resentOf) + ' 재발송</span>' : '') + '</td></tr>'
+    + '<table class="amh-v-meta"><tr><th>발송일시</th><td class="adm-code">' + amsE(h.dt) + '</td><th>상태</th><td>' + (h.status === '성공' ? '<span class="adm-pill green">성공</span>' : '<span class="adm-pill red">실패</span>') + (h.resentTo ? ' <span class="adm-muted">· ' + amsE(h.resentTo) + ' 로 재발송함</span>' : '') + (h.resentOf ? ' <span class="adm-muted">· ' + amsE(h.resentOf) + ' 재발송</span>' : '') + '</td></tr>'
     + '<tr><th>메일링</th><td colspan="3">' + amsE(h.mtitle || '-') + ' <span class="ams-code" style="display:inline">' + amsE(h.code) + '</span> <span class="adm-muted">(' + amsE(h.mailing) + ')</span></td></tr>'
     + '<tr><th>수신자 ' + (h.rcv || []).length + '명</th><td colspan="3"><div class="amh-v-rcv">' + chips + '</div></td></tr></table>'
     + '<div id="amh-v-content" class="amh-v-content"><div class="adm-muted">내용을 불러오는 중…</div></div></div>'
@@ -686,8 +686,7 @@ function amhResendOne(h) {
 function amhResendAsk(id) {
   var h = AMH.find(function (x) { return x.id === id; }); if (!h) return;
   admModal('<div class="adm-modal" style="width:460px"><div class="adm-modal-head"><b>메일 재발송</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aas-confirm">재발송 하시겠습니까?<br><br><b>' + amsE(h.title) + '</b><br><span class="adm-muted">수신자 · ' + amsE(amhRcvShort(h.rcv)) + '<br>실패 사유 · ' + amsE(h.reason) + '</span>'
-    + (amhIsAddr(h.reason) ? '<br><br><span style="color:#c40025">수신 주소 오류는 주소를 고치지 않으면 다시 실패합니다. 사용자 관리에서 메일 주소를 확인했나요?</span>' : '') + '</div>'
+    + '<div class="aas-confirm">재발송 하시겠습니까?<br><br><b>' + amsE(h.title) + '</b><br><span class="adm-muted">수신자 · ' + amsE(amhRcvShort(h.rcv)) + '</span></div>'
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="amhResendDo(\'' + id + '\')">재발송</button></div></div>');
 }
 function amhResendDo(id) {
@@ -699,18 +698,16 @@ function amhResendDo(id) {
 function amhResendAllAsk() {
   var all = AMH.filter(function (h) { return h.status === '실패' && !h.resentTo; });
   if (!all.length) { admToast('재발송할 실패 건이 없습니다.'); return; }
-  var addr = all.filter(function (h) { return amhIsAddr(h.reason); }).length;
   admModal('<div class="adm-modal" style="width:480px"><div class="adm-modal-head"><b>실패 전체 재발송</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="aas-confirm">재발송하지 않은 실패 <b>' + all.length + '건</b>을 다시 보냅니다. <span class="adm-muted">(조회 기간과 상관없이 전체)</span>'
-    + (addr ? '<br><br><label class="amh-ck"><input type="checkbox" id="amh-skip-addr" checked> 수신 주소 오류 ' + addr + '건은 빼기 <span class="adm-muted">(주소를 고치지 않으면 다시 실패)</span></label>' : '') + '</div>'
+    + '</div>'
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="amhResendAllDo()">재발송</button></div></div>');
 }
 function amhResendAllDo() {
-  var ck = document.getElementById('amh-skip-addr'), skip = ck ? ck.checked : false;
-  var list = AMH.filter(function (h) { return h.status === '실패' && !h.resentTo && !(skip && amhIsAddr(h.reason)); });
+  var list = AMH.filter(function (h) { return h.status === '실패' && !h.resentTo; });
   list.forEach(amhResendOne); amhPersist(); admCloseModal();
   amhQ.to = amhDraft.to = amhDay(0); asiteRender();
-  admToast('실패 ' + list.length + '건을 재발송했습니다.' + (skip ? ' (주소 오류는 뺌)' : '') + ' (목업: 실제 발송 없음)');
+  admToast('실패 ' + list.length + '건을 재발송했습니다. (목업: 실제 발송 없음)');
 }
 // 메일링리스트 [전송](수동) → 발송 기록 하나 남김(목업)
 function amhLogManual(i) {

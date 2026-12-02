@@ -3,6 +3,7 @@
 # [2026.12.02 남주] 처음 작성 — admin-mail.js(수진)의 발송 현황 화면을 admin-asis-mail.js 에서 덮어 AS-IS 발송이력 기준으로 개편
 #   (그 파일은 안 고침). 조회 = 제목 · 발송일 기간 · 상태 + [조회] · 보낸 메일 보기 · 메일링 연결 · 수신자 여러 명 · 100건 페이지 ·
 #   성공 · 실패 · 재발송 유지(AS-IS 에 없음 → 백엔드 변경 필요) · 재발송은 새 기록 · 실패 전체 재발송 확인창(주소 오류 빼기)
+# [2026.12.02 남주] 실패 사유를 화면에서 모두 뺌 — 상태 칸 · 보낸 메일 보기 · 재발송 확인창 · 실패 전체 재발송의 '수신 주소 오류 빼기'(성공 / 실패만)
 
 screen:
   id: s-admin-mailhist
@@ -45,19 +46,17 @@ elements:
   - { id: btn-mailhist-card, label: "요약 카드 (총 발송 · 성공 · 실패 — 누르면 그 상태만)", type: button, crud: R, area: "조회 조건 아래", event: onclick,
       front: { handler: "amhCard(상태)", file: "admin-asis-mail.js:amhCard", logic: "숫자는 지금 조회 조건(상태 빼고) 기준. 누르면 상태를 그 값으로 바꿔 조회, 고른 카드는 파란 테두리" }, backend: null, result: 검색 결과 }
   - { id: grid-mailhist, label: "발송 기록 표 (발송일시 · 메일링 · 제목 · 수신자 · 상태 · 재발송)", type: grid, crud: R, area: 본문 표, event: none,
-      front: { handler: "amhHtml", file: "admin-asis-mail.js:amhHtml", logic: "최근 순. 메일링 = 메일링 제목 + 코드(작은 글씨). 수신자 = '이름, 이름 외 N명'(마우스를 올리면 전체 이름(사번)). 실패는 빨간 상태 + 사유, 재발송 안 한 실패 줄은 옅은 빨강 바탕. 재발송한 새 기록은 'H-n 재발송'. 100건씩 페이지(쪽 번호). 1366 에서 가로 스크롤 없음" }, backend: null, result: 발송 기록 목록 }
+      front: { handler: "amhHtml", file: "admin-asis-mail.js:amhHtml", logic: "최근 순. 메일링 = 메일링 제목 + 코드(작은 글씨). 수신자 = '이름, 이름 외 N명'(마우스를 올리면 전체 이름(사번)). 실패는 빨간 상태(사유는 안 보임 — 2026.12.02), 재발송 안 한 실패 줄은 옅은 빨강 바탕. 재발송한 새 기록은 'H-n 재발송'. 100건씩 페이지(쪽 번호). 1366 에서 가로 스크롤 없음" }, backend: null, result: 발송 기록 목록 }
   - { id: btn-mailhist-page, label: "쪽 번호 (100건 넘을 때)", type: button, crud: R, area: "표 아래", event: onclick,
       front: { handler: "amhGo(쪽)", file: "admin-asis-mail.js:amhGo", logic: "AS-IS BasePagination(size 100)" }, backend: null, result: 그 쪽 목록 }
   - { id: link-mailhist-title, label: "제목 (눌러서 보낸 메일 보기 팝업 열기)", type: link, crud: R, area: 본문 표, event: onclick,
-      front: { handler: "amhView(id)", file: "admin-asis-mail.js:amhView", logic: "AS-IS SendHistoryViewPopup 처럼 내용을 서식 그대로(Toast UI Viewer). 목업 추가: 발송일시 · 상태(실패 사유 · 재발송 연결) · 메일링(제목 · 코드 · id) · 수신자 전체(이름 · 사번). 실패면 팝업에서도 [재발송]" }, backend: "AS-IS /histories sendData.content", result: 보낸 메일 보기 팝업 }
+      front: { handler: "amhView(id)", file: "admin-asis-mail.js:amhView", logic: "AS-IS SendHistoryViewPopup 처럼 내용을 서식 그대로(Toast UI Viewer). 목업 추가: 발송일시 · 상태(성공 / 실패 · 재발송 연결 — 실패 사유는 안 보임) · 메일링(제목 · 코드 · id) · 수신자 전체(이름 · 사번). 실패면 팝업에서도 [재발송]" }, backend: "AS-IS /histories sendData.content", result: 보낸 메일 보기 팝업 }
   - { id: btn-mailhist-view-close, label: "닫기 (보낸 메일 보기)", type: button, crud: N, area: "보낸 메일 보기 팝업", event: onclick,
       front: { handler: "admCloseModal()", file: "admin-asis-mail.js:amhView", logic: "팝업 닫기" }, backend: null, result: 팝업 닫힘 }
   - { id: btn-mailhist-resend, label: "재발송 (실패 줄 · 보낸 메일 보기)", type: button, crud: C, area: "재발송 칸 · 팝업", event: onclick,
-      front: { handler: "amhResendAsk(id) → amhResendDo(id)", file: "admin-asis-mail.js:amhResendAsk", logic: "목업 스텁, 실제 발송 없음 — '재발송 하시겠습니까?'(제목 · 수신자 · 실패 사유) 확인, 주소 오류면 빨간 안내. 확인하면 같은 제목 · 내용 · 수신자로 새 발송 기록(성공, 'H-n 재발송')을 만들고 원래 줄은 '재발송함 H-n'으로 남김(이력 보존)" }, backend: "백엔드 변경 필요(재발송 API)", result: "새 발송 기록 + 토스트" }
+      front: { handler: "amhResendAsk(id) → amhResendDo(id)", file: "admin-asis-mail.js:amhResendAsk", logic: "목업 스텁, 실제 발송 없음 — '재발송 하시겠습니까?'(제목 · 수신자) 확인. 확인하면 같은 제목 · 내용 · 수신자로 새 발송 기록(성공, 'H-n 재발송')을 만들고 원래 줄은 '재발송함 H-n'으로 남김(이력 보존)" }, backend: "백엔드 변경 필요(재발송 API)", result: "새 발송 기록 + 토스트" }
   - { id: btn-mailhist-resend-all, label: "실패 전체 재발송 (N)", type: button, crud: C, area: "표 위 툴바", event: onclick,
-      front: { handler: "amhResendAllAsk() → amhResendAllDo()", file: "admin-asis-mail.js:amhResendAllAsk", logic: "목업 스텁 — 재발송 안 한 실패 전체(조회 기간과 상관없이) 확인창. '수신 주소 오류 N건은 빼기' 체크(기본 켜짐). 없으면 버튼 막힘" }, backend: "백엔드 변경 필요(재발송 API)", result: "새 발송 기록들 + 토스트" }
-  - { id: chk-mailhist-skip-addr, label: "수신 주소 오류 N건은 빼기 (실패 전체 재발송 확인창)", type: toggle, crud: N, area: "확인 팝업", event: onchange,
-      front: { handler: "amhResendAllDo() 가 읽음", file: "admin-asis-mail.js:amhResendAllDo", logic: "주소를 고치지 않으면 다시 실패하므로 기본으로 뺌" }, backend: null, result: 재발송 대상 }
+      front: { handler: "amhResendAllAsk() → amhResendAllDo()", file: "admin-asis-mail.js:amhResendAllAsk", logic: "목업 스텁 — 재발송 안 한 실패 전체(조회 기간과 상관없이) 확인창(대상 수). 없으면 버튼 막힘" }, backend: "백엔드 변경 필요(재발송 API)", result: "새 발송 기록들 + 토스트" }
   - { id: link-mailing-send-log, label: "메일링리스트 [전송] → 발송 기록 남김", type: button, crud: C, area: "메일링리스트 탭", event: onclick,
       front: { handler: "amsSendAsk(idx) → amhLogManual(idx)", file: "admin-asis-mail.js:amhLogManual", logic: "목업 스텁 — 수동 메일링을 전송하면 발송 현황에 성공 기록 하나(수신자 = 개인 또는 권한 그룹 사용자)" }, backend: "AS-IS processMail", result: 발송 기록 }
 
@@ -65,8 +64,8 @@ requirements:
   - { id: FR-MHS-01, text: "관리자는 메일 제목 · 메일링 제목 · 메일링 코드와 발송일 기간으로 발송 기록을 조회할 수 있어야 하며, 처음에는 어제 ~ 오늘이 조회되어야 한다" }
   - { id: FR-MHS-02, text: "관리자는 발송 기록에서 보낸 메일의 내용을 서식 그대로 볼 수 있어야 한다" }
   - { id: FR-MHS-03, text: "발송 기록에는 어느 메일링에서 보냈는지와 수신자 전체가 보여야 한다" }
-  - { id: FR-MHS-04, text: "발송 기록마다 성공 · 실패와 실패 사유가 보여야 하며, 상태로 걸러 볼 수 있어야 한다" }
+  - { id: FR-MHS-04, text: "발송 기록마다 성공 · 실패가 보여야 하며, 상태로 걸러 볼 수 있어야 한다" }
   - { id: FR-MHS-05, text: "관리자는 실패한 메일을 확인 후 재발송할 수 있어야 하고, 원래 실패 기록과 재발송 기록이 서로 연결되어 남아야 한다" }
-  - { id: FR-MHS-06, text: "실패 전체 재발송 전에는 대상 수를 보여 주고, 수신 주소 오류 건을 뺄 수 있어야 한다" }
+  - { id: FR-MHS-06, text: "실패 전체 재발송 전에는 대상 수를 보여 주고 확인을 받아야 한다" }
   - { id: FR-MHS-07, text: "요약 카드는 지금 조회 조건 기준 숫자를 보여 주고, 누르면 그 상태만 조회되어야 한다" }
   - { id: FR-MHS-08, text: "발송 기록은 100건씩 나누어 보여야 한다" }
