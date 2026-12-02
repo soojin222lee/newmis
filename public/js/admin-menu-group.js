@@ -44,7 +44,9 @@ var AMG_GROUPS = [
   // [2026.12.01 6차] 운영 알림 + 로그 · 이력 + 외부 연동 → 한 메뉴(키는 예전 이력 조회 'hist' 그대로, 옛 주소 #notify 는 이 메뉴의 운영 알림 탭으로)
   { key: 'hist',    icon: '🔔', title: '운영 관리',        group: 'ops',    tabs: ['notify', 'log', 'integ'],
     desc: '운영 알림 설정, 사용자 활동 로그, 외부 시스템 연동 상태를 탭으로 나눠 봅니다. (메일 발송 결과는 메일 관리 > 발송 현황)' },
-  { key: 'golden',  icon: '🏅', title: 'Golden Data set 관리', group: 'agent', tabs: ['golden'] },
+  // [2026.12.02] Golden 화면을 탭 3개로(admin-asis-golden.js — 석완 admin-golden.js 의 화면 안 탭을 덮음)
+  { key: 'golden',  icon: '🏅', title: 'Golden Data set 관리', group: 'agent', tabs: ['goldqa', 'goldref', 'goldrun'],
+    desc: '예산관리 Agent 평가용 질문 · 정답 셋과 답변 근거가 되는 기준 데이터를 관리하고, Agent 를 바꿀 때마다 평가해 회차별로 비교합니다.' },
 ];
 // 예전 묶음 주소 → 지금 묶음 (2차 개편으로 없어진 묶음)
 var AMG_ALIAS = { sysops: 'batch', member: 'user', sgna: 'org' };   // sgna = 조직도에 합친 SG&A 조직 탭   // member = 없어진 구성원 조회 탭 → 사용자 탭
@@ -58,6 +60,9 @@ var AMG_SUB = {
   code:   { title: '공통코드' }, acct: { title: '계정과목' }, price: { title: 'P단가' }, fx: { title: '환율' }, closedate: { title: '회계결산일자' },
   client: { title: '고객사' }, partner: { title: '협력사' }, perm: { title: '허용 설정' }, role: { title: '권한 그룹' }, ip: { title: 'IP접근제어' },
   menu:   { title: '메뉴' }, page: { title: '화면' }, notify: { title: '운영 알림', desc: '운영 이벤트별 알림 채널 · 수신 대상 · 사용여부를 설정합니다.' }, mailing: { title: '메일링리스트' }, mailtpl: { title: '메일 템플릿' }, mail: { title: '발송 현황' },
+  goldqa:  { title: '질문 · 정답 셋', icon: '🏅', desc: '평가 질문과 판정 기준(기대 의도 · 꼭 들어갈 수치 · 문구 · 이어지는 대화)을 관리하고 평가를 실행합니다. 결과를 누르면 판정 상세.', src: '관리자 직접 등록 · 평가는 예산관리 Agent 호출', render: function () { return agdQaHtml(); } },
+  goldref: { title: '기준 데이터 셋', icon: '🏅', desc: 'Agent 답변 · 제안의 근거가 되는 기준값을 출처 시스템 값과 비교해 관리합니다.', src: '관리자 직접 등록 · 출처 시스템(AI PMO · ERP 등) 값 비교', render: function () { return agdRefHtml(); } },
+  goldrun: { title: '평가 이력', icon: '🏅', desc: '평가 회차별 Agent 버전 · 통과율 · 퇴행 건수를 비교하고 통과 기준을 정합니다.', src: '평가 실행 기록', render: function () { return agdRunsHtml(); } },
   log:    { title: '로그 · 이력' }, integ: { title: '외부 연동' }, batch: { title: '배치 / 스케줄' }, file: { title: '첨부파일' },
 };
 

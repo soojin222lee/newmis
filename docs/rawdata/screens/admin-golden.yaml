@@ -1,89 +1,104 @@
-# rawdata: 관리자 > Golden Data set 관리 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# rawdata: 관리자 > Agent 평가 > Golden Data set 관리 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # 소비: 이 YAML을 AI가 읽어 스토리보드/요구사항명세서/버튼 인벤토리로 변환.
+# [2026.10 석완] 처음 작성(admin-golden.js — 화면 안 탭 2개: 질문·정답 셋 / 기준 데이터 셋)
+# [2026.12.02 남주] UI/UX 개편 — admin-asis-golden.js 가 화면을 덮음(admin-golden.js 는 안 고침). 메뉴 묶음 탭 3개(질문 · 정답 셋 / 기준 데이터 셋 / 평가 이력) ·
+#   저장 버그 고침(예전엔 새로고침하면 사라짐) · 판정 상세 · 평가 이력(퇴행 · 통과 기준 · 배포 보류) · 판정 기준(수치 · 필수/금지 문구 · 허용 오차) ·
+#   근거 기준 데이터 연결(바뀌면 재평가 필요) · 테스트 전제 · 바꿔 말하기 · 이어지는 대화 · 되묻기/거절 의도 · 출처 값 비교 · 선택/실패만 평가 · 등록/수정자 · 검색 · 엑셀
 
 screen:
   id: s-admin-golden
-  name: Golden Data set 관리 (Agent 평가 질문·정답 셋 + 기준 데이터 셋)
-  menu_path: 관리자 > Golden Data set 관리
+  name: Golden Data set 관리 (Agent 평가 질문 · 정답 셋 + 기준 데이터 셋 + 평가 이력)
+  menu_path: "관리자 > Agent 평가 > Golden Data set 관리 > [질문 · 정답 셋] · [기준 데이터 셋] · [평가 이력] 탭"
   route: "/admin.html#golden"
-  entry: "adminGo('golden') → asiteRender() → admSectionBody('golden') → admGoldenHtml()"
+  entry: "adminGo('golden') → amgTab('golden','goldqa'|'goldref'|'goldrun') → AMG_SUB.render → agdQaHtml · agdRefHtml · agdRunsHtml"
+  data_source: "관리자 직접 등록 · 평가는 예산관리 Agent 호출 · 기준 데이터는 출처 시스템(AI PMO · ERP · 구매 · SCM · CRM · BMS Agent) 값과 비교"
+  asis_source: "없음 — 이번 프로젝트에서 새로 만든 화면(AS-IS 에 없음)"
   source_files:
-    - public/js/admin-golden.js   # 메뉴 등록(ADMIN_SECTIONS) · admSectionBody 데코레이터 · 렌더 · 핸들러 · 전용 CSS 주입
-    - public/js/admin.js          # 관리자 사이트 셸(탭·메뉴·라우팅) — 수정하지 않음
-    - public/admin.html           # admin-golden.js 로드(admin.js 다음)
+    - public/js/admin-asis-golden.js   # 개편 화면 전체: 데이터(AGD_DEF · localStorage budgetai.admin.golden.v1) · 렌더 · 핸들러 · 목업 판정(agdJudge) · CSS(.agd2-*)
+    - public/js/admin-golden.js        # 석완 — 메뉴 등록(ADMIN_SECTIONS 'golden'). 화면은 위 파일이 덮음
+    - public/js/admin-menu-group.js    # Golden 묶음 탭 3개(goldqa · goldref · goldrun)
   purpose: >
-    예산관리 Agent의 답변 품질을 관리한다. ① 질문·정답 셋 — 대표 질문과 기대 의도·기대 답변 요지·근거 데이터를 등록하고
-    평가 실행 결과(통과/실패)를 본다. ② 기준 데이터 셋 — Agent 제안·답변의 근거가 되는 기준값(CP총액·계정 CP한도·마감월 등)을
-    출처 시스템·기준일과 함께 관리한다.
-
-states:
-  - id: qa
-    when: "admGoldenTab == 'qa'"
-    shows: [요약 카드(평가 대상·통과·실패·최근 실행), 툴바, 질문·정답 표]
-  - id: ref
-    when: "admGoldenTab == 'ref'"
-    shows: [툴바, 기준 데이터 표]
-  - id: editing
-    when: "admGoldenEdit != null"
-    effect: "idx −1 이면 표 위 등록 폼, 아니면 해당 행 자리에 수정 폼"
-  - id: delete_armed
-    when: "admGoldenDelArm != null"
-    effect: "해당 행 동작 칸이 '삭제할까요? [삭제][취소]'로 바뀜"
+    예산관리 Agent 를 바꿀 때마다 기준 질문을 다시 돌려 답이 맞는지 확인한다. 질문마다 판정 기준을 두고, 기준값은 출처 시스템과 맞춰 두며,
+    회차별 통과율과 퇴행(지난번 통과 → 이번 실패)을 비교해 배포 여부를 판단한다.
+  data_model: >
+    질문 { id(GQ-n) · q · alts[바꿔 말하기] · intent · a(기대 답변 요지) · pjt · ver · scen(테스트 전제) · refs[GD id] · nums[꼭 들어갈 수치] · tol(허용 오차 %) ·
+    must[필수 문구] · mustNot[금지 문구] · turns[{q, a}](이어지는 대화) · on · stale(재평가 필요) · by/at/mby/mat }.
+    기준 데이터 { id(GD-n) · item · desc · pjt · val · unit(원 · 월(YYYYMM) · 건 · 안 · % · 기타) · src · base(기준일) · cur(현재 출처 값) · on · by/at/mby/mat }.
+    평가 회차 { id(R-n) · at · ver(Agent 버전) · scope(전체 · 선택 N건 · 실패 · 재평가 필요만 · 한 건) · by · total · pass · fail · results{질문 id: {res, intentGot, answer, checks[{label, ok}], ms}} }. 통과 기준 passRate(%).
+  status_rule: "질문 결과 = 재평가 필요(판정 기준이나 연결 기준 데이터가 바뀐 뒤 아직 평가 안 함) > 가장 최근 회차의 통과/실패 > 미실행"
+  mock_note: "평가 실행은 목업 스텁 — 정해진 판정(AGD_FAIL: GQ-005 · GQ-010 실패)을 만들어 회차로 남김. 현재 출처 값(cur)도 예시"
 
 elements:
-  - { id: tab-qa, label: "질문·정답 셋 탭", type: button(tab), crud: N, area: 화면 상단, event: onclick,
-      front: { handler: "admGoldenTabSet('qa')", file: "admin-golden.js:189", logic: "탭 전환, 편집/삭제 상태 초기화", state_writes: [admGoldenTab] }, backend: null, result: 질문·정답 표 }
-  - { id: tab-ref, label: "기준 데이터 셋 탭", type: button(tab), crud: N, area: 화면 상단, event: onclick,
-      front: { handler: "admGoldenTabSet('ref')", file: "admin-golden.js:189", logic: "탭 전환", state_writes: [admGoldenTab] }, backend: null, result: 기준 데이터 표 }
-  - { id: btn-run, label: 평가 실행, type: button, crud: N, area: "질문·정답 셋 툴바", event: onclick,
-      front: { handler: "admGoldenRun()", file: "admin-golden.js:251", logic: "목업 스텁 — 사용 중 질문의 미실행 결과를 통과로 채우고 최근 실행 시각 갱신. 실제로는 질문을 Agent에 보내 의도·핵심 수치를 판정", state_writes: [ADM_GOLDEN_QA, admGoldenRunAt] }, backend: "향후 Agent 평가 API", result: 최근 결과 · 요약 카드 갱신 }
-  - { id: btn-qa-add, label: "+ 질문 등록", type: button, crud: N, area: "질문·정답 셋 툴바", event: onclick,
-      front: { handler: "admGoldenAdd('qa')", file: "admin-golden.js:190", logic: "표 위에 등록 폼을 연다", state_writes: [admGoldenEdit] }, backend: null, result: 등록 폼 }
-  - { id: btn-qa-save-all, label: 저장, type: button, crud: U, area: "질문·정답 셋 툴바", event: onclick,
-      front: { handler: "admSave('Golden 질문·정답 셋')", file: "admin.js:191", logic: "목업 스텁, 동작 없음(토스트)" }, backend: null, result: 저장 토스트 }
-  - { id: input-qa-question, label: 질문, type: input(text), crud: C, area: 질문 폼, event: input, front: { handler: null, file: "admin-golden.js:154", logic: "필수" }, backend: null, result: null }
-  - { id: select-qa-intent, label: 기대 의도, type: select, crud: C, area: 질문 폼, event: change, front: { handler: null, file: "admin-golden.js:154", logic: "ADM_GOLDEN_INTENTS(CP 여유·계정 증감·이관·상세계정 편성·전부 반영·제안 다시 불러오기·기안·계정 상세)" }, backend: null, result: null }
-  - { id: input-qa-answer, label: 기대 답변 요지, type: textarea, crud: C, area: 질문 폼, event: input, front: { handler: null, file: "admin-golden.js:154", logic: "필수" }, backend: null, result: null }
-  - { id: input-qa-data, label: 근거 데이터, type: input(text), crud: C, area: 질문 폼, event: input, front: { handler: null, file: "admin-golden.js:154", logic: 선택 }, backend: null, result: null }
-  - { id: btn-qa-submit, label: "등록 / 수정", type: button, crud: C, area: 질문 폼, event: onclick,
-      front: { handler: "admGoldenSaveQa()", file: "admin-golden.js:218", logic: "질문·기대 답변 필수. 새 항목은 GQ-NNN 발번·사용·미실행. 수정하면 최근 결과를 미실행으로 되돌림(다시 평가)", validation: "질문·기대 답변 요지 필수", state_writes: [ADM_GOLDEN_QA] }, backend: null, result: 표 갱신 }
-  - { id: btn-form-cancel, label: 취소, type: button, crud: N, area: "질문/기준 데이터 폼", event: onclick,
-      front: { handler: "admGoldenEditClose()", file: "admin-golden.js:192", logic: "폼 닫기", state_writes: [admGoldenEdit] }, backend: null, result: 폼 닫힘 }
-  - { id: col-qa, label: "표 컬럼 — ID · 질문·기대 답변 · 기대 의도 · 근거 데이터 · 최근 결과(통과/실패/미실행) · 사용", type: grid, crud: R, area: 질문·정답 표, event: null,
-      front: { handler: "admGoldenQaHtml()", file: "admin-golden.js:88", logic: "ADM_GOLDEN_QA 렌더" }, backend: null, result: null }
-  - { id: toggle-use, label: "사용 / 제외", type: button(toggle), crud: U, area: "두 표의 사용 칸", event: onclick,
-      front: { handler: "admGoldenToggle(tab, i)", file: "admin-golden.js:197", logic: "평가·근거 사용 여부 전환", state_writes: [ADM_GOLDEN_QA, ADM_GOLDEN_REF] }, backend: null, result: 토글 }
-  - { id: btn-row-edit, label: 수정, type: button, crud: U, area: "두 표의 동작 칸", event: onclick,
-      front: { handler: "admGoldenEditOpen(tab, i)", file: "admin-golden.js:191", logic: "행 자리에 수정 폼", state_writes: [admGoldenEdit] }, backend: null, result: 수정 폼 }
-  - { id: btn-row-delete, label: 삭제, type: button, crud: N, area: "두 표의 동작 칸", event: onclick,
-      front: { handler: "admGoldenDelAsk(tab, i)", file: "admin-golden.js:201", logic: "행 동작 칸을 삭제 확인으로 바꿈", state_writes: [admGoldenDelArm] }, backend: null, result: 삭제 확인 }
-  - { id: btn-row-delete-confirm, label: "삭제(확인)", type: button, crud: D, area: "행 삭제 확인", event: onclick,
-      front: { handler: "admGoldenDelete(tab, i)", file: "admin-golden.js:203", logic: "행 제거", state_writes: [ADM_GOLDEN_QA, ADM_GOLDEN_REF] }, backend: null, result: 행 삭제 · 토스트 }
-  - { id: btn-row-delete-cancel, label: 취소, type: button, crud: N, area: "행 삭제 확인", event: onclick,
-      front: { handler: "admGoldenDelCancel()", file: "admin-golden.js:202", logic: "삭제 확인 해제", state_writes: [admGoldenDelArm] }, backend: null, result: null }
-  - { id: btn-ref-save-all, label: 저장, type: button, crud: U, area: "기준 데이터 셋 툴바", event: onclick,
-      front: { handler: "admSave('Golden 기준 데이터 셋')", file: "admin.js:191", logic: "목업 스텁, 동작 없음(토스트)" }, backend: null, result: 저장 토스트 }
-  - { id: btn-ref-add, label: "+ 기준 데이터 등록", type: button, crud: N, area: "기준 데이터 셋 툴바", event: onclick,
-      front: { handler: "admGoldenAdd('ref')", file: "admin-golden.js:190", logic: "표 위 등록 폼", state_writes: [admGoldenEdit] }, backend: null, result: 등록 폼 }
-  - { id: input-ref-fields, label: "항목 · 출처 시스템 · 프로젝트 · 기준일 · 기준값 · 단위", type: "input/select/date", crud: C, area: 기준 데이터 폼, event: input,
-      front: { handler: null, file: "admin-golden.js:170", logic: "항목·기준값 필수, 출처는 AI PMO·ERP·구매·SCM·CRM·BMS Agent" }, backend: null, result: null }
-  - { id: btn-ref-submit, label: "등록 / 수정", type: button, crud: C, area: 기준 데이터 폼, event: onclick,
-      front: { handler: "admGoldenSaveRef()", file: "admin-golden.js:233", logic: "항목·기준값 필수, 쉼표 제거 후 숫자 저장. 새 항목은 GD-NNN 발번", validation: "항목·기준값 필수", state_writes: [ADM_GOLDEN_REF] }, backend: null, result: 표 갱신 }
-  - { id: col-ref, label: "표 컬럼 — ID · 항목 · 프로젝트 · 기준값 · 출처 시스템 · 기준일 · 사용", type: grid, crud: R, area: 기준 데이터 표, event: null,
-      front: { handler: "admGoldenRefHtml()", file: "admin-golden.js:121", logic: "ADM_GOLDEN_REF 렌더" }, backend: null, result: null }
-
-data:
-  datasets:
-    - { name: ADM_GOLDEN_QA, file: "admin-golden.js", note: "{id:'GQ-NNN', intent, q, a, data, on, last:'pass'|'fail'|'none'}" }
-    - { name: ADM_GOLDEN_REF, file: "admin-golden.js", note: "{id:'GD-NNN', item, pjt, val, unit, src, base, on}" }
-    - { name: ADM_GOLDEN_INTENTS, file: "admin-golden.js", note: "기대 의도 = 예산관리 Agent 대화 의도(agentSimReadFinal kind)와 같은 값" }
+  # ── 공통 ──
+  - { id: tab-golden, label: "탭 (질문 · 정답 셋 · 기준 데이터 셋 · 평가 이력)", type: tab, crud: N, area: "탭 줄", event: onclick,
+      front: { handler: "amgTab('golden', 탭)", file: "admin-menu-group.js:amgTab", logic: "다른 관리 메뉴와 같은 위쪽 탭" }, backend: null, result: 탭 화면 }
+  # ── ① 질문 · 정답 셋 ──
+  - { id: card-golden-status, label: "요약 카드 (평가 대상 · 통과 · 실패 · 재평가 필요 — 누르면 그 결과만 / 현재 통과율)", type: button, crud: R, area: "질문 · 정답 셋 위", event: onclick,
+      front: { handler: "agdCard(결과)", file: "admin-asis-golden.js:agdCard", logic: "사용 중 질문 기준. 현재 통과율 = 지금 통과인 비율, 통과 기준 미만이면 '배포 보류'. 최근 평가 회차의 Agent 버전 · 시각" }, backend: null, result: 걸러진 목록 }
+  - { id: inp-golden-q, label: "질문 (질문 · 바꿔 말하기 · 기대 답변 · ID)", type: input, crud: R, area: "조회 조건", event: oninput,
+      front: { handler: "agdSet('q',값) · Enter=agdSearch()", file: "admin-asis-golden.js:agdSet", logic: "[조회]를 눌러야 적용" }, backend: null, result: 조회 조건 }
+  - { id: sel-golden-filters, label: "기대 의도 · 최근 결과(통과 · 실패 · 재평가 필요 · 미실행) · 사용(사용 · 제외)", type: select, crud: R, area: "조회 조건", event: onchange,
+      front: { handler: "agdSet('intent'|'st'|'on',값)", file: "admin-asis-golden.js:agdSet", logic: "[조회]를 눌러야 적용" }, backend: null, result: 조회 조건 }
+  - { id: btn-golden-search, label: "조회 · 초기화", type: button, crud: R, area: "조회 조건", event: onclick,
+      front: { handler: "agdSearch() · agdReset()", file: "admin-asis-golden.js:agdSearch", logic: "조건 적용 / 비움(고른 줄도 비움)" }, backend: null, result: "검색결과 N건 / 총 M건" }
+  - { id: chk-golden-select, label: "줄 고르기 (체크 · 머리 체크 = 보이는 질문 모두)", type: toggle, crud: N, area: "질문 표", event: onclick,
+      front: { handler: "agdSelOne(id,체크) · agdSelAll(체크)", file: "admin-asis-golden.js:agdSelOne", logic: "[선택 N건 평가] 대상" }, backend: null, result: 고른 질문 }
+  - { id: btn-golden-run, label: "평가 실행 (선택 N건 평가 · 실패 · 재평가 필요만 평가 · 전체 평가 · 이 질문만 다시 평가)", type: button, crud: C, area: "표 위 툴바 · 판정 상세", event: onclick,
+      front: { handler: "agdRunAsk(범위[,id]) → agdRunDo()", file: "admin-asis-golden.js:agdRunAsk", logic: "목업 스텁 — 확인창(대상 N건 목록 · Agent 버전 입력) 후 사용 중 질문을 판정(agdJudge)해 평가 회차(R-n)로 남김. 평가한 질문은 재평가 필요가 풀림. 토스트: 통과 · 실패 · 퇴행 건수" }, backend: "예산관리 Agent 평가 호출(개발 필요)", result: "새 평가 회차 + 결과 갱신" }
+  - { id: btn-golden-csv, label: "엑셀 내려받기 (지금 검색 결과)", type: button, crud: R, area: "표 위 툴바", event: onclick,
+      front: { handler: "agdCsv()", file: "admin-asis-golden.js:agdCsv", logic: "CSV(엑셀에서 열림, BOM) — 판정 기준 · 근거 · 대화 · 최근 결과 · 수정자 포함" }, backend: null, result: 파일 }
+  - { id: btn-golden-add, label: "＋ 질문 등록 (팝업 열기)", type: button, crud: C, area: "표 위 툴바", event: onclick,
+      front: { handler: "agdQaForm(null)", file: "admin-asis-golden.js:agdQaForm", logic: "등록 팝업" }, backend: null, result: 등록 팝업 }
+  - { id: grid-golden-qa, label: "질문 표 (ID · 질문 · 기대 답변 · 기대 의도 · 판정 기준 · 근거 · 최근 결과 · 사용 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
+      front: { handler: "agdQaHtml", file: "admin-asis-golden.js:agdQaHtml", logic: "질문 아래 기대 답변 요지 · '바꿔 말하기 N' · '대화 N단계'. 판정 기준 = 수치 · 필수 문구 · 금지 문구 수 + 근거 GD 배지(지워진 GD 는 줄 그음). 제외 질문은 흐리게. 1366 가로 스크롤 없음" }, backend: null, result: 질문 목록 }
+  - { id: btn-golden-result, label: "최근 결과 (눌러서 판정 상세 팝업 열기)", type: link, crud: R, area: 본문 표, event: onclick,
+      front: { handler: "agdResult(id[,회차])", file: "admin-asis-golden.js:agdResult", logic: "결과 · 퇴행/개선 · 회차 · Agent 버전 · 응답 시간 · 기대 의도 vs Agent 가 읽은 의도 · 기대 답변 요지 · Agent 실제 답변 · 판정 항목별 맞음/틀림 · 지난 결과" }, backend: null, result: 판정 상세 팝업 }
+  - { id: btn-golden-toggle-qa, label: "사용 / 제외 (질문)", type: toggle, crud: U, area: 본문 표, event: onclick,
+      front: { handler: "agdToggleQa(id)", file: "admin-asis-golden.js:agdToggleQa", logic: "평가 대상 포함 여부 — 바로 저장" }, backend: null, result: 목록 갱신 }
+  - { id: btn-golden-edit-qa, label: "수정 · 질문 제목 (질문 수정 팝업 열기)", type: button, crud: U, area: 본문 표, event: onclick,
+      front: { handler: "agdQaForm(id)", file: "admin-asis-golden.js:agdQaForm", logic: "입력값은 AGD_FD 에(대화 단계를 추가 · 빼도 남음)" }, backend: null, result: 수정 팝업 }
+  - { id: inp-golden-qa-form, label: "질문 팝업 입력 (질문* · 기대 의도* · 사용 · 바꿔 말하기 · 기대 답변 요지* · 프로젝트 · 예산 버전 · 시나리오 · 꼭 들어갈 수치 · 허용 오차 · 꼭 들어갈 문구 · 들어가면 안 되는 문구 · 근거 기준 데이터)", type: input, crud: U, area: "질문 팝업", event: oninput,
+      front: { handler: "agdFd · agdFdLines(한 줄에 하나) · agdFdRef(체크)", file: "admin-asis-golden.js:agdQaFormRender", logic: "근거 기준 데이터는 GD 목록에서 체크(값 함께 보임). 위쪽에 등록 · 수정자와 날짜" }, backend: null, result: 입력값 }
+  - { id: btn-golden-turn, label: "＋ 대화 단계 추가 · 빼기 (이어지는 대화)", type: button, crud: N, area: "질문 팝업", event: onclick,
+      front: { handler: "agdFdTurnAdd() · agdFdTurnDel(n)", file: "admin-asis-golden.js:agdFdTurnAdd", logic: "후속 질문 + 기대 답변 요지(2단계부터)" }, backend: null, result: 대화 단계 }
+  - { id: btn-golden-save-qa, label: "등록 · 저장 (질문 팝업)", type: button, crud: C, area: "질문 팝업", event: onclick,
+      front: { handler: "agdQaSave()", file: "admin-asis-golden.js:agdQaSave", logic: "검사: '질문을 입력해 주세요.' · '기대 답변 요지를 입력해 주세요.' · 대화 단계 기대 답변. 평가한 적 있는 질문의 판정 기준이 바뀌면 재평가 필요. 새 ID GQ-n · 등록자/수정자 기록" }, backend: null, result: "목록 갱신 + 토스트" }
+  - { id: btn-golden-del-qa, label: "삭제 (질문 팝업 → 확인)", type: button, crud: D, area: "질문 팝업", event: onclick,
+      front: { handler: "agdQaDelAsk(id) → agdQaDel(id)", file: "admin-asis-golden.js:agdQaDelAsk", logic: "지난 평가 이력의 결과는 남음. 평가에서만 빼려면 [사용]을 끄라고 안내" }, backend: null, result: 목록 갱신 }
+  # ── ② 기준 데이터 셋 ──
+  - { id: inp-golden-ref-q, label: "항목 · 출처 시스템 · 출처 값과 다른 것만", type: input, crud: R, area: "기준 데이터 조회 조건", event: oninput,
+      front: { handler: "agdRSet(키,값) · agdRSearch() · agdRReset()", file: "admin-asis-golden.js:agdRSet", logic: "[조회]를 눌러야 적용" }, backend: null, result: 조회 조건 }
+  - { id: grid-golden-ref, label: "기준 데이터 표 (ID · 항목 · 설명 · 프로젝트 · 기준값 · 현재 출처 값 · 출처 시스템 · 기준일 · 연결 질문 · 사용 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
+      front: { handler: "agdRefHtml", file: "admin-asis-golden.js:agdRefHtml", logic: "현재 출처 값이 다르면 빨강 + [출처 값으로 갱신], 같으면 '같음'. 단위별 표시(월은 2026-08). 기준일 90일 넘으면 'N일 지남'" }, backend: "출처 시스템 현재 값 조회(개발 필요)", result: 기준 데이터 목록 }
+  - { id: btn-golden-ref-sync, label: "출처 값으로 갱신", type: button, crud: U, area: 본문 표, event: onclick,
+      front: { handler: "agdRefSync(id)", file: "admin-asis-golden.js:agdRefSync", logic: "기준값 = 출처 값, 기준일 = 오늘. 연결된(평가한 적 있는) 질문을 재평가 필요로" }, backend: null, result: "갱신 + 토스트(재평가 필요 N건)" }
+  - { id: btn-golden-ref-users, label: "연결 질문 N건 (목록 팝업 열기)", type: link, crud: R, area: 본문 표, event: onclick,
+      front: { handler: "agdRefUsers(id)", file: "admin-asis-golden.js:agdRefUsers", logic: "이 기준 데이터를 근거로 쓰는 질문 · 최근 결과 · [열기]" }, backend: null, result: 연결 질문 팝업 }
+  - { id: btn-golden-toggle-ref, label: "사용 / 제외 (기준 데이터)", type: toggle, crud: U, area: 본문 표, event: onclick,
+      front: { handler: "agdToggleRef(id)", file: "admin-asis-golden.js:agdToggleRef", logic: "바로 저장" }, backend: null, result: 목록 갱신 }
+  - { id: btn-golden-add-ref, label: "＋ 기준 데이터 등록 · 수정 · 항목 제목 (팝업 열기)", type: button, crud: C, area: "표 위 툴바 · 본문 표", event: onclick,
+      front: { handler: "agdRefForm(id|null)", file: "admin-asis-golden.js:agdRefForm", logic: "입력: 항목* · 설명 · 프로젝트 · 출처 시스템 · 기준값* · 단위(고르기) · 기준일*" }, backend: null, result: 기준 데이터 팝업 }
+  - { id: btn-golden-save-ref, label: "등록 · 저장 (기준 데이터 팝업)", type: button, crud: U, area: "기준 데이터 팝업", event: onclick,
+      front: { handler: "agdRefSave()", file: "admin-asis-golden.js:agdRefSave", logic: "검사: 항목 · 기준값 · 기준일, 월은 6자리. 값 · 단위가 바뀌면 연결 질문 재평가 필요" }, backend: null, result: "목록 갱신 + 토스트" }
+  - { id: btn-golden-del-ref, label: "삭제 (기준 데이터 팝업 → 확인)", type: button, crud: D, area: "기준 데이터 팝업", event: onclick,
+      front: { handler: "agdRefDelAsk(id) → agdRefDel(id)", file: "admin-asis-golden.js:agdRefDelAsk", logic: "연결 질문이 있으면 '삭제할 수 없습니다'(질문 ID · [연결된 질문 보기]). 없으면 확인 후 삭제" }, backend: null, result: 목록 갱신 }
+  # ── ③ 평가 이력 ──
+  - { id: inp-golden-passrate, label: "통과 기준 (통과율 % 이상) · 저장", type: input, crud: U, area: "평가 이력 위", event: onclick,
+      front: { handler: "agdPassSave()", file: "admin-asis-golden.js:agdPassSave", logic: "0 ~ 100. 전체 평가 회차가 이보다 낮으면 '배포 보류'(일부만 평가한 회차는 제외)" }, backend: null, result: 기준 저장 }
+  - { id: grid-golden-runs, label: "평가 이력 표 (회차 · 실행일시 · Agent 버전 · 범위 · 대상 · 통과 · 실패 · 통과율 · 퇴행 · 실행자 · 상세)", type: grid, crud: R, area: 본문 표, event: none,
+      front: { handler: "agdRunsHtml", file: "admin-asis-golden.js:agdRunsHtml", logic: "최근 순. 통과율 막대 + 기준 세로선, 미달은 빨강 + 배포 보류. 퇴행 = 바로 앞 평가에서 통과 → 이번 실패 건수" }, backend: null, result: 평가 회차 목록 }
+  - { id: btn-golden-run-detail, label: "상세 (회차 결과 팝업 열기)", type: button, crud: R, area: 본문 표, event: onclick,
+      front: { handler: "agdRunDetail(회차)", file: "admin-asis-golden.js:agdRunDetail", logic: "회차의 질문별 결과 · 퇴행/개선 · [판정 상세]" }, backend: null, result: 회차 결과 팝업 }
 
 requirements:
-  - { id: FR-AGD-01, text: "관리자는 Admin 메뉴의 Golden Data set 관리에서 질문·정답 셋과 기준 데이터 셋을 탭으로 나눠 관리할 수 있어야 한다" }
-  - { id: FR-AGD-02, text: "관리자는 Agent 평가용 질문을 질문 · 기대 의도 · 기대 답변 요지 · 근거 데이터와 함께 등록·수정·삭제할 수 있어야 한다" }
-  - { id: FR-AGD-03, text: "기대 답변을 수정하면 그 질문의 최근 결과가 미실행으로 바뀌어 다시 평가하도록 해야 한다" }
-  - { id: FR-AGD-04, text: "관리자는 사용 중인 질문 전체를 평가 실행하고 통과·실패 건수와 최근 실행 시각을 볼 수 있어야 한다" }
-  - { id: FR-AGD-05, text: "관리자는 Agent 답변의 근거가 되는 기준값을 출처 시스템·프로젝트·기준일과 함께 등록·수정·삭제할 수 있어야 한다" }
-  - { id: FR-AGD-06, text: "질문과 기준 데이터는 삭제하지 않고 사용/제외로 평가·근거 대상에서 뺄 수 있어야 한다" }
-  - { id: FR-AGD-07, text: "삭제는 행 안에서 한 번 더 확인한 뒤에만 실행되어야 한다" }
+  - { id: FR-GLD-01, text: "관리자는 평가 질문을 등록 · 수정 · 삭제하고, 사용 여부로 평가 대상에서 뺄 수 있어야 하며 변경은 저장되어야 한다" }
+  - { id: FR-GLD-02, text: "질문마다 기대 의도 · 기대 답변 요지와 판정 기준(꼭 들어갈 수치와 허용 오차 · 필수 문구 · 금지 문구)을 둘 수 있어야 한다" }
+  - { id: FR-GLD-03, text: "질문마다 테스트 전제(프로젝트 · 예산 버전 · 시나리오) · 바꿔 말하기 · 이어지는 대화를 둘 수 있어야 한다" }
+  - { id: FR-GLD-04, text: "관리자는 전체 · 선택한 질문 · 실패와 재평가 필요 질문만 골라 평가를 실행할 수 있어야 하며, 실행은 평가 회차로 남아야 한다" }
+  - { id: FR-GLD-05, text: "관리자는 질문의 판정 상세(Agent 실제 답변 · 읽은 의도 · 판정 항목별 맞음/틀림 · 지난 결과)를 볼 수 있어야 한다" }
+  - { id: FR-GLD-06, text: "평가 이력에서 회차별 Agent 버전 · 통과율 · 퇴행 건수를 비교하고, 통과 기준 미달 회차는 배포 보류로 보여야 한다" }
+  - { id: FR-GLD-07, text: "질문의 근거 기준 데이터를 고를 수 있어야 하고, 판정 기준이나 연결 기준 데이터가 바뀌면 그 질문은 재평가 필요가 되어야 한다" }
+  - { id: FR-GLD-08, text: "기준 데이터는 출처 시스템의 현재 값과 비교해 다르면 표시하고, 출처 값으로 갱신할 수 있어야 한다" }
+  - { id: FR-GLD-09, text: "질문이 연결된 기준 데이터는 삭제할 수 없어야 한다" }
+  - { id: FR-GLD-10, text: "관리자는 질문을 검색 · 걸러 보고 엑셀로 내려받을 수 있어야 하며, 질문 · 기준 데이터마다 등록자 · 수정자 · 수정일이 남아야 한다" }
