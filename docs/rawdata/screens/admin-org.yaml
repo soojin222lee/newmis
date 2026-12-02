@@ -3,50 +3,80 @@
 # [2026.11.27 남주] AS-IS(OrganizationManagement.vue)처럼 조회 전용으로 바꿈 — 등록 · 수정 · 삭제 제거.
 # [2026.11.30 남주] UI 개선 — 검색해도 상위 조직 유지 · 접기/펼치기 트리 · 검색 입력칸 하나 · 칸 넓이 고정 · 단계별 이모지 제거.
 # [2026.12.01 남주] 표 칸을 조직명 · 조직영문명 · 조직별칭 → 조직명 · 조직코드 · 조직장으로 바꿈(검색도 같은 세 칸)
+# [2026.12.02 남주] 조직도 + SG&A 조직 탭을 「조직도」 하나로 합침(admin-asis-org.js) — 데이터 한 목록(둘 다 HR 조직, 현업 확인) ·
+#   표는 SG&A 표 · 등록 · 하위 등록 · 삭제 · 되살리기 없앰 · 상세 팝업은 보기만이고 가상 조직 여부만 바꿈 · 가상 조직은 [가상] 태그 ·
+#   [한눈에 보기] 팝업(예전 조직도 모양 + CC조직 코드 · 조직 영문 명). 옛 SG&A 탭(admin-sgna.yaml)은 이 화면으로 합침
+#   삭제가 없으니 '삭제됨' 상태도 없음 — 사용 안 함 조직은 아예 안 보이고, 상태는 사용 중 / 종료, 표 위 체크는 '종료된 조직 보기'
 
 screen:
   id: s-admin-org
-  name: 조직도 (조회 전용)
+  name: 조직도 (HR 조직 + SG&A 가상 조직 지정)
   menu_path: "관리자 > 사용자 · 조직 관리 > [조직도] 탭"
-  route: "/admin.html#user (옛 주소 #org 로 와도 이 탭으로 열림)"
-  entry: "adminGo('user') → amgTab('user','org') → admSectionBody → amgBody → AAS_RENDER.org = aasOrgHtml"
-  data_source: "HR 조직 마스터 연동 (조회 전용)"
-  asis_source: "base-front src/views/admin/organization/OrganizationManagement.vue"
+  route: "/admin.html#user (옛 주소 #org · #sgna 로 와도 이 탭으로 열림)"
+  entry: "adminGo('user') → amgTab('user','org') → admSectionBody → amgBody → AAS_RENDER.org = aogHtml (admin-asis-org.js 가 admin-asis.js 의 aasOrgHtml · aasSgnaHtml 을 덮음)"
+  data_source: "HR 조직 연동(조회) · 가상 조직 여부만 관리자 지정"
+  asis_source: "base-front src/views/admin/organization/OrganizationManagement.vue · SgnaOrganizationManagement.vue"
   source_files:
-    - public/js/admin-asis.js   # aasOrgHtml · aasOrgRows(상위 조직 계산) · aasOrgToggle · aasOrgAll · AAS_ORG_EXTRA(조직영문명 · 조직별칭 — 표에는 안 보임) · 전용 CSS(.aorg-*) — admin.js 의 admOrgHtml 을 덮음
-    - public/js/admin.js        # 조직 데이터(ADM.org) — 수정하지 않음
+    - public/js/admin-asis-org.js     # 합친 화면: aogHtml(표) · aogDetail/aogSave(상세 · 가상 조직) · aogOverview/aogOvRender(한눈에 보기) · aogMerge(데이터 합치기) · CSS(.aog-*)
+    - public/js/admin-asis.js         # 조직 데이터 AAS.sgna · 트리 aasSgnaRows · 상태 aasSgnaStatePill · 접기 aasSgnaFold/aasSgnaToggle · 트리 CSS(.aorg-*) — 수정하지 않음
+    - public/js/admin.js              # 예전 조직도 데이터 ADM.org(조직장 포함) — 처음 그릴 때 AAS.sgna 에 합침, 수정하지 않음
+    - public/js/admin-menu-group.js   # 사용자 · 조직 관리 탭(사용자 · 조직도), 옛 주소 sgna → org(AMG_ALIAS)
   purpose: >
-    본부 · 사업부 · 팀 조직 구조를 조회한다. AS-IS 에 등록 · 수정 · 삭제가 없어(HR 에서 받음) 목업도 조회만 남겼다.
-  asis_diff: "[2026.12.01] 표 칸은 조직명 · 조직코드 · 조직장(현업 요청 — AS-IS 의 조직영문명 · 조직별칭 대신). AS-IS 는 라디오로 칸을 골라 검색하지만 목업은 입력칸 하나로 세 칸을 함께 찾음. 예전 목업의 [＋ 부서 등록] · 수정 · 삭제 · 저장 · 조직장 · 인원 표시는 뺌"
-
-  asis_check:   # [2026.11.30] AS-IS 코드 재확인 결과 (OrganizationManagement.vue · Organization.ts · UserRoleMap.ts)
-    data_rule: "AS-IS 는 사용 중(isUsed=true)이고 가상 조직이 아닌(isImagineOrganization=false) 조직만, 최상위 1개부터 트리로 받음 — 백엔드 조회 조건으로 유지"
-    default_open: "AS-IS 트리는 처음에 전부 펼침(treeShowLevel 10). 목업은 조직이 수백 개일 때를 생각해 사업부까지만 펼침 + [모두 펼치기]"
-    count_bug: "AS-IS 제목 '검색결과 [총 N 건]' 의 N(page.totalElements)은 값을 채우는 코드가 없어 늘 0 으로 보임 → 목업은 실제 건수"
-    removed: "AS-IS 위쪽 [조직 팝업] · [조직 멀티 팝업] · [조직 코드 팝업] 은 공용 조직 선택 팝업을 띄워 보는 개발 테스트 버튼이라 옮기지 않음"
-    open_question: "AS-IS '조직별칭' 칸이 읽는 값은 leverKoreanName. 같은 이름이 UserRoleMap.ts 에서 leverEnglishName 과 짝으로 나와 '조직 레벨(본부 · 사업부 · 팀) 이름'일 가능성이 있음(추정). 조직 약칭은 따로 abbreviationName 이 있음 → 현업 · 개발에 확인 필요. 목업 별칭 값은 가상 데이터"
+    HR 에서 받은 조직(SG&A 조직 포함)을 트리로 조회하고, 조직마다 SG&A 집계용 가상 조직인지 정한다. [한눈에 보기]로 조직 구조를 간단히 본다.
+  asis_diff: >
+    AS-IS 는 조직도(조회 전용, 사용 중이고 가상이 아닌 조직만)와 SG&A 조직 관리(트리 등록 · 수정 · 삭제)가 따로. 목업은 한 화면 · 한 목록이고
+    조직 정보는 HR 값이라 등록 · 수정 · 삭제 없이 가상 조직 여부(isImagineOrganization)만 바꿈. AS-IS 조직도 위 [조직 팝업] · [조직 멀티 팝업] ·
+    [조직 코드 팝업]은 옮기지 않고 대신 [한눈에 보기] 팝업 — 근거: [조직 팝업]이 부르는 함수에 주석 '테스트용'(OrganizationManagement.vue 142줄),
+    나머지 두 버튼은 주석 없음. 세 팝업 모두 고른 조직을 변수에 넣고 console.log('고객사 선택')만 함(bindOrganization, 화면 변화 없음) → 공용 조직 검색 팝업 부품을 띄워 보는 개발 확인용으로 판단(제 해석).
+  data_model: "조직 { id · name · code(조직 코드 = C + CC) · cc(CC조직 코드) · real(실제 조직 코드) · abbr · eng · type · start · end · parent · phase · sort · head(조직장) · img(가상 조직) · exec(임원 조직) · used }"
+  state_rule: "상태는 사용 중 / 종료(종료 일자가 오늘 전) 두 가지. 사용 안 함(used=false — 예전 목업의 '삭제됨') 조직과 그 하위는 아예 안 보임(aogRows). AS-IS 조직도도 사용 중 조직만 받음"
+  merge_rule: "admin.js ADM.org 7개(AX 사업본부 등)를 SG&A 칸(CC조직 코드 · 약어 · 영문 · 유형 — 목업 값)을 붙여 AAS.sgna 에 넣음(hrOrg 표시, 한 번만). 기존 SG&A 조직에는 조직장(목업 값) 붙임"
 
 elements:
-  - { id: inp-org-q, label: "조직 (조직명 · 조직코드 · 조직장)", type: input, crud: R, area: "조회 조건", event: oninput,
-      front: { handler: "aasSetDraft('org','_q',값) · Enter=aasSearch('org')", file: "admin-asis.js:aasOrgHtml", logic: "입력칸 하나. 조직명 · 조직코드 · 조직장 중 하나라도 검색어가 들어가면 맞는 조직(대소문자 무시). [조회] 또는 Enter 로 적용" }, backend: null, result: "조회 조건 입력값" }
+  - { id: inp-org-q, label: "조직 (조직명 · 영문명 · 약어명 · CC조직 코드 · 조직장)", type: input, crud: R, area: "조회 조건", event: oninput,
+      front: { handler: "aasSetDraft('org','_q',값) · Enter=aasSearch('org')", file: "admin-asis-org.js:aogHtml", logic: "입력칸 하나로 여러 칸을 함께 찾음. [조회]를 눌러야 적용. 맞는 조직과 그 상위 조직이 함께 보이고 상위는 흐리게, 맞는 글자는 노란 표시" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-org-reset, label: 초기화, type: button, crud: N, area: "조회 조건", event: onclick,
       front: { handler: "aasReset('org')", file: "admin-asis.js:aasReset", logic: "조건을 비우고 전체 트리" }, backend: null, result: 전체 조직 }
   - { id: btn-org-search, label: 조회, type: button, crud: R, area: "조회 조건", event: onclick,
       front: { handler: "aasSearch('org')", file: "admin-asis.js:aasSearch", logic: "조건 적용 후 다시 그림" }, backend: null, result: "검색결과 N건 / 총 M건" }
-  - { id: btn-org-expand-all, label: 모두 펼치기, type: button, crud: N, area: "표 위 오른쪽 (검색 중이 아닐 때)", event: onclick,
-      front: { handler: "aasOrgAll(true)", file: "admin-asis.js:aasOrgAll", logic: "모든 조직을 펼침", state_writes: [aasOrgOpen] }, backend: null, result: 전체 트리 }
-  - { id: btn-org-collapse-all, label: 모두 접기, type: button, crud: N, area: "표 위 오른쪽 (검색 중이 아닐 때)", event: onclick,
-      front: { handler: "aasOrgAll(false)", file: "admin-asis.js:aasOrgAll", logic: "모든 조직을 접어 최상위만 보임", state_writes: [aasOrgOpen] }, backend: null, result: 최상위 조직만 }
-  - { id: btn-org-toggle, label: "접기 / 펼치기 (› ⌄)", type: button, crud: N, area: "조직명 앞 (하위 조직이 있는 조직만)", event: onclick,
-      front: { handler: "aasOrgToggle(행)", file: "admin-asis.js:aasOrgToggle", logic: "그 조직의 하위 조직을 접거나 펼침. 처음에는 최상위만 펼쳐 사업부까지 보임", state_writes: [aasOrgOpen] }, backend: null, result: 하위 조직 보이기 / 숨기기 }
-  - { id: grid-org, label: "조직 표 (조직명 · 조직코드 · 조직장)", type: grid, crud: R, area: 본문 표, event: none,
-      front: { handler: "aasOrgHtml", file: "admin-asis.js:aasOrgHtml", logic: "계층(lv)만큼 들여쓰고 세로 안내선. 하위가 있는 조직은 굵게. 검색 중에는 맞는 조직 + 그 상위 조직(흐리게)만 보이고 맞는 글자는 노란색. 칸 넓이 50 · 20 · 30% 고정. 조직코드 · 조직장은 ADM.org 의 code · head. 조회 전용" }, backend: null, result: 조직 트리 }
+  - { id: chk-org-only-virtual, label: "가상 조직만 (N)", type: toggle, crud: R, area: "표 위", event: onclick,
+      front: { handler: "aogToggleV()", file: "admin-asis-org.js:aogToggleV", logic: "가상 조직과 그 상위만 보임(상위는 흐리게)" }, backend: null, result: 걸러진 트리 }
+  - { id: chk-org-show-off, label: "종료된 조직 보기", type: toggle, crud: R, area: "표 위", event: onclick,
+      front: { handler: "aasSgnaToggleOff()", file: "admin-asis.js:aasSgnaToggleOff", logic: "기본은 종료된 조직(과 그 하위)을 숨기고 '종료 N건 숨김' 표시. 켜면 회색 줄 + [종료]" }, backend: null, result: 전체 트리 }
+  - { id: btn-org-expand-all, label: "모두 펼치기 · 모두 접기", type: button, crud: N, area: "표 위 (검색 중이 아닐 때)", event: onclick,
+      front: { handler: "aasSgnaFoldAll(false|true)", file: "admin-asis.js:aasSgnaFoldAll", logic: "트리 전체를 펼치거나 접음" }, backend: null, result: 트리 }
+  - { id: btn-org-toggle, label: "접기 / 펼치기 (꺾쇠)", type: button, crud: N, area: "조직명 앞 (하위 조직이 있는 조직만)", event: onclick,
+      front: { handler: "aasSgnaToggle(id)", file: "admin-asis.js:aasSgnaToggle", logic: "그 조직의 하위 조직을 접거나 펼침" }, backend: null, result: 트리 }
+  - { id: btn-org-overview, label: "한눈에 보기 (팝업 열기)", type: button, crud: N, area: "표 위 오른쪽", event: onclick,
+      front: { handler: "aogOverview()", file: "admin-asis-org.js:aogOverview", logic: "예전 조직도 모양의 간단한 트리 팝업" }, backend: null, result: 한눈에 보기 팝업 }
+  - { id: grid-org, label: "조직 표 (조직명 · 상태 · CC조직 코드 · 실제 조직 코드 · 조직 약어 명 · 조직 영문 명 · 조직 유형 · 조직 시작 일자 · 조직 종료 일자)", type: grid, crud: R, area: 본문 표, event: none,
+      front: { handler: "aogHtml", file: "admin-asis-org.js:aogHtml", logic: "SG&A 표 그대로(트리 · 안내선 · 하위 있는 조직 굵게). 가상 조직은 조직명 옆 노란 [가상] 태그. 상태 = 사용 중 · 종료(삭제 기능이 없어 '삭제됨' 없음, 사용 안 함 조직은 안 보임). 종료 일자 9999-12-31 은 '계속'. 등록 · [＋ 하위] 버튼 없음. 1366 에서 가로 스크롤 없음" }, backend: null, result: 조직 트리 }
+  - { id: link-org-name, label: "조직명 (눌러서 상세 팝업 열기)", type: link, crud: R, area: 본문 표, event: onclick,
+      front: { handler: "aogDetail(id)", file: "admin-asis-org.js:aogDetail", logic: "상위 조직 · 조직장 · 조직 코드 · CC조직 코드 · 실제 조직 코드 · 조직 유형 · 약어 · 영문 · 시작 · 종료 · 조직단계 · 정렬 ID · 임원 조직 · ID 를 보기만(입력칸 없음)" }, backend: null, result: 조직 상세 팝업 }
+  - { id: chk-org-virtual, label: "가상 조직 (상세 팝업 — 유일하게 바꿀 수 있는 값)", type: toggle, crud: U, area: "조직 상세 팝업", event: onchange,
+      front: { handler: "aogVChange(id)", file: "admin-asis-org.js:aogVChange", logic: "바뀌면 [저장]이 켜짐(원래 값과 같으면 꺼짐)" }, backend: "AS-IS isImagineOrganization", result: 입력값 }
+  - { id: btn-org-detail-save, label: "저장 (조직 상세 — 가상 조직 여부)", type: button, crud: U, area: "조직 상세 팝업", event: onclick,
+      front: { handler: "aogSave(id)", file: "admin-asis-org.js:aogSave", logic: "가상 조직 여부만 저장(aasPersist). 토스트 '가상 조직으로 지정했습니다 / 가상 조직에서 뺐습니다'" }, backend: "SG&A 조직 저장 API(가상 조직 여부)", result: "표 갱신 + 토스트" }
+  - { id: btn-org-detail-close, label: "닫기 (조직 상세)", type: button, crud: N, area: "조직 상세 팝업", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin-asis-org.js:aogDetail", logic: "저장하지 않고 닫음" }, backend: null, result: 팝업 닫힘 }
+  - { id: grid-org-overview, label: "한눈에 보기 표 (조직명 · CC조직 코드 · 조직장 · 조직 영문 명)", type: grid, crud: R, area: "한눈에 보기 팝업", event: none,
+      front: { handler: "aogOvRender", file: "admin-asis-org.js:aogOvRender", logic: "예전 조직도 모양(트리 · 조직명 · 조직장)에 CC조직 코드 · 조직 영문 명을 더함. 조직 코드 칸은 현업 요청으로 뺌(CC조직 코드만). 사용 중인 조직만. 처음엔 2단계까지 펼침. 가상 조직은 [가상] 태그" }, backend: null, result: 간단한 조직 트리 }
+  - { id: inp-org-overview-q, label: "검색 (한눈에 보기 — 조직명 · CC조직 코드 · 조직장 · 영문명)", type: input, crud: R, area: "한눈에 보기 팝업", event: onkeydown,
+      front: { handler: "Enter=aogOvSearch()", file: "admin-asis-org.js:aogOvSearch", logic: "[검색] 또는 Enter 로 적용. 맞는 조직과 상위 함께" }, backend: null, result: 검색 결과 트리 }
+  - { id: btn-org-overview-search, label: "검색 · 초기화 (한눈에 보기)", type: button, crud: R, area: "한눈에 보기 팝업", event: onclick,
+      front: { handler: "aogOvSearch() · aogOvReset()", file: "admin-asis-org.js:aogOvSearch", logic: "검색어 적용 / 비움" }, backend: null, result: 트리 }
+  - { id: btn-org-overview-fold, label: "모두 펼치기 · 모두 접기 · 꺾쇠 (한눈에 보기)", type: button, crud: N, area: "한눈에 보기 팝업", event: onclick,
+      front: { handler: "aogOvAll(펼침) · aogOvToggle(id)", file: "admin-asis-org.js:aogOvAll", logic: "팝업 안 트리를 펼치거나 접음" }, backend: null, result: 트리 }
+  - { id: btn-org-overview-close, label: "닫기 (한눈에 보기)", type: button, crud: N, area: "한눈에 보기 팝업", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin-asis-org.js:aogOvRender", logic: "팝업 닫기" }, backend: null, result: 팝업 닫힘 }
 
 requirements:
-  - { id: FR-ORG-01, text: "사용자는 입력칸 하나로 조직명 · 조직코드 · 조직장을 함께 검색할 수 있어야 한다" }
-  - { id: FR-ORG-02, text: "조직은 본부 · 사업부 · 팀 계층대로 들여쓴 트리로 보여야 하며, 하위 조직이 있는 조직은 접고 펼 수 있어야 한다" }
-  - { id: FR-ORG-03, text: "검색 결과에는 맞는 조직과 그 상위 조직이 함께 보여 어느 조직 아래인지 알 수 있어야 하고, 맞는 글자는 강조되어야 한다" }
-  - { id: FR-ORG-04, text: "목록은 조직명 · 조직코드 · 조직장을 보여야 하며 검색결과 건수와 총 건수를 함께 보여야 한다" }
-  - { id: FR-ORG-05, text: "조직 정보는 HR 조직 마스터에서 받은 값으로 조회만 가능해야 한다(등록 · 수정 · 삭제 없음)" }
-  - { id: FR-ORG-06, text: "조회 조건은 [조회] 또는 Enter 를 눌렀을 때 적용되고 [초기화]로 비울 수 있어야 한다" }
-  - { id: FR-ORG-07, text: "사용자는 [모두 펼치기] · [모두 접기]로 트리 전체를 한 번에 펼치거나 접을 수 있어야 한다" }
+  - { id: FR-ORG-01, text: "관리자는 입력칸 하나로 조직명 · 영문명 · 약어명 · CC조직 코드 · 조직장을 함께 검색할 수 있어야 한다" }
+  - { id: FR-ORG-02, text: "조직은 계층대로 들여쓴 트리로 보여야 하며, 하위 조직이 있는 조직은 접고 펼 수 있어야 한다" }
+  - { id: FR-ORG-03, text: "검색 결과에는 맞는 조직과 그 상위 조직이 함께 보여야 하고, 맞는 글자는 강조되어야 한다" }
+  - { id: FR-ORG-04, text: "조직도와 SG&A 조직은 한 화면 · 한 목록으로 보여야 한다" }
+  - { id: FR-ORG-05, text: "조직 정보는 HR 에서 받은 값으로 등록 · 수정 · 삭제할 수 없어야 하며, 가상 조직 여부만 바꿀 수 있어야 한다" }
+  - { id: FR-ORG-06, text: "관리자는 조직명을 눌러 조직의 모든 정보를 상세 팝업에서 볼 수 있어야 한다" }
+  - { id: FR-ORG-07, text: "가상 조직은 목록과 한눈에 보기에서 조직명 옆 [가상] 태그로 구분되어야 하고, 가상 조직만 걸러 볼 수 있어야 한다" }
+  - { id: FR-ORG-08, text: "관리자는 [한눈에 보기]로 조직명 · CC조직 코드 · 조직장 · 조직 영문 명을 간단한 트리로 볼 수 있어야 한다" }
+  - { id: FR-ORG-09, text: "종료된 조직은 기본으로 숨기고 필요할 때 볼 수 있어야 하며, 사용하지 않는 조직은 보이지 않아야 한다" }

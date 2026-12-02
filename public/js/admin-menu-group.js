@@ -22,8 +22,9 @@ var AMG_RAIL = [
 ];
 var AMG_GROUPS = [
   // [2026.11.27 3차] 사용자 + 조직을 한 메뉴로 · 구성원 조회는 사용자 탭에 합침(HR 데이터 포함, admin-asis-user.js) · 사용자 역할은 권한 관리로
-  { key: 'user',    icon: '👤', title: '사용자 · 조직 관리', group: 'master', tabs: ['user', 'org', 'sgna'],
-    desc: '사용자(HR 구성원 + 시스템 계정), HR 조직도(조회), SG&A 집계 조직을 탭으로 나눠 관리합니다.' },
+  // [2026.12.02] 조직도 + SG&A 조직 → 「조직도」 한 탭(admin-asis-org.js). 옛 주소 #sgna 는 조직도로(AMG_ALIAS)
+  { key: 'user',    icon: '👤', title: '사용자 · 조직 관리', group: 'master', tabs: ['user', 'org'],
+    desc: '사용자(HR 구성원 + 시스템 계정)와 조직도(HR 조직 · SG&A 가상 조직 지정)를 탭으로 나눠 관리합니다.' },
   { key: 'base',    icon: '🔖', title: '코드 · 단가 관리', group: 'master', tabs: ['code', 'acct', 'price', 'closedate'],
     desc: '공통코드 · 계정과목 · P단가 · 회계결산일자 등 업무 기준값을 관리합니다.' },
   { key: 'bp',      icon: '🤝', title: '거래처 · 환율 조회', group: 'master', tabs: ['client', 'partner', 'fx'],
@@ -46,13 +47,13 @@ var AMG_GROUPS = [
   { key: 'golden',  icon: '🏅', title: 'Golden Data set 관리', group: 'agent', tabs: ['golden'] },
 ];
 // 예전 묶음 주소 → 지금 묶음 (2차 개편으로 없어진 묶음)
-var AMG_ALIAS = { sysops: 'batch', member: 'user' };   // member = 없어진 구성원 조회 탭 → 사용자 탭
+var AMG_ALIAS = { sysops: 'batch', member: 'user', sgna: 'org' };   // sgna = 조직도에 합친 SG&A 조직 탭   // member = 없어진 구성원 조회 탭 → 사용자 탭
 
 // 원래 메뉴에 없는 탭(게시판 3종은 admin-asis 의 board 화면 안 탭) · 탭 이름 · 설명 · 출처 보정
 var AMG_SUB = {
   notice: { title: '공지사항', icon: '📢', desc: '공지 · 작업공지 · 안내 · 긴급작업공지를 등록하고 메인팝업 여부를 정합니다.', src: '운영자 작성', render: function () { return aasStdHtml('notice'); } },
   qna:    { title: 'Q&A',     icon: '💬', desc: '사용자 질문에 답변을 등록하고 상태를 바꿉니다.',                         src: '사용자 질문 · 운영자 답변', render: function () { return aasStdHtml('qna'); } },
-  org:    { title: '조직도',  desc: '본부 · 사업부 · 팀 조직 구조를 조회합니다.', src: 'HR 조직 마스터 연동 (조회 전용)' },
+  org:    { title: '조직도',  desc: 'HR 조직(SG&A 조직 포함)을 트리로 조회하고, 조직마다 가상 조직 여부를 정합니다. [한눈에 보기]로 조직 구조를 간단히 봅니다.', src: 'HR 조직 연동(조회) · 가상 조직 여부만 관리자 지정' },
   user:   { title: '사용자', desc: 'HR 구성원과 임시사용자를 한 목록으로 보고, HR 에 없는 사람을 임시사용자로 등록합니다.', src: 'HR 인사 마스터 연동 + 관리자 직접 등록(임시사용자)' }, sgna: { title: 'SG&A 조직' },
   code:   { title: '공통코드' }, acct: { title: '계정과목' }, price: { title: 'P단가' }, fx: { title: '환율' }, closedate: { title: '회계결산일자' },
   client: { title: '고객사' }, partner: { title: '협력사' }, perm: { title: '허용 설정' }, role: { title: '권한 그룹' }, ip: { title: 'IP접근제어' },
