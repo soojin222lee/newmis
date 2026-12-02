@@ -31,11 +31,12 @@ var AMS_EVENTS = ['예산 승인요청 도착', '예산 승인완료', '예산 �
 
 var AMS_DEF = {
   tpl: [
-    { id: 'T-105', title: '[결재요청] ${프로젝트명} 실행예산 상신', date: '2026-11-20', body: '${수신자}님,\n\n${프로젝트명} 실행예산이 상신되었습니다.\n결재함에서 확인해 주세요.\n\n- 기안자: ${기안자}\n- 상신일: ${상신일}' },
-    { id: 'T-104', title: '[승인완료] ${프로젝트명} 실행예산 승인', date: '2026-11-20', body: '${수신자}님,\n\n${프로젝트명} 실행예산이 최종 승인되었습니다.' },
-    { id: 'T-103', title: '[알림] ${프로젝트명} 종료 ${남은일수}일 전', date: '2026-11-12', body: '${프로젝트명} 종료 예정일(${종료일})이 ${남은일수}일 남았습니다.\n종료 전 점검 항목을 확인해 주세요.' },
-    { id: 'T-102', title: '[경보] ERP 예산 전송 실패', date: '2026-10-30', body: 'ERP 예산 전송이 실패했습니다.\n- 대상: ${프로젝트명}\n- 오류: ${오류내용}\n\n재전송이 필요합니다.' },
-    { id: 'T-101', title: '[안내] ${마감월} 인건비 실적 생성 완료', date: '2026-10-28', body: '${마감월} 월마감 인건비 실적이 생성되었습니다.' },
+    // [2026.12.02] 본문은 서식 편집기(마크다운) 원문 — 값은 AS-IS 업무 코드가 실제로 넘기는 이름(AMS_VARS)
+    { id: 'T-105', title: '[결재요청] ${PROJ_NM} 실행예산 상신', date: '2026-11-20', body: '### 실행예산 결재 요청\n\n**${PROJ_NM}** (${PROJ_NO}) 실행예산이 상신되었습니다.\n결재함에서 확인해 주세요.\n\n- 수행 PM: ${PRFM_PRJM_NM}\n- 고객사: ${CSTCO_NM}\n\n[결재함 바로가기](${URL_LINK})' },
+    { id: 'T-104', title: '[승인완료] ${PROJ_NM} 실행예산 승인', date: '2026-11-20', body: '**${PROJ_NM}** (${PROJ_NO}) 실행예산이 최종 승인되었습니다.\n\n[원가현황 바로가기](${URL_LINK})' },
+    { id: 'T-103', title: '[알림] ${PROJ_NM} 종료일 변경', date: '2026-11-12', body: '**${PROJ_NM}** 종료일이 변경되었습니다.\n\n| 구분 | 종료일 |\n| --- | --- |\n| 변경 전 | ${BF_PROJ_END_DT} |\n| 변경 후 | ${AF_PROJ_END_DT} |\n\n- 연장 사유: ${XTSN_RSN}' },
+    { id: 'T-102', title: '[경보] ERP 예산 전송 실패', date: '2026-10-30', body: 'ERP 예산 전송이 실패했습니다.\n\n- 프로젝트: ${PROJ_NM} (${PROJ_NO})\n- PM: ${NAME_PM}\n\n재전송이 필요합니다.' },
+    { id: 'T-101', title: '[안내] 인건비 실적 생성 완료', date: '2026-10-28', body: '**${PROJ_NM}** 월마감 인건비 실적이 생성되었습니다.\n\n[바로가기](${URL_LINK})' },
   ],
   mailing: [
     // rcvRole = 권한 그룹 id(AAR.roles) · rcv = 사번(쉼표) — 권한 그룹이면 그 그룹 안에서 고른 사람(비우면 그룹 전체)
@@ -350,55 +351,192 @@ function amsDel(scr, i) {
   amsPersist(); admCloseModal(); asiteRender(); admToast('삭제했습니다.');
 }
 
-// ════ ② 메일 템플릿 — 왼쪽 목록 + 오른쪽 내용 편집(AS-IS 와 같은 배치) ════
-var amsTplSel = null;   // 선택 템플릿 id | 'new'
+// ════ ② 메일 템플릿 — 왼쪽 목록 + 오른쪽 내용 편집 ════
+// [2026.12.02 남주] UI/UX 개편
+//   · 내용: AS-IS 와 같은 서식 편집기(Toast UI Editor — 마크다운 편집 + 오른쪽 미리보기, 제목 · 굵게 · 목록 · 표 · 이미지 · 링크 · 코드).
+//     AS-IS 는 @toast-ui/vue-editor 2.x(npm), 목업은 빌드가 없어 같은 편집기 3.2.2 를 공식 CDN 에서 불러옴(admin.html 은 안 고침).
+//     못 불러오면(인터넷 막힘) 일반 글 입력칸으로. 저장은 AS-IS 처럼 HTML(getHTML) + 다시 고칠 수 있게 마크다운 원문
+//   · 값 버튼: 지어낸 한글 이름 → AS-IS 업무 코드가 실제로 넘기는 이름(mailContentVar.put / Map.of). 보내는 업무마다 넘기는 값이 다름
+//   · 저장 안 한 변경 보호: '저장 안 됨' 표시, 다른 템플릿 · 새 템플릿으로 갈 때 확인, [취소] = 고치기 전으로 되돌림.
+//     입력값은 AMS_TD 에 담아 [조회] · 탭 이동으로 다시 그려도 남음
+//   · 메일링이 연결된 템플릿은 삭제를 막음(지우면 메일링이 템플릿 없이 남아 메일이 안 나감). '메일링 N건'을 누르면 연결된 메일링 목록
+var AMS_VARS = [
+  ['PROJ_ID', '프로젝트 ID'], ['PROJ_NO', '프로젝트 번호'], ['PROJ_NM', '프로젝트명'], ['CSTCO_NM', '고객사명'],
+  ['PRFM_PRJM_NM', '수행 PM 이름'], ['NAME_PM', 'PM 이름'], ['BF_PROJ_END_DT', '변경 전 종료일'], ['AF_PROJ_END_DT', '변경 후 종료일'],
+  ['XTSN_RSN', '연장 사유'], ['URL_LINK', '바로가기 링크'], ['proj_no', '프로젝트 번호(소문자로 넘기는 업무)'], ['proj_nm', '프로젝트명(소문자로 넘기는 업무)'],
+  ['emp_korn_nm', '검토자 이름'],
+];
+var AMS_TUI = { js: 'https://uicdn.toast.com/editor/3.2.2/toastui-editor-all.min.js', css: 'https://uicdn.toast.com/editor/3.2.2/toastui-editor.min.css', ko: 'https://uicdn.toast.com/editor/3.2.2/i18n/ko-kr.min.js' };
+var AMS_TUI_STATE = '';   // '' | 'loading' | 'ok' | 'fail'
+var AMS_ED = null;        // 편집기 인스턴스
+var AMS_ED_HOST = null;   // 편집기를 붙인 칸
+var amsTplSel = null;     // 선택 템플릿 id | 'new'
+var AMS_TD = null;        // 편집 중인 값 { id, title, body, dirty }
+
+function amsTuiLoad(done) {
+  if (AMS_TUI_STATE === 'ok') return done();
+  if (AMS_TUI_STATE === 'fail') return done();
+  if (AMS_TUI_STATE === 'loading') { (amsTuiLoad.q = amsTuiLoad.q || []).push(done); return; }
+  AMS_TUI_STATE = 'loading'; (amsTuiLoad.q = amsTuiLoad.q || []).push(done);
+  var fin = function (ok) { AMS_TUI_STATE = ok ? 'ok' : 'fail'; var q = amsTuiLoad.q || []; amsTuiLoad.q = []; q.forEach(function (f) { f(); }); };
+  var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = AMS_TUI.css; document.head.appendChild(css);
+  var sc = document.createElement('script'); sc.src = AMS_TUI.js;
+  var t = setTimeout(function () { if (AMS_TUI_STATE === 'loading') fin(false); }, 8000);
+  sc.onload = function () {
+    var ko = document.createElement('script'); ko.src = AMS_TUI.ko;
+    ko.onload = ko.onerror = function () { clearTimeout(t); fin(!!(window.toastui && window.toastui.Editor)); };
+    document.head.appendChild(ko);
+  };
+  sc.onerror = function () { clearTimeout(t); fin(false); };
+  document.head.appendChild(sc);
+}
+function amsTplFind(id) { return AMS.tpl.find(function (x) { return x.id === id; }) || null; }
+// 지금 고르고 있는 템플릿의 편집값(없으면 저장값으로 새로 만듦)
+function amsTdFor(id) {
+  if (AMS_TD && AMS_TD.id === id) return AMS_TD;
+  var t = id === 'new' ? { title: '', body: '' } : (amsTplFind(id) || { title: '', body: '' });
+  AMS_TD = { id: id, title: t.title, body: t.body, dirty: false };
+  return AMS_TD;
+}
+function amsTdMark() {
+  if (!AMS_TD) return;
+  var t = AMS_TD.id === 'new' ? { title: '', body: '' } : (amsTplFind(AMS_TD.id) || {});
+  AMS_TD.dirty = AMS_TD.title !== (t.title || '') || AMS_TD.body !== (t.body || '');
+  var b = document.getElementById('ams-t-dirty'); if (b) b.style.display = AMS_TD.dirty ? '' : 'none';
+}
+function amsTdTitle(v) { if (AMS_TD) { AMS_TD.title = v; amsTdMark(); } }
+function amsTplUsers(id) { return AMS.mailing.filter(function (m) { return m.tpl === id; }); }
+
 function amsTplHtml() {
   var q = amsQ.mailtpl;
   var rows = AMS.tpl.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) { return !q.title || x.r.title.toLowerCase().indexOf(q.title.toLowerCase()) >= 0; });
   if (amsTplSel == null && rows.length) amsTplSel = rows[0].r.id;
   var body = rows.length ? rows.map(function (x) {
-    var used = AMS.mailing.filter(function (m) { return m.tpl === x.r.id; }).length;
+    var used = amsTplUsers(x.r.id).length, dirty = AMS_TD && AMS_TD.dirty && AMS_TD.id === x.r.id;
     return '<tr class="' + (amsTplSel === x.r.id ? 'aas-on' : '') + '" onclick="amsTplPick(\'' + x.r.id + '\')" style="cursor:pointer"><td class="adm-code">' + amsE(x.r.id) + '</td>'
-      + '<td><b>' + amsE(x.r.title) + '</b>' + (used ? ' <span class="adm-muted">· 메일링 ' + used + '</span>' : '') + '</td><td class="adm-muted">' + amsE(x.r.date) + '</td>'
-      + '<td style="text-align:center"><button class="adm-btn sm del" onclick="event.stopPropagation();amsAskDel(\'mailtpl\',' + x.i + ')">삭제</button></td></tr>';
+      + '<td><b>' + amsE(x.r.title) + '</b>' + (dirty ? ' <span class="ams-dirty">저장 안 됨</span>' : '')
+      + (used ? '<div><button class="ams-used" onclick="event.stopPropagation();amsTplUsedPop(\'' + x.r.id + '\')" title="연결된 메일링 보기">연결된 메일링 ' + used + '건</button></div>' : '') + '</td>'
+      + '<td class="adm-muted" style="white-space:nowrap">' + amsE(x.r.date) + '</td>'
+      + '<td style="text-align:center"><button class="adm-btn sm del" onclick="event.stopPropagation();amsTplAskDel(' + x.i + ')">삭제</button></td></tr>';
   }).join('') : amsEmpty(4);
-  var isNew = amsTplSel === 'new';
-  var t = isNew ? { id: '', title: '', body: '', date: '' } : (AMS.tpl.find(function (x) { return x.id === amsTplSel; }) || null);
-  var vars = ['${수신자}', '${프로젝트명}', '${기안자}', '${상신일}', '${종료일}', '${남은일수}', '${마감월}', '${오류내용}'];
-  var edit = t ? '<div class="ams-edit"><div class="ams-edit-h"><b>' + (isNew ? '새 템플릿' : amsE(t.id)) + '</b>' + (t.date ? '<span class="adm-muted"> · 등록일자 ' + amsE(t.date) + '</span>' : '') + '</div>'
-    + '<div class="adm-field full"><label>제목<span class="req">*</span></label><input id="ams-t-title" value="' + amsE(t.title) + '"></div>'
-    + '<div class="adm-field full"><label>내용<span class="req">*</span></label><textarea id="ams-t-body" rows="12">' + amsE(t.body) + '</textarea></div>'
-    + '<div class="ams-vars"><span class="adm-muted">넣을 수 있는 값</span>' + vars.map(function (v) { return '<button class="ams-var" onclick="amsTplVar(\'' + v + '\')" title="내용 커서 위치에 넣기">' + v + '</button>'; }).join('') + '</div>'
-    + '<div class="ams-edit-f"><button class="adm-btn" onclick="amsTplCancel()">취소</button><button class="adm-btn pri" onclick="amsTplSave()">' + (isNew ? '등록' : '저장') + '</button></div></div>'
-    : '<div class="ams-edit aas-empty">왼쪽에서 템플릿을 고르거나 [＋ 템플릿 등록]을 누르세요.</div>';
+  var isNew = amsTplSel === 'new', saved = isNew ? null : amsTplFind(amsTplSel);
+  var edit;
+  if (isNew || saved) {
+    var d = amsTdFor(amsTplSel);
+    edit = '<div class="ams-edit"><div class="ams-edit-h"><b>' + (isNew ? '새 템플릿' : amsE(saved.id)) + '</b>' + (saved && saved.date ? '<span class="adm-muted"> · 등록일자 ' + amsE(saved.date) + '</span>' : '')
+      + '<span id="ams-t-dirty" class="ams-dirty" style="' + (d.dirty ? '' : 'display:none') + '">저장 안 됨</span></div>'
+      + '<div class="adm-field full"><label>제목<span class="req">*</span></label><input id="ams-t-title" value="' + amsE(d.title) + '" oninput="amsTdTitle(this.value)"></div>'
+      + '<div class="adm-field full"><label>내용<span class="req">*</span> <span class="adm-muted">(왼쪽에 쓰면 오른쪽에 받는 사람이 볼 모양이 보입니다)</span></label><div id="ams-t-editor" class="ams-editor"><div class="adm-muted ams-ed-load">서식 편집기를 불러오는 중…</div></div></div>'
+      + '<div class="ams-vars"><span class="ams-vars-h">넣을 수 있는 값 <span class="adm-muted">(누르면 커서 위치에 넣음 · 보내는 업무에 따라 넘겨주는 값이 다름)</span></span>' + AMS_VARS.map(function (v) {
+        return '<button class="ams-var" onclick="amsTplVar(\'${' + v[0] + '}\')" title="' + amsE(v[1]) + '"><code>${' + v[0] + '}</code><span>' + amsE(v[1]) + '</span></button>';
+      }).join('') + '</div>'
+      + '<div class="ams-edit-f"><button class="adm-btn" onclick="amsTplCancel()">취소</button><button class="adm-btn pri" onclick="amsTplSave()">' + (isNew ? '등록' : '저장') + '</button></div></div>';
+    setTimeout(amsTplMount, 0);
+  } else {
+    edit = '<div class="ams-edit aas-empty">왼쪽에서 템플릿을 고르거나 [＋ 템플릿 등록]을 누르세요.</div>';
+  }
   return amsSearchBox('mailtpl', [{ k: 'title', label: '제목' }])
-    + '<div class="aas-split"><div class="aas-main"><div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + AMS.tpl.length + '건</span></span><span class="aas-sp"></span>'
+    + '<div class="aas-split ams-tsplit"><div class="aas-main"><div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + AMS.tpl.length + '건</span></span><span class="aas-sp"></span>'
     + '<button class="adm-btn pri" onclick="amsTplPick(\'new\')">＋ 템플릿 등록</button></div>'
     + '<table class="adm-table aas-table"><thead><tr><th>템플릿ID</th><th>제목</th><th>등록일자</th><th style="text-align:center">관리</th></tr></thead><tbody>' + body + '</tbody></table></div>'
     + edit + '</div>'
-    + '<div class="adm-note">※ 메일링리스트의 [템플릿]에서 고른 템플릿으로 메일을 만듭니다. <b>${…}</b> 자리는 발송 때 실제 값으로 바뀝니다. 쓰고 있는 템플릿을 지우면 그 메일링은 템플릿이 비게 됩니다.</div>';
+    + '<div class="adm-note">※ 메일링리스트의 [템플릿]에서 고른 템플릿으로 메일을 만듭니다. <b>${…}</b> 자리는 발송 때 업무 프로그램이 넘겨준 값으로 바뀝니다. 값 이름은 AS-IS 업무 코드에 실제로 있는 것이며, 보내는 업무마다 넘겨주는 값이 다릅니다(값을 쓰는 모양 <b>${이름}</b> 은 개발 확인 필요).<br>'
+    + '※ 메일링이 연결된 템플릿은 지울 수 없습니다. 메일링리스트에서 다른 템플릿으로 바꾼 뒤 지우세요.</div>';
 }
-function amsTplPick(id) { amsTplSel = id; asiteRender(); }
-function amsTplCancel() { amsTplSel = AMS.tpl.length ? AMS.tpl[0].id : null; asiteRender(); }
+// 편집기 붙이기(그릴 때마다 새로 — 값은 AMS_TD 에서)
+function amsTplMount() {
+  var host = document.getElementById('ams-t-editor'); if (!host || !AMS_TD) return;
+  amsTuiLoad(function () {
+    host = document.getElementById('ams-t-editor'); if (!host || !AMS_TD) return;
+    // 다시 그리면 예전 편집기 칸은 이미 화면에서 빠짐 → 화면에 남아 있을 때만 정리
+    if (AMS_ED) { if (AMS_ED_HOST && document.body.contains(AMS_ED_HOST)) { try { AMS_ED.destroy(); } catch (e) {} } AMS_ED = null; }
+    AMS_ED_HOST = host;
+    host.innerHTML = '';
+    if (AMS_TUI_STATE === 'ok') {
+      AMS_ED = new window.toastui.Editor({
+        el: host, height: '360px', initialEditType: 'markdown', previewStyle: 'vertical', initialValue: AMS_TD.body || '',
+        language: 'ko-KR', usageStatistics: false, hideModeSwitch: false,
+        toolbarItems: [['heading', 'bold', 'italic', 'strike'], ['hr', 'quote'], ['ul', 'ol', 'task', 'indent', 'outdent'], ['table', 'image', 'link'], ['code', 'codeblock']],
+        events: { change: function () { if (AMS_ED && AMS_TD) { AMS_TD.body = AMS_ED.getMarkdown(); amsTdMark(); } } },
+      });
+    } else {
+      host.innerHTML = '<div class="adm-muted ams-ed-load">서식 편집기를 불러오지 못해(인터넷 연결 확인) 일반 글 입력칸으로 엽니다.</div><textarea id="ams-t-body" rows="12" oninput="if(AMS_TD){AMS_TD.body=this.value;amsTdMark();}">' + amsE(AMS_TD.body || '') + '</textarea>';
+    }
+  });
+}
+// 저장 안 한 변경이 있으면 확인 후 진행
+function amsTdGuard(go, msg) {
+  if (!AMS_TD || !AMS_TD.dirty) return go();
+  amsTplGo = go;
+  admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>저장하지 않은 내용</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-confirm"><b>' + amsE(AMS_TD.title || '새 템플릿') + '</b> 에 저장하지 않은 내용이 있습니다.<br>' + msg + '</div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">계속 고치기</button><button class="adm-btn pri aas-danger" onclick="admCloseModal();amsTplGoRun()">버리고 진행</button></div></div>');
+}
+var amsTplGo = null;
+function amsTplGoRun() { var g = amsTplGo; amsTplGo = null; if (g) g(); }
+function amsTplPick(id) {
+  if (id === amsTplSel) return;
+  amsTdGuard(function () { AMS_TD = null; amsTplSel = id; asiteRender(); }, '버리고 ' + (id === 'new' ? '새 템플릿을 만들까요?' : '다른 템플릿으로 갈까요?'));
+}
+// [취소] = 고치기 전으로 되돌림(새 템플릿이면 닫고 첫 템플릿으로)
+function amsTplCancel() {
+  var go = function () { AMS_TD = null; if (amsTplSel === 'new') amsTplSel = AMS.tpl.length ? AMS.tpl[0].id : null; asiteRender(); };
+  if (amsTplSel !== 'new' && !(AMS_TD && AMS_TD.dirty)) return;   // 바뀐 게 없으면 그대로
+  amsTdGuard(go, amsTplSel === 'new' ? '버리고 닫을까요?' : '고치기 전으로 되돌릴까요?');
+}
 function amsTplVar(v) {
+  if (AMS_ED) { AMS_ED.insertText(v); AMS_ED.focus(); return; }
   var ta = document.getElementById('ams-t-body'); if (!ta) return;
   var s = ta.selectionStart || ta.value.length;
   ta.value = ta.value.slice(0, s) + v + ta.value.slice(ta.selectionEnd || s);
   ta.focus(); ta.selectionStart = ta.selectionEnd = s + v.length;
+  if (AMS_TD) { AMS_TD.body = ta.value; amsTdMark(); }
 }
 function amsTplSave() {
-  var title = document.getElementById('ams-t-title').value.trim(), body = document.getElementById('ams-t-body').value.trim();
+  if (!AMS_TD) return;
+  var title = String(AMS_TD.title || '').trim(), body = String(AMS_TD.body || '').trim();
+  var html = AMS_ED ? AMS_ED.getHTML() : amsE(body).replace(/\n/g, '<br>');
   if (!title) { admToast('제목을 입력해 주세요.'); return; }
   if (!body) { admToast('내용을 입력해 주세요.'); return; }
   if (amsTplSel === 'new') {
     var id = 'T-' + (Math.max.apply(null, AMS.tpl.map(function (t) { return Number(String(t.id).replace(/\D/g, '')) || 0; }).concat([100])) + 1);
     var today = (typeof admNowStr === 'function') ? admNowStr().slice(0, 10) : new Date().toISOString().slice(0, 10);
-    AMS.tpl.unshift({ id: id, title: title, body: body, date: today }); amsTplSel = id;
-    amsPersist(); asiteRender(); admToast('템플릿을 등록했습니다.');
+    AMS.tpl.unshift({ id: id, title: title, body: body, html: html, date: today }); amsTplSel = id;
+    AMS_TD = null; amsPersist(); asiteRender(); admToast('템플릿을 등록했습니다.');
   } else {
-    var t = AMS.tpl.find(function (x) { return x.id === amsTplSel; }); if (!t) return;
-    t.title = title; t.body = body; amsPersist(); asiteRender(); admToast('템플릿을 저장했습니다.');
+    var t = amsTplFind(amsTplSel); if (!t) return;
+    t.title = title; t.body = body; t.html = html; AMS_TD = null; amsPersist(); asiteRender(); admToast('템플릿을 저장했습니다.');
   }
+}
+// 삭제 — 메일링이 연결되어 있으면 막고 어디서 쓰는지 보여 줌
+function amsTplAskDel(i) {
+  var t = AMS.tpl[i]; if (!t) return;
+  var users = amsTplUsers(t.id);
+  if (users.length) return amsTplUsedPop(t.id, true);
+  amsAskDel('mailtpl', i);
+}
+function amsTplUsedPop(id, forDel) {
+  var t = amsTplFind(id); if (!t) return;
+  var users = amsTplUsers(id);
+  var rows = users.map(function (m) {
+    var i = AMS.mailing.indexOf(m);
+    return '<tr><td class="adm-code">' + amsE(m.id) + '</td><td><b>' + amsE(m.title) + '</b><div class="ams-code">' + amsE(m.code || '') + '</div></td><td>' + amsE(m.send) + '</td>'
+      + '<td style="text-align:center"><button class="adm-btn sm" onclick="amsTplOpenMailing(' + i + ')">열기</button></td></tr>';
+  }).join('');
+  admModal('<div class="adm-modal" style="width:560px;max-width:96vw"><div class="adm-modal-head"><b>' + (forDel ? '삭제할 수 없습니다' : '연결된 메일링') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-confirm" style="text-align:left"><b>' + amsE(t.title) + '</b> 에 연결된 메일링이 ' + users.length + '건 있습니다.'
+    + (forDel ? '<br><span style="color:#c40025">지우면 이 메일링들이 템플릿 없이 남아 메일이 나가지 않습니다. 메일링리스트에서 다른 템플릿으로 바꾼 뒤 지우세요.</span>' : '') + '</div>'
+    + '<div style="padding:0 20px 8px"><table class="adm-table aas-table"><thead><tr><th>메일링ID</th><th>제목 · 메일링 코드</th><th>발송형식</th><th style="text-align:center">수정</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
+}
+// 메일링리스트 탭으로 가서 그 메일링 수정 팝업을 엶
+function amsTplOpenMailing(i) {
+  admCloseModal();
+  amsTdGuard(function () {
+    AMS_TD = null;
+    if (typeof amgTab === 'function') amgTab('mailing', 'mailing'); else adminGo('mailing');
+    setTimeout(function () { amsMailingForm(i); }, 50);
+  }, '버리고 메일링리스트로 갈까요?');
 }
 
 // ── 화면 등록: ADMIN_SECTIONS 에 넣고(메뉴 묶음이 탭으로 씀) admSectionBody 를 감쌈 ──
@@ -439,6 +577,15 @@ function amsTplSave() {
     + '.ams-edit input,.ams-edit textarea{border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;padding:9px 11px;font-family:inherit;font-size:13.5px;line-height:1.6}'
     + '.ams-edit-h{font-size:14px}.ams-edit-f{display:flex;justify-content:flex-end;gap:6px}'
     + '.ams-vars{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px}'
-    + '.ams-var{border:1px solid #cfe0fb;background:var(--sk-blue-soft,#e8f0fe);color:var(--sk-blue-deep,#1d4ed8);border-radius:6px;padding:3px 7px;font-size:12px;font-family:inherit;cursor:pointer}';
+    + '.ams-var{border:1px solid #cfe0fb;background:var(--sk-blue-soft,#e8f0fe);color:var(--sk-blue-deep,#1d4ed8);border-radius:6px;padding:3px 7px;font-size:12px;font-family:inherit;cursor:pointer}'
+    // [2026.12.02] 템플릿 개편 — 편집 칸 넓게(미리보기가 옆에 붙음) · 값 버튼(코드 + 뜻) · 저장 안 됨 · 연결된 메일링
+    + '.ams-tsplit .aas-main{flex:1 1 0;min-width:0}.ams-tsplit .ams-edit{flex:0 0 62%;min-width:0}'
+    + '.ams-edit-h{display:flex;align-items:center;gap:6px}.ams-edit-h .ams-dirty{margin-left:auto}'
+    + '.ams-dirty{display:inline-block;font-size:12px;font-weight:800;color:#92400e;background:#fef3c7;border:1px solid #fde68a;border-radius:999px;padding:1px 9px}'
+    + '.ams-used{border:0;background:none;padding:0;margin-top:3px;font:inherit;font-size:12px;color:var(--sk-blue-deep,#1d4ed8);cursor:pointer;text-decoration:underline}'
+    + '.ams-editor{min-height:120px}.ams-editor textarea{width:100%;box-sizing:border-box;margin-top:6px}.ams-ed-load{font-size:13px;padding:10px 2px}'
+    + '.ams-editor .toastui-editor-defaultUI{border-radius:8px;font-family:inherit}.ams-editor .toastui-editor-contents{font-size:14px}'
+    + '.ams-vars-h{width:100%;font-size:12.5px;font-weight:800;color:#475569}'
+    + '.ams-var{display:inline-flex;align-items:center;gap:5px}.ams-var code{font-family:var(--sk-mono,ui-monospace,Consolas,monospace);font-size:12px;background:none}.ams-var span{color:#475569;font-size:11.5px}';
   document.head.appendChild(st);
 })();

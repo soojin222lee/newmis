@@ -1,48 +1,69 @@
 # rawdata: 관리자 > 메일 관리 > [메일 템플릿] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주] AS-IS 「메일발송 관리 > 템플릿관리」 탭을 옮김.
+# [2026.12.02 남주] UI/UX 개편 — AS-IS 서식 편집기(Toast UI, 마크다운 + 옆 미리보기) · 값 버튼을 AS-IS 업무 코드의 실제 값 이름으로 ·
+#   저장 안 한 변경 보호(표시 · 이동 확인 · [취소]=되돌림) · 메일링이 연결된 템플릿은 삭제 막음 · '연결된 메일링 N건' 누르면 목록
 
 screen:
   id: s-admin-mailtpl
   name: 메일 템플릿
   menu_path: "관리자 > 메일 관리 > [메일 템플릿] 탭"
   route: "/admin.html#mailing (옛 키 #mailtpl 로 와도 이 탭으로 열림)"
-  entry: "adminGo('mailing') → amgTab('mailing','mailtpl') → admSectionBody → amgBody → amsTplHtml"
+  entry: "adminGo('mailing') → amgTab('mailing','mailtpl') → admSectionBody → amgBody → amsTplHtml → amsTplMount(편집기)"
   data_source: "관리자 직접 작성 (AS-IS 템플릿관리)"
-  asis_source: "base-front src/views/admin/postbox/TemplateManagement.vue · Template.ts"
+  asis_source: "base-front src/views/admin/postbox/TemplateManagement.vue · Template.ts · 값 이름: its-biz-project-master core ProjectLogic · ProjectChecklistLogic · ExecutionBudgetLogic · GdsRsrcPlanLogic(mailContentVar.put / Map.of)"
   source_files:
-    - public/js/admin-asis-mail.js    # 렌더 · 핸들러 · 목업 데이터(AMS_DEF.tpl)
+    - public/js/admin-asis-mail.js    # 렌더 · 핸들러 · 목업 데이터(AMS_DEF.tpl) · 값 목록(AMS_VARS) · 편집기 불러오기(amsTuiLoad)
     - public/js/admin-menu-group.js   # '메일 관리' 묶음 탭(메일링리스트 · 메일 템플릿 · 발송 현황)
+  external_lib: "Toast UI Editor 3.2.2 (uicdn.toast.com · 한국어) — AS-IS 는 @toast-ui/vue-editor 2.5. 못 불러오면 일반 글 입력칸"
   purpose: >
-    메일 제목과 내용 틀을 관리한다. ${…} 자리는 발송 때 실제 값으로 바뀐다. 메일링리스트가 이 템플릿을 고른다.
-  asis_diff: "AS-IS 와 같은 배치(왼쪽 목록 + 오른쪽 편집). 편집기는 서식 편집기(toast-ui) 대신 글 상자 + '넣을 수 있는 값' 버튼. 행삭제 체크 대신 행별 [삭제]"
+    메일 제목과 내용 틀을 관리한다. ${…} 자리는 발송 때 업무 프로그램이 넘겨준 값으로 바뀐다. 메일링리스트가 이 템플릿을 고른다.
+  asis_diff: >
+    AS-IS 는 목록 → 편집 화면으로 바뀌지만 목업은 왼쪽 목록 + 오른쪽 편집을 한 화면에. 편집기는 AS-IS 와 같은 서식 편집기(마크다운 + 옆 미리보기,
+    같은 도구 모음), 저장은 AS-IS 처럼 HTML(getHTML) + 다시 고칠 수 있게 마크다운 원문도 둠. AS-IS 에 없는 것: 값 넣기 버튼 · 저장 안 됨 표시 ·
+    이동 확인 · 연결된 메일링 수와 삭제 막기(AS-IS 는 [행삭제] → [저장], 연결 검사 없음). AS-IS 저장 전 '저장하시겠습니까?' 확인은 뺌(다른 관리 화면과 같게).
+  data_model: "템플릿 { id(T-n) · title · body(마크다운 원문) · html(발송용 HTML) · date(등록일자) }"
+  open_issue: "템플릿 안에서 값을 쓰는 모양(${PROJ_NM} 인지 다른 모양인지)은 메일 서버 코드가 저장소에 없어 확인 못 함 — 개발 확인 필요"
 
 elements:
   - { id: inp-mailtpl-title, label: "제목 (조회 조건)", type: input, crud: R, area: "조회 조건", event: oninput,
-      front: { handler: "amsSet('mailtpl','title',값) · Enter=amsSearch('mailtpl')", file: "admin-asis-mail.js:amsSet", logic: "제목에 들어간 글자로 찾음" }, backend: null, result: "조회 조건 입력값" }
+      front: { handler: "amsSet('mailtpl','title',값) · Enter=amsSearch('mailtpl')", file: "admin-asis-mail.js:amsSet", logic: "제목에 들어간 글자로 찾음. [조회]를 눌러야 적용. 다시 그려도 고치던 내용은 남음(AMS_TD)" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-mailtpl-reset, label: 초기화, type: button, crud: N, area: "조회 조건", event: onclick,
       front: { handler: "amsReset('mailtpl')", file: "admin-asis-mail.js:amsReset", logic: "조건 비움" }, backend: null, result: 전체 목록 }
   - { id: btn-mailtpl-search, label: 조회, type: button, crud: R, area: "조회 조건", event: onclick,
       front: { handler: "amsSearch('mailtpl')", file: "admin-asis-mail.js:amsSearch", logic: "조건 적용" }, backend: null, result: "검색결과 N건 / 총 M건" }
   - { id: grid-mailtpl, label: "템플릿 표 (템플릿ID · 제목 · 등록일자 · 관리)", type: grid, crud: R, area: 왼쪽 표, event: none,
-      front: { handler: "amsTplHtml", file: "admin-asis-mail.js:amsTplHtml", logic: "제목 옆에 이 템플릿을 쓰는 메일링 수 표시. 처음엔 첫 템플릿 선택" }, backend: null, result: 템플릿 목록 }
+      front: { handler: "amsTplHtml", file: "admin-asis-mail.js:amsTplHtml", logic: "제목 아래 '연결된 메일링 N건'(메일링리스트에서 이 템플릿을 고른 수). 고치는 중인 템플릿은 '저장 안 됨'. 처음엔 첫 템플릿 선택" }, backend: null, result: 템플릿 목록 }
   - { id: row-mailtpl-pick, label: "템플릿 줄 클릭 (편집 열기)", type: grid-row, crud: R, area: 왼쪽 표, event: onclick,
-      front: { handler: "amsTplPick(id)", file: "admin-asis-mail.js:amsTplPick", logic: "오른쪽 편집 칸에 제목 · 내용을 채움" }, backend: null, result: 오른쪽 편집 칸 }
+      front: { handler: "amsTplPick(id)", file: "admin-asis-mail.js:amsTplPick", logic: "오른쪽 편집 칸에 제목 · 내용을 채움. 저장 안 한 변경이 있으면 '버리고 다른 템플릿으로 갈까요?' 확인(amsTdGuard)" }, backend: null, result: 오른쪽 편집 칸 }
+  - { id: btn-mailtpl-used, label: "연결된 메일링 N건 (눌러서 목록 팝업 열기)", type: link, crud: N, area: 왼쪽 표, event: onclick,
+      front: { handler: "amsTplUsedPop(id)", file: "admin-asis-mail.js:amsTplUsedPop", logic: "이 템플릿을 고른 메일링(메일링ID · 제목 · 메일링 코드 · 발송형식) 목록" }, backend: null, result: 연결된 메일링 팝업 }
+  - { id: btn-mailtpl-used-open, label: "열기 (연결된 메일링 팝업 — 메일링 수정 팝업으로 이동)", type: button, crud: N, area: "연결된 메일링 팝업", event: onclick,
+      front: { handler: "amsTplOpenMailing(idx)", file: "admin-asis-mail.js:amsTplOpenMailing", logic: "메일링리스트 탭으로 가서 그 메일링 수정 팝업을 엶(저장 안 한 변경이 있으면 먼저 확인)" }, backend: null, result: 메일링 수정 팝업 }
   - { id: btn-mailtpl-add, label: "＋ 템플릿 등록", type: button, crud: C, area: "표 위 툴바", event: onclick,
-      front: { handler: "amsTplPick('new')", file: "admin-asis-mail.js:amsTplPick", logic: "오른쪽 편집 칸을 빈 새 템플릿으로" }, backend: null, result: 빈 편집 칸 }
-  - { id: btn-mailtpl-var, label: "넣을 수 있는 값 (${수신자} · ${프로젝트명} …)", type: button, crud: N, area: "편집 칸 아래", event: onclick,
-      front: { handler: "amsTplVar(값)", file: "admin-asis-mail.js:amsTplVar", logic: "내용 글 상자의 커서 자리에 넣음" }, backend: null, result: 내용 갱신 }
+      front: { handler: "amsTplPick('new')", file: "admin-asis-mail.js:amsTplPick", logic: "오른쪽 편집 칸을 빈 새 템플릿으로(저장 안 한 변경이 있으면 확인)" }, backend: null, result: 빈 편집 칸 }
+  - { id: inp-mailtpl-edit-title, label: "제목 (편집 칸)", type: input, crud: U, area: "편집 칸", event: oninput,
+      front: { handler: "amsTdTitle(값)", file: "admin-asis-mail.js:amsTdTitle", logic: "바뀌면 '저장 안 됨' 표시" }, backend: null, result: 입력값 }
+  - { id: edt-mailtpl-body, label: "내용 (서식 편집기 — 제목 · 굵게 · 기울임 · 취소선 · 가로줄 · 인용 · 목록 · 할 일 · 들여쓰기 · 표 · 이미지 · 링크 · 코드, 오른쪽 미리보기, 마크다운/위지윅 전환)", type: editor, crud: U, area: "편집 칸", event: onchange,
+      front: { handler: "amsTplMount → toastui.Editor events.change", file: "admin-asis-mail.js:amsTplMount", logic: "AS-IS TemplateManagement.vue editorOptions 와 같은 도구 모음 · initialEditType markdown · previewStyle vertical. 바뀌면 '저장 안 됨'. 편집기를 못 불러오면 일반 글 입력칸 + 안내" }, backend: null, result: 입력값 }
+  - { id: btn-mailtpl-var, label: "넣을 수 있는 값 (${PROJ_ID} · ${PROJ_NO} · ${PROJ_NM} · ${CSTCO_NM} · ${PRFM_PRJM_NM} · ${NAME_PM} · ${BF_PROJ_END_DT} · ${AF_PROJ_END_DT} · ${XTSN_RSN} · ${URL_LINK} · ${proj_no} · ${proj_nm} · ${emp_korn_nm})", type: button, crud: N, area: "편집 칸 아래", event: onclick,
+      front: { handler: "amsTplVar(값)", file: "admin-asis-mail.js:amsTplVar", logic: "편집기 커서 자리에 넣음(insertText). 값 이름은 AS-IS 업무 코드가 실제로 넘기는 것(AMS_VARS) — 버튼에 한글 뜻. 보내는 업무마다 넘기는 값이 다르고 대 · 소문자도 업무마다 다름" }, backend: null, result: 내용 갱신 }
   - { id: btn-mailtpl-save, label: "등록 · 저장 (편집 칸)", type: button, crud: U, area: "편집 칸 아래", event: onclick,
-      front: { handler: "amsTplSave()", file: "admin-asis-mail.js:amsTplSave", logic: "검사: '제목을 입력해 주세요.' · '내용을 입력해 주세요.'. 새 템플릿이면 ID(T-n) · 등록일자 자동, 맨 위에 추가" }, backend: null, result: 목록 갱신 + 토스트 }
+      front: { handler: "amsTplSave()", file: "admin-asis-mail.js:amsTplSave", logic: "검사: '제목을 입력해 주세요.' · '내용을 입력해 주세요.'(AS-IS 문구). 마크다운 원문 + HTML(getHTML, AS-IS 와 같음) 저장. 새 템플릿이면 ID(T-n) · 등록일자 자동, 맨 위에 추가" }, backend: null, result: 목록 갱신 + 토스트 }
   - { id: btn-mailtpl-cancel, label: "취소 (편집 칸)", type: button, crud: N, area: "편집 칸 아래", event: onclick,
-      front: { handler: "amsTplCancel()", file: "admin-asis-mail.js:amsTplCancel", logic: "고친 내용을 버리고 첫 템플릿으로" }, backend: null, result: 편집 칸 }
+      front: { handler: "amsTplCancel()", file: "admin-asis-mail.js:amsTplCancel", logic: "바뀐 게 있으면 '고치기 전으로 되돌릴까요?' 확인 후 저장된 값으로 되돌림. 새 템플릿이면 닫고 첫 템플릿으로" }, backend: null, result: 편집 칸 }
+  - { id: btn-mailtpl-guard, label: "계속 고치기 · 버리고 진행 (저장하지 않은 내용 확인창)", type: button, crud: N, area: "확인 팝업", event: onclick,
+      front: { handler: "admCloseModal() · amsTplGoRun()", file: "admin-asis-mail.js:amsTdGuard", logic: "계속 고치기 = 그대로 / 버리고 진행 = 고친 내용을 버리고 이동 · 되돌림" }, backend: null, result: 편집 칸 }
   - { id: btn-mailtpl-del, label: "삭제 (행)", type: button, crud: D, area: "왼쪽 표 관리 칸", event: onclick,
-      front: { handler: "amsAskDel('mailtpl',idx) → amsDel('mailtpl',idx)", file: "admin-asis-mail.js:amsAskDel", logic: "쓰고 있는 메일링이 있으면 그 수를 알림. 지우면 그 메일링의 템플릿은 비게 됨(메일링 목록에서 '-')" }, backend: null, result: 목록 갱신 }
+      front: { handler: "amsTplAskDel(idx) → amsAskDel('mailtpl',idx) → amsDel('mailtpl',idx)", file: "admin-asis-mail.js:amsTplAskDel", logic: "연결된 메일링이 있으면 '삭제할 수 없습니다' 팝업(연결된 메일링 목록 + 다른 템플릿으로 바꾼 뒤 지우라는 안내). 없으면 삭제 확인 후 지움" }, backend: null, result: 목록 갱신 }
 
 requirements:
   - { id: FR-MTP-01, text: "관리자는 제목으로 메일 템플릿을 조회할 수 있어야 한다" }
   - { id: FR-MTP-02, text: "관리자는 목록에서 템플릿을 골라 제목과 내용을 고치고 저장할 수 있어야 한다" }
   - { id: FR-MTP-03, text: "관리자는 새 템플릿을 등록할 수 있어야 하며 템플릿ID와 등록일자가 자동으로 붙어야 한다" }
   - { id: FR-MTP-04, text: "제목이나 내용이 비면 저장되지 않고 안내가 나와야 한다" }
-  - { id: FR-MTP-05, text: "관리자는 ${수신자} · ${프로젝트명} 같은 치환 값을 버튼으로 내용에 넣을 수 있어야 한다" }
-  - { id: FR-MTP-06, text: "템플릿 목록에는 그 템플릿을 쓰는 메일링 수가 보여야 하며, 쓰는 템플릿을 지울 때는 영향을 알려야 한다" }
+  - { id: FR-MTP-05, text: "관리자는 서식 편집기로 굵게 · 목록 · 표 · 링크 등 서식을 넣고, 받는 사람이 볼 모양을 옆에서 미리 볼 수 있어야 한다" }
+  - { id: FR-MTP-06, text: "관리자는 업무 프로그램이 실제로 넘겨주는 값 이름을 버튼으로 내용에 넣을 수 있어야 하며, 버튼에 값의 뜻이 보여야 한다" }
+  - { id: FR-MTP-07, text: "저장하지 않은 변경이 있으면 표시되고, 다른 템플릿으로 가거나 취소할 때 확인을 받아야 한다" }
+  - { id: FR-MTP-08, text: "템플릿 목록에는 연결된 메일링 수가 보이고, 눌러서 그 메일링을 열 수 있어야 한다" }
+  - { id: FR-MTP-09, text: "메일링이 연결된 템플릿은 지울 수 없어야 한다" }
