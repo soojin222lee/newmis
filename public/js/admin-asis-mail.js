@@ -335,7 +335,7 @@ function amsSendAsk(i) {
   var who = r.rcvType === '개인' ? amsShortNames(r.rcv) : '권한 그룹 · ' + amsRoleName(r.rcvRole) + (r.rcv ? ' (' + amsShortNames(r.rcv) + ')' : ' (전체)');
   admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>메일 전송</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="aas-confirm">전송 하시겠습니까?<br><br><b>' + amsE(r.title) + '</b> <span class="ams-code">' + amsE(r.code || '') + '</span><br><span class="adm-muted">수신자 · ' + amsE(who) + '<br>템플릿 · ' + amsE(amsTplTitle(r.tpl)) + '</span></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="admCloseModal();admToast(\'전송했습니다. (목업: 실제 발송 없음)\')">전송</button></div></div>');
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="admCloseModal();amhLogManual(' + i + ');admToast(\'전송했습니다. [발송 현황]에 기록됨 (목업: 실제 발송 없음)\')">전송</button></div></div>');
 }
 function amsAskDel(scr, i) {
   var arr = scr === 'mailing' ? AMS.mailing : AMS.tpl, r = arr[i]; if (!r) return;
@@ -539,6 +539,190 @@ function amsTplOpenMailing(i) {
   }, '버리고 메일링리스트로 갈까요?');
 }
 
+// ════ ③ 발송 현황 — [2026.12.02 남주] admin-mail.js(수진)의 화면을 덮음(그 파일은 안 고침) ════
+// AS-IS 발송이력(postbox/SendHistory.vue · popup/SendHistoryViewPopup.vue) 기준 + 목업의 성공 · 실패 · 재발송 유지
+//   · 조회: 제목(메일 제목 · 메일링 제목 · 메일링 코드) · 발송일 기간(처음 어제~오늘, AS-IS initDate) · 빠른 기간(오늘 · 7일 · 30일) · 상태 → [조회]
+//     [초기화]는 처음 기간(어제~오늘)으로(AS-IS 는 기간까지 비워 전체 기간이 됨)
+//   · 칸: 발송일시 · 메일링(제목 + 코드) · 제목(누르면 보낸 메일 보기) · 수신자(이름 외 N명) · 상태(실패면 사유) · 재발송
+//     AS-IS 등록일자 · 발송일시는 같은 값(audit.createdDateTime)이라 하나만. 채널 칸은 메일 관리라 뺌. 100건씩 페이지(AS-IS paging.size)
+//   · 보낸 메일 보기: 제목 · 발송일시 · 메일링 · 상태 · 수신자 전체 + 내용(서식 그대로, AS-IS Viewer)
+//   · 요약 카드는 조회 결과 기준, 누르면 그 상태만. 재발송은 확인 후 새 발송 기록을 만들고 원래 실패 줄은 '재발송함'으로 남김(이력 보존)
+//   · [실패 전체 재발송]은 확인창 — 수신 주소 오류는 다시 보내도 실패하므로 기본으로 뺌
+//   · 성공 · 실패 · 실패 사유 · 재발송은 AS-IS 에 없음(History 에 상태 칸 없음, MailAdapterLogic 은 실패를 로그만) → 백엔드 · 메일 서버 변경 필요
+var AMH_KEY = 'budgetai.admin.asismailhist.v1';
+var AMH = null;                 // 발송 기록 [{ id, dt, mailing, code, mtitle, title, md, rcv:[{emp,name}], status, reason, resentTo, resentOf }]
+var AMH_PAGE = 100, amhPage = 0;
+var AMH_REASONS = { addr: '수신 주소 오류(반송) — 550 5.1.1', timeout: '메일 서버 응답 지연(timeout)', auth: 'SMTP 인증 거부(5.7.1)', size: '첨부파일 용량 초과(25MB)' };
+function amhIsAddr(r) { return /주소 오류/.test(r || ''); }
+function amhPad(n) { return (n < 10 ? '0' : '') + n; }
+function amhDay(off) { var d = new Date(); d.setDate(d.getDate() - off); return d.getFullYear() + '-' + amhPad(d.getMonth() + 1) + '-' + amhPad(d.getDate()); }
+function amhNow() { var d = new Date(); return amhDay(0) + ' ' + amhPad(d.getHours()) + ':' + amhPad(d.getMinutes()) + ':' + amhPad(d.getSeconds()); }
+// 템플릿에 예시 값을 넣어 보낸 메일 모양을 만듦(목업)
+var AMH_VALS = [
+  { PROJ_ID: '10412', PROJ_NO: 'P-2026-0412', PROJ_NM: '2026 차세대 ERP 구축', CSTCO_NM: '한빛에너지', PRFM_PRJM_NM: '이봄', NAME_PM: '이봄', BF_PROJ_END_DT: '2026-12-31', AF_PROJ_END_DT: '2027-02-28', XTSN_RSN: '고객 요청으로 범위 추가', URL_LINK: 'https://mis.example.com/budget/10412' },
+  { PROJ_ID: '10388', PROJ_NO: 'P-2026-0388', PROJ_NM: '데이터레이크 고도화', CSTCO_NM: '누리텔레콤', PRFM_PRJM_NM: '한민석', NAME_PM: '한민석', BF_PROJ_END_DT: '2026-11-30', AF_PROJ_END_DT: '2026-12-31', XTSN_RSN: '데이터 이관 일정 지연', URL_LINK: 'https://mis.example.com/budget/10388' },
+  { PROJ_ID: '10351', PROJ_NO: 'P-2026-0351', PROJ_NM: '보안관제 자동화', CSTCO_NM: '가람물산', PRFM_PRJM_NM: '장재호', NAME_PM: '장재호', BF_PROJ_END_DT: '2026-12-15', AF_PROJ_END_DT: '2027-01-15', XTSN_RSN: '장비 납기 지연', URL_LINK: 'https://mis.example.com/budget/10351' },
+];
+function amhFill(s, v) { return String(s || '').replace(/\$\{([A-Za-z_]+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }); }
+function amhMake(id, dt, mlId, rcvEmps, status, reason, vals) {
+  var ml = AMS.mailing.find(function (m) { return m.id === mlId; }) || AMS_DEF.mailing.find(function (m) { return m.id === mlId; }) || {};
+  var tp = amsTplFind(ml.tpl) || AMS_DEF.tpl.find(function (t) { return t.id === ml.tpl; }) || { title: ml.title || '', body: '' };
+  var rcv = rcvEmps.map(function (e) { var p = amsPerson(e); return { emp: e, name: p ? p.name : e }; });
+  return { id: id, dt: dt, mailing: ml.id || '', code: ml.code || '', mtitle: ml.title || '', title: amhFill(tp.title, vals), md: amhFill(tp.body, vals), rcv: rcv, status: status, reason: reason || '', resentTo: '', resentOf: '' };
+}
+function amhSeed() {
+  var V = AMH_VALS, R = AMH_REASONS, n = 3120, out = [];
+  // [며칠 전, 시각, 메일링, 수신자, 상태, 사유, 값]
+  [[0, '09:15:22', 'ML-21', ['13016', '12008'], '성공', '', 0], [0, '09:02:10', 'ML-20', ['21043', '21055'], '성공', '', 1], [0, '08:31:45', 'ML-19', ['21043'], '실패', R.timeout, 2],
+   [0, '08:00:03', 'ML-18', ['11003'], '성공', '', 0], [1, '21:00:00', 'ML-18', ['11003'], '실패', R.auth, 1], [1, '17:40:12', 'ML-21', ['19032'], '성공', '', 1],
+   [1, '15:22:51', 'ML-20', ['21055', '23014', '18047'], '성공', '', 2], [1, '10:05:33', 'ML-17', ['15025', '22071', '20066'], '실패', R.addr, 0], [1, '09:10:08', 'ML-21', ['13016'], '성공', '', 2],
+   [2, '18:44:19', 'ML-19', ['21055'], '성공', '', 1], [3, '09:18:40', 'ML-17', ['15025', '22071'], '실패', R.size, 1], [3, '03:00:00', 'ML-17', ['15025', '22071', '20066', '18047'], '성공', '', 2],
+   [4, '14:12:05', 'ML-21', ['12008'], '성공', '', 0], [5, '11:30:27', 'ML-20', ['21043'], '성공', '', 0], [6, '16:05:59', 'ML-18', ['11003'], '성공', '', 2],
+   [8, '10:41:16', 'ML-19', ['21043', '13016'], '성공', '', 0], [12, '09:00:00', 'ML-21', ['13016', '19032'], '성공', '', 1], [15, '13:27:44', 'ML-20', ['21055'], '실패', R.addr, 1],
+   [21, '08:55:12', 'ML-17', ['15025', '22071', '20066'], '성공', '', 2], [27, '17:03:31', 'ML-18', ['11003'], '성공', '', 0], [40, '10:10:10', 'ML-21', ['12008'], '성공', '', 2]]
+    .forEach(function (x) { out.push(amhMake('H-' + (n--), amhDay(x[0]) + ' ' + x[1], x[2], x[3], x[4], x[5], V[x[6]])); });
+  return out;
+}
+function amhLoad() {
+  if (AMH) return;
+  try { AMH = JSON.parse(localStorage.getItem(AMH_KEY) || 'null'); } catch (e) { AMH = null; }
+  if (!Array.isArray(AMH)) { amsFix(); AMH = amhSeed(); amhPersist(); }
+}
+function amhPersist() { try { localStorage.setItem(AMH_KEY, JSON.stringify(AMH)); } catch (e) {} }
+function amhRcvShort(rcv) { var n = (rcv || []).map(function (r) { return r.name; }); return n.length > 2 ? n.slice(0, 2).join(', ') + ' 외 ' + (n.length - 2) + '명' : n.join(', '); }
+function amhRcvFull(rcv) { return (rcv || []).map(function (r) { return r.name + '(' + r.emp + ')'; }).join(', '); }
+
+// ── 조회 조건 ──
+function amhDefQ() { return { title: '', from: amhDay(1), to: amhDay(0), status: '' }; }
+var amhDraft = amhDefQ(), amhQ = amhDefQ();
+function amhSet(k, v) { amhDraft[k] = v; }
+function amhQuick(days) { amhDraft.from = amhDay(days); amhDraft.to = amhDay(0); amhSearch(); }
+function amhSearch() {
+  if (amhDraft.from && amhDraft.to && amhDraft.from > amhDraft.to) { admToast('발송일 시작이 끝보다 늦습니다.'); return; }
+  amhQ = JSON.parse(JSON.stringify(amhDraft)); amhPage = 0; asiteRender();
+}
+function amhReset() { amhDraft = amhDefQ(); amhQ = amhDefQ(); amhPage = 0; asiteRender(); }
+function amhCard(st) { amhDraft.status = st; amhSearch(); }
+function amhGo(p) { amhPage = p; asiteRender(); }
+// 상태를 뺀 조건(요약 카드용) / 상태까지 건 조건(표)
+function amhBase() {
+  var q = amhQ, t = (q.title || '').toLowerCase();
+  return AMH.filter(function (h) {
+    var d = h.dt.slice(0, 10);
+    if (q.from && d < q.from) return false;
+    if (q.to && d > q.to) return false;
+    if (t && (h.title + ' ' + h.mtitle + ' ' + h.code).toLowerCase().indexOf(t) < 0) return false;
+    return true;
+  });
+}
+
+function amhHtml() {
+  amhLoad();
+  var base = amhBase(), q = amhQ, d = amhDraft;
+  var rows = base.filter(function (h) { return !q.status || h.status === q.status; });
+  var ok = base.filter(function (h) { return h.status === '성공'; }).length;
+  var fail = base.filter(function (h) { return h.status === '실패'; }).length;
+  var waiting = AMH.filter(function (h) { return h.status === '실패' && !h.resentTo; });
+  var pages = Math.max(1, Math.ceil(rows.length / AMH_PAGE)); if (amhPage >= pages) amhPage = pages - 1;
+  var view = rows.slice(amhPage * AMH_PAGE, (amhPage + 1) * AMH_PAGE);
+  var card = function (st, label, n, cls) {
+    return '<button class="amh-card' + (q.status === st ? ' on' : '') + '" onclick="amhCard(\'' + st + '\')"><span>' + label + '</span><b class="' + cls + '">' + n + '</b>건</button>';
+  };
+  var body = view.length ? view.map(function (h) {
+    var st = h.status === '성공' ? '<span class="adm-pill green">성공</span>' : '<span class="adm-pill red">실패</span>'
+      + '<div class="amh-reason" title="' + amsE(h.reason) + '">' + amsE(h.reason) + '</div>';
+    if (h.resentOf) st += '<div class="adm-muted amh-sub">' + amsE(h.resentOf) + ' 재발송</div>';
+    var act = h.status !== '실패' ? '<span class="adm-muted">-</span>'
+      : h.resentTo ? '<span class="adm-muted amh-sub">재발송함<br>' + amsE(h.resentTo) + '</span>'
+      : '<button class="adm-btn sm pri" onclick="amhResendAsk(\'' + h.id + '\')">재발송</button>';
+    return '<tr' + (h.status === '실패' && !h.resentTo ? ' class="amh-fail"' : '') + '><td class="adm-code" style="white-space:nowrap">' + amsE(h.dt) + '</td>'
+      + '<td><span class="ams-ell amh-ml" title="' + amsE(h.mtitle) + '">' + amsE(h.mtitle || '-') + '</span><div class="ams-code">' + amsE(h.code) + '</div></td>'
+      + '<td><button class="ams-link amh-title" onclick="amhView(\'' + h.id + '\')" title="' + amsE(h.title) + ' — 눌러서 보낸 메일 보기">' + amsE(h.title) + '</button></td>'
+      + '<td title="' + amsE(amhRcvFull(h.rcv)) + '">' + amsE(amhRcvShort(h.rcv)) + '</td>'
+      + '<td>' + st + '</td><td style="text-align:center;white-space:nowrap">' + act + '</td></tr>';
+  }).join('') : amsEmpty(6, '조건에 맞는 발송 기록이 없습니다. 발송일 기간을 넓혀 보세요.');
+  var pager = pages > 1 ? '<div class="amh-pager">' + Array.apply(null, { length: pages }).map(function (_, p) {
+    return '<button class="adm-btn sm' + (p === amhPage ? ' pri' : '') + '" onclick="amhGo(' + p + ')">' + (p + 1) + '</button>';
+  }).join('') + '</div>' : '';
+  return '<div class="aas-searchbox">'
+    + '<div class="aas-sf"><label>제목 · 메일링</label><input class="adm-search amh-q" value="' + amsE(d.title) + '" placeholder="메일 제목 · 메일링 제목 · 코드" oninput="amhSet(\'title\',this.value)" onkeydown="if(event.key===\'Enter\')amhSearch()"></div>'
+    + '<div class="aas-sf"><label>발송일</label><div class="amh-range"><input type="date" class="adm-search" value="' + amsE(d.from) + '" onchange="amhSet(\'from\',this.value)"><span>~</span><input type="date" class="adm-search" value="' + amsE(d.to) + '" onchange="amhSet(\'to\',this.value)">'
+    + '<span class="amh-quick">' + [[0, '오늘'], [6, '7일'], [29, '30일']].map(function (x) { return '<button class="adm-btn sm" onclick="amhQuick(' + x[0] + ')">' + x[1] + '</button>'; }).join('') + '</span></div></div>'
+    + '<div class="aas-sf"><label>상태</label><select class="adm-filter" onchange="amhSet(\'status\',this.value)">' + ['', '성공', '실패'].map(function (s) { return '<option value="' + s + '"' + (d.status === s ? ' selected' : '') + '>' + (s || '전체') + '</option>'; }).join('') + '</select></div>'
+    + '<div class="aas-sbtns"><button class="adm-btn" onclick="amhReset()">초기화</button><button class="adm-btn pri" onclick="amhSearch()">조회</button></div></div>'
+    + '<div class="amh-sum">' + card('', '총 발송', base.length, '') + card('성공', '성공', ok, 'ok') + card('실패', '실패', fail, 'fail') + '</div>'
+    + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">· 발송일 ' + amsE(q.from || '처음') + ' ~ ' + amsE(q.to || '오늘') + '</span></span><span class="aas-sp"></span>'
+    + '<button class="adm-btn" onclick="amhResendAllAsk()"' + (waiting.length ? '' : ' disabled') + '>실패 전체 재발송 (' + waiting.length + ')</button></div>'
+    + '<div class="aas-scroll"><table class="adm-table aas-table"><thead><tr><th>발송일시</th><th>메일링</th><th>제목</th><th>수신자</th><th>상태</th><th style="text-align:center">재발송</th></tr></thead><tbody>' + body + '</tbody></table></div>' + pager
+    + '<div class="adm-note">※ 시스템이 보낸 메일 기록입니다. 제목을 누르면 받는 사람이 본 내용을 볼 수 있습니다. 실패 건은 [재발송]으로 다시 보냅니다(새 발송 기록이 생기고 원래 줄은 \'재발송함\'으로 남음).<br>'
+    + '※ 수신 주소 오류는 다시 보내도 실패하니, 사용자 관리에서 메일 주소를 고친 뒤 재발송하세요. 언제 · 누구에게 보낼지는 [메일링리스트] 탭에서 정합니다.<br>'
+    + '※ 성공 · 실패 · 실패 사유 · 재발송은 AS-IS 에 없는 기능입니다(백엔드 · 메일 서버가 발송 결과를 기록하도록 변경 필요).</div>';
+}
+
+// ── 보낸 메일 보기(AS-IS SendHistoryViewPopup) ──
+function amhView(id) {
+  var h = AMH.find(function (x) { return x.id === id; }); if (!h) return;
+  var chips = (h.rcv || []).map(function (r) { return '<span class="ams-chip" style="padding-right:10px">' + amsE(r.name) + ' <span class="adm-muted">' + amsE(r.emp) + '</span></span>'; }).join('');
+  admModal('<div class="adm-modal wide amh-view"><div class="adm-modal-head"><b>보낸 메일 보기</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="amh-v-body"><div class="amh-v-title">' + amsE(h.title) + '</div>'
+    + '<table class="amh-v-meta"><tr><th>발송일시</th><td class="adm-code">' + amsE(h.dt) + '</td><th>상태</th><td>' + (h.status === '성공' ? '<span class="adm-pill green">성공</span>' : '<span class="adm-pill red">실패</span> <span class="amh-reason-in">' + amsE(h.reason) + '</span>') + (h.resentTo ? ' <span class="adm-muted">· ' + amsE(h.resentTo) + ' 로 재발송함</span>' : '') + (h.resentOf ? ' <span class="adm-muted">· ' + amsE(h.resentOf) + ' 재발송</span>' : '') + '</td></tr>'
+    + '<tr><th>메일링</th><td colspan="3">' + amsE(h.mtitle || '-') + ' <span class="ams-code" style="display:inline">' + amsE(h.code) + '</span> <span class="adm-muted">(' + amsE(h.mailing) + ')</span></td></tr>'
+    + '<tr><th>수신자 ' + (h.rcv || []).length + '명</th><td colspan="3"><div class="amh-v-rcv">' + chips + '</div></td></tr></table>'
+    + '<div id="amh-v-content" class="amh-v-content"><div class="adm-muted">내용을 불러오는 중…</div></div></div>'
+    + '<div class="adm-modal-foot">' + (h.status === '실패' && !h.resentTo ? '<button class="adm-btn pri" onclick="amhResendAsk(\'' + h.id + '\')">재발송</button>' : '') + '<button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
+  amsTuiLoad(function () {
+    var el = document.getElementById('amh-v-content'); if (!el) return;
+    el.innerHTML = '';
+    if (AMS_TUI_STATE === 'ok' && window.toastui.Editor.factory) window.toastui.Editor.factory({ el: el, viewer: true, initialValue: h.md || '', usageStatistics: false });
+    else el.innerHTML = '<div style="white-space:pre-wrap">' + amsE(h.md || '') + '</div>';
+  });
+}
+
+// ── 재발송 ──
+function amhResendOne(h) {
+  var n = { id: 'H-' + (Math.max.apply(null, AMH.map(function (x) { return Number(String(x.id).replace(/\D/g, '')) || 0; })) + 1), dt: amhNow(), mailing: h.mailing, code: h.code, mtitle: h.mtitle, title: h.title, md: h.md, rcv: h.rcv, status: '성공', reason: '', resentTo: '', resentOf: h.id };
+  AMH.unshift(n); h.resentTo = n.id; return n;
+}
+function amhResendAsk(id) {
+  var h = AMH.find(function (x) { return x.id === id; }); if (!h) return;
+  admModal('<div class="adm-modal" style="width:460px"><div class="adm-modal-head"><b>메일 재발송</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-confirm">재발송 하시겠습니까?<br><br><b>' + amsE(h.title) + '</b><br><span class="adm-muted">수신자 · ' + amsE(amhRcvShort(h.rcv)) + '<br>실패 사유 · ' + amsE(h.reason) + '</span>'
+    + (amhIsAddr(h.reason) ? '<br><br><span style="color:#c40025">수신 주소 오류는 주소를 고치지 않으면 다시 실패합니다. 사용자 관리에서 메일 주소를 확인했나요?</span>' : '') + '</div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="amhResendDo(\'' + id + '\')">재발송</button></div></div>');
+}
+function amhResendDo(id) {
+  var h = AMH.find(function (x) { return x.id === id; }); if (!h || h.resentTo) return;
+  var n = amhResendOne(h); amhPersist(); admCloseModal();
+  if (amhQ.to && amhQ.to < amhDay(0)) { amhQ.to = amhDraft.to = amhDay(0); }   // 새 기록(오늘)이 보이게
+  asiteRender(); admToast(amhRcvShort(h.rcv) + ' 에게 재발송했습니다. (' + n.id + ', 목업: 실제 발송 없음)');
+}
+function amhResendAllAsk() {
+  var all = AMH.filter(function (h) { return h.status === '실패' && !h.resentTo; });
+  if (!all.length) { admToast('재발송할 실패 건이 없습니다.'); return; }
+  var addr = all.filter(function (h) { return amhIsAddr(h.reason); }).length;
+  admModal('<div class="adm-modal" style="width:480px"><div class="adm-modal-head"><b>실패 전체 재발송</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-confirm">재발송하지 않은 실패 <b>' + all.length + '건</b>을 다시 보냅니다. <span class="adm-muted">(조회 기간과 상관없이 전체)</span>'
+    + (addr ? '<br><br><label class="amh-ck"><input type="checkbox" id="amh-skip-addr" checked> 수신 주소 오류 ' + addr + '건은 빼기 <span class="adm-muted">(주소를 고치지 않으면 다시 실패)</span></label>' : '') + '</div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="amhResendAllDo()">재발송</button></div></div>');
+}
+function amhResendAllDo() {
+  var ck = document.getElementById('amh-skip-addr'), skip = ck ? ck.checked : false;
+  var list = AMH.filter(function (h) { return h.status === '실패' && !h.resentTo && !(skip && amhIsAddr(h.reason)); });
+  list.forEach(amhResendOne); amhPersist(); admCloseModal();
+  amhQ.to = amhDraft.to = amhDay(0); asiteRender();
+  admToast('실패 ' + list.length + '건을 재발송했습니다.' + (skip ? ' (주소 오류는 뺌)' : '') + ' (목업: 실제 발송 없음)');
+}
+// 메일링리스트 [전송](수동) → 발송 기록 하나 남김(목업)
+function amhLogManual(i) {
+  amhLoad(); var r = AMS.mailing[i]; if (!r) return;
+  var emps = r.rcvType === '개인' ? amsEmps(r.rcv) : (r.rcv ? amsEmps(r.rcv) : amsRoleUsers(r.rcvRole).map(function (u) { return u.emp; }));
+  var tp = amsTplFind(r.tpl) || { title: r.title, body: '' };
+  var id = 'H-' + (Math.max.apply(null, AMH.map(function (x) { return Number(String(x.id).replace(/\D/g, '')) || 0; }).concat([3000])) + 1);
+  AMH.unshift({ id: id, dt: amhNow(), mailing: r.id, code: r.code || '', mtitle: r.title, title: amhFill(tp.title, AMH_VALS[0]), md: amhFill(tp.body, AMH_VALS[0]),
+    rcv: emps.map(function (e) { var p = amsPerson(e); return { emp: e, name: p ? p.name : e }; }), status: '성공', reason: '', resentTo: '', resentOf: '' });
+  amhPersist();
+}
+
 // ── 화면 등록: ADMIN_SECTIONS 에 넣고(메뉴 묶음이 탭으로 씀) admSectionBody 를 감쌈 ──
 (function amsRegister() {
   if (typeof ADMIN_SECTIONS === 'undefined' || typeof admSectionBody !== 'function') return;
@@ -546,7 +730,10 @@ function amsTplOpenMailing(i) {
    { key: 'mailtpl', icon: '📝', title: '메일 템플릿', group: 'ops', desc: '메일 제목과 내용 틀을 관리합니다. ${…} 자리는 발송 때 실제 값으로 바뀝니다.', src: '관리자 직접 작성 (AS-IS 템플릿관리)' }]
     .forEach(function (s) { if (!ADMIN_SECTIONS.some(function (x) { return x.key === s.key; })) ADMIN_SECTIONS.push(s); });
   var before = admSectionBody;
-  admSectionBody = function (key) { return key === 'mailing' ? amsMailingHtml() : key === 'mailtpl' ? amsTplHtml() : before(key); };
+  // [2026.12.02] 'mail'(발송 현황, admin-mail.js 수진)도 여기서 그림 — 그 파일은 안 고침
+  admSectionBody = function (key) { return key === 'mailing' ? amsMailingHtml() : key === 'mailtpl' ? amsTplHtml() : key === 'mail' ? amhHtml() : before(key); };
+  var ms = ADMIN_SECTIONS.find(function (x) { return x.key === 'mail'; });
+  if (ms) { ms.desc = '시스템이 보낸 메일 기록입니다. 보낸 내용을 보고, 실패 건은 재발송합니다.'; ms.src = '메일 발송 기록(AS-IS 발송이력) + 발송 결과 · 재발송(백엔드 변경 필요)'; }
 })();
 
 (function amsStyle() {
@@ -586,6 +773,18 @@ function amsTplOpenMailing(i) {
     + '.ams-editor{min-height:120px}.ams-editor textarea{width:100%;box-sizing:border-box;margin-top:6px}.ams-ed-load{font-size:13px;padding:10px 2px}'
     + '.ams-editor .toastui-editor-defaultUI{border-radius:8px;font-family:inherit}.ams-editor .toastui-editor-contents{font-size:14px}'
     + '.ams-vars-h{width:100%;font-size:12.5px;font-weight:800;color:#475569}'
+    // [2026.12.02] 발송 현황
+    + '.amh-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}'
+    + '.amh-card{text-align:left;background:#fff;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px;padding:10px 14px;font:inherit;font-size:12.5px;color:#64748b;cursor:pointer}.amh-card:hover{border-color:#93c5fd}.amh-card.on{border-color:var(--sk-blue,#2563eb);box-shadow:0 0 0 2px #dbeafe}'
+    + '.amh-card span{display:block;font-weight:800;margin-bottom:2px}.amh-card b{font-size:19px;font-weight:900;color:#0f172a;margin-right:2px;font-variant-numeric:tabular-nums}.amh-card b.ok{color:#167a4a}.amh-card b.fail{color:#c40025}'
+    + '.aas-searchbox .amh-q{width:290px;max-width:100%}'
+    + '.amh-range{display:flex;align-items:center;gap:6px}.amh-range input[type=date]{width:150px}.amh-quick{display:inline-flex;gap:4px;margin-left:4px}'
+    + '.amh-title{max-width:300px}.amh-ml{max-width:150px}.amh-reason{font-size:12px;color:#c40025;margin-top:3px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.amh-sub{font-size:12px}'
+    + '.adm-table tr.amh-fail td{background:#fffafa}.amh-pager{display:flex;gap:4px;justify-content:center;margin:10px 0}.amh-ck{display:inline-flex;gap:6px;align-items:center;cursor:pointer}'
+    + '.amh-view{width:760px;max-width:96vw}.amh-v-body{padding:16px 20px;max-height:70vh;overflow:auto}.amh-v-title{font-size:17px;font-weight:900;margin-bottom:10px}'
+    + '.amh-v-meta{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:12px}.amh-v-meta th{width:96px;text-align:left;color:#64748b;font-weight:800;padding:6px 8px;background:#f8fafc;border:1px solid #eef2f7;white-space:nowrap}.amh-v-meta td{padding:6px 10px;border:1px solid #eef2f7}'
+    + '.amh-v-rcv{display:flex;flex-wrap:wrap;gap:5px;max-height:92px;overflow:auto}.amh-reason-in{color:#c40025;font-size:13px}'
+    + '.amh-v-content{border:1px solid var(--sk-border,#e5e7eb);border-radius:10px;padding:14px 18px;min-height:140px;background:#fff}.amh-v-content .toastui-editor-contents{font-size:14px}'
     + '.ams-var{display:inline-flex;align-items:center;gap:5px}.ams-var code{font-family:var(--sk-mono,ui-monospace,Consolas,monospace);font-size:12px;background:none}.ams-var span{color:#475569;font-size:11.5px}';
   document.head.appendChild(st);
 })();
