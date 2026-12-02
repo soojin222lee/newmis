@@ -10,9 +10,11 @@
 //   · [2026.12.02] 채널: '시스템·이메일' 같은 묶음 고르기 → 시스템 · 이메일 · SMS 를 따로 체크해 여러 개 고름(하나 이상 필수)
 //   · 처음 데이터의 '팀장·PM' 처럼 두 역할을 적은 것은 권한 그룹 하나로 옮김(메일링리스트와 같이 권한 그룹은 하나 — 제 해석)
 //  로그 · 이력(AS-IS 와 별개 — 새로 만든 화면)
-//   · 기간 조회(기본 오늘, 최대 1개월) · 액션 · 결과 · 검색어(사용자 · 대상 · IP) → [조회]. [‹ 오늘 ›]으로 기간 옮기기
+//   · [2026.12.02] 사용자가 어느 화면에서 무엇을 했는지(백엔드 요청 로그처럼): 칸 = 일시 · 사용자 · 화면(메뉴 경로) · 동작 · 대상 · 결과 · IP, 줄 누르면 요청 주소 · 처리 시간 · 오류 메시지
+//     동작 = 접속 · 조회 · 등록 · 수정 · 삭제 · 다운로드 · 로그인 · 로그아웃. 예전 목업(업무 이름 액션 · 배치 SYSTEM 줄)은 잘못이라 다시 만듦
+//   · 기간 조회(기본 오늘, 최대 1개월) · 화면 · 동작 · 결과 · 검색어(사용자 · 사번 · 대상 · IP) → [조회]. [‹ 오늘 ›]으로 기간 옮기기
 //   · 최근 것부터(시간순) · 페이지 나누기(기본 50) + N개씩 보기 · CSV 는 조회 조건에 맞는 것만
-//   · 목업 로그는 날짜마다 만들어 보여 줌(평일 많고 주말 적음, 같은 날은 늘 같은 내용). 데이터가 10월에서 멈춰 있던 것 고침
+//   · 목업 로그는 날짜마다 사람별 흐름(로그인 → 화면 접속 → 조회 · 저장 → 로그아웃)으로 만들어 보여 줌(평일 많고 주말 적음, 같은 날은 늘 같은 내용)
 // ════════════════════════════════════════════════════════════════
 
 var AOP_KEY = 'aop-v1';
@@ -189,34 +191,73 @@ function aopRpRender() {
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="aopRpCancel()">취소</button><button class="adm-btn pri" onclick="aopRpOk()">선택</button></div></div>');
 }
 
-// ════ 로그 · 이력 ════
-var AOP_ACT = [   // [액션, 대상 만들기, 가중치]
-  ['로그인', function () { return '-'; }, 30], ['로그아웃', function () { return '-'; }, 10], ['로그인 실패', function () { return '-'; }, 3],
-  ['실행예산 상신', function (h) { return 'IV1078' + (10 + h % 40); }, 6], ['예산 승인', function (h) { return 'IV1078' + (10 + h % 40); }, 4], ['예산 반려', function (h) { return 'IV1078' + (10 + h % 40); }, 1],
-  ['원가 조정 저장', function (h) { return 'IV1078' + (10 + h % 40); }, 8], ['엑셀 다운로드', function (h) { return ['원가 현황', '변경 이력', 'AI 레포트'][h % 3]; }, 6],
-  ['사용자 수정', function (h) { return ['정우성', '윤가은', '장재호', '오세린'][h % 4]; }, 1], ['권한 수정', function (h) { return ['PM', '팀장', '담당자', '뷰어'][h % 4] + ' 권한 그룹'; }, 1],
-  ['공통코드 수정', function (h) { return ['프로젝트 유형', '조직 유형 코드', '마감 구분'][h % 3]; }, 1], ['P단가 수정', function (h) { return (2026) + '년 P' + (h % 11); }, 1],
-  ['회계결산일자 수정', function (h) { return '2026-' + aopZ(1 + h % 11); }, 1], ['공지사항 등록', function (h) { return '공지 #' + (1000 + h % 30); }, 1],
-  ['ERP 예산 전송', function () { return '배치'; }, 1], ['실적 집계(STAC)', function () { return '배치'; }, 1],
+// ════ 로그 · 이력 — 사용자가 어느 화면에서 무엇을 했는지(백엔드 요청 로그처럼) [2026.12.02 남주] ════
+// 칸 = 일시 · 사용자 · 화면(메뉴 경로) · 동작(접속 · 조회 · 등록 · 수정 · 삭제 · 다운로드 · 로그인 · 로그아웃) · 대상 · 결과 · IP. 줄을 누르면 요청 주소 · 처리 시간 · 오류 메시지
+var AOP_OPS = ['접속', '조회', '등록', '수정', '삭제', '다운로드', '로그인', '로그아웃'];
+var AOP_OPC = { '접속': 'gray', '조회': 'aop-blue', '등록': 'green', '수정': 'amber', '삭제': 'red', '다운로드': 'aop-purple', '로그인': 'gray', '로그아웃': 'gray' };
+var AOP_METHOD = { '접속': 'GET', '조회': 'GET', '등록': 'POST', '수정': 'PUT', '삭제': 'DELETE', '다운로드': 'GET', '로그인': 'POST', '로그아웃': 'POST' };
+// [화면(메뉴 경로), 화면 주소, API, 할 수 있는 동작(가중치), 대상 종류, 관리자 화면?]
+var AOP_SCR = [
+  ['프로젝트 > 프로젝트 현황', '/project/ProjectStatus', '/projects', { '조회': 6, '다운로드': 1 }, 'prj'],
+  ['프로젝트 > 프로젝트 개설 관리', '/project/ProjectOpen', '/project-opens', { '조회': 4, '등록': 1, '수정': 1 }, 'prj'],
+  ['수행원가 > 원가 현황', '/budget/BudgetStatus', '/execution-budgets', { '조회': 8, '다운로드': 2 }, 'prj'],
+  ['수행원가 > 원가 조정', '/budget/BudgetAdjust', '/execution-budgets', { '조회': 5, '수정': 3, '등록': 1 }, 'prj'],
+  ['수행원가 > 변경 이력', '/budget/BudgetHistory', '/budget-histories', { '조회': 3, '다운로드': 1 }, 'prj'],
+  ['인사이트 > AI 레포트', '/aiReport/AiReport', '/ai-reports', { '조회': 4, '다운로드': 1 }, 'prj'],
+  ['게시판 > 공지사항', '/board/notice/NoticeList', '/notices', { '조회': 3 }, 'notice'],
+  ['게시판 > Q&A', '/board/qna/QnaList', '/qnas', { '조회': 2, '등록': 1, '삭제': 0.2 }, 'qna'],
+  ['관리자 > 권한 관리', '/admin.html#perm', '/roles', { '조회': 2, '수정': 1 }, 'role', true],
+  ['관리자 > 코드 · 단가 관리', '/admin.html#base', '/unit-prices', { '조회': 2, '수정': 1 }, 'price', true],
+  ['관리자 > 사용자 · 조직 관리', '/admin.html#user', '/users', { '조회': 2, '수정': 1, '등록': 0.3 }, 'user', true],
 ];
-function aopLogsOn(d) {   // 그날 로그(목업 — 같은 날은 늘 같음, 오늘은 지금까지만)
+var AOP_ADMINS = ['13016', '23014'];   // 관리자 화면에 들어가는 사람(목업)
+function aopTarget(kind, h) {
+  if (kind === 'prj') return 'IV1078' + aopZ(10 + h % 40);
+  if (kind === 'notice') return '공지 #' + (1001 + h % 18);
+  if (kind === 'qna') return 'Q&A #' + (501 + h % 17);
+  if (kind === 'role') return ['PM', '팀장', '담당자', '뷰어'][h % 4] + ' 권한 그룹';
+  if (kind === 'price') return '2026년 P' + (h % 11) + ' 단가';
+  if (kind === 'user') return ['정우성', '윤가은', '장재호', '오세린'][h % 4];
+  return '-';
+}
+function aopPick(w, h) { var ks = Object.keys(w), tot = ks.reduce(function (s, k) { return s + w[k]; }, 0), x = (h % 1000) / 1000 * tot; for (var i = 0; i < ks.length; i++) { x -= w[ks[i]]; if (x < 0) return ks[i]; } return ks[0]; }
+function aopAddSec(ts, sec) { var p = ts.split(/[- :]/), x = new Date(+p[0], +p[1] - 1, +p[2], +p[3], +p[4], +p[5] + sec); return x.getFullYear() + '-' + aopZ(x.getMonth() + 1) + '-' + aopZ(x.getDate()) + ' ' + aopZ(x.getHours()) + ':' + aopZ(x.getMinutes()) + ':' + aopZ(x.getSeconds()); }
+function aopLogsOn(d) {   // 그날 로그(목업 — 같은 날은 늘 같음, 오늘은 지금까지만). 사람마다 로그인 → 화면 접속 → 조회 · 저장 … → 로그아웃
   var mem = ((typeof AAS !== 'undefined' && AAS.member) || []).filter(function (m) { return m.emp; });
   if (!mem.length) mem = [{ name: '신성호', emp: '13016' }];
-  var wd = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).getDay(), n = (wd === 0 || wd === 6) ? 3 + aopHash(d) % 4 : 28 + aopHash(d) % 14;
-  var tot = AOP_ACT.reduce(function (s, a) { return s + a[2]; }, 0), now = aopNow(), out = [];
-  for (var i = 0; i < n; i++) {
-    var h = aopHash(d + '#' + i), pick = h % tot, a = AOP_ACT[0];
-    for (var k = 0, acc = 0; k < AOP_ACT.length; k++) { acc += AOP_ACT[k][2]; if (pick < acc) { a = AOP_ACT[k]; break; } }
-    var sys = a[1](h) === '배치', m = mem[aopHash(d + '@' + i) % mem.length], ht = aopHash(i + '%' + d);
-    var t = sys ? (a[0] === 'ERP 예산 전송' ? '08:00:' + aopZ(h % 60) : '01:00:' + aopZ(h % 60)) : aopZ(8 + ht % 11) + ':' + aopZ((ht >>> 5) % 60) + ':' + aopZ((ht >>> 11) % 60);
-    var ts = d + ' ' + t; if (ts > now) continue;
-    var fail = a[0] === '로그인 실패' || (sys && h % 9 === 0) || (!sys && h % 47 === 0);
-    out.push({ ts: ts, user: sys ? 'SYSTEM' : m.name, emp: sys ? '' : m.emp, action: a[0], target: a[1](h), result: fail ? '실패' : '성공', ip: sys ? '-' : '10.20.' + (1 + h % 6) + '.' + (10 + (h >>> 4) % 90) });
+  var wd = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).getDay(), weekend = wd === 0 || wd === 6;
+  var now = aopNow(), out = [], nSess = weekend ? 1 + aopHash(d) % 2 : 7 + aopHash(d) % 5;
+  for (var s = 0; s < nSess; s++) {
+    var hs = aopHash(d + '|s' + s), m = mem[hs % mem.length], admin = AOP_ADMINS.indexOf(m.emp) >= 0;
+    var ip = '10.20.' + (1 + hs % 6) + '.' + (10 + (hs >>> 5) % 90);
+    var ts = d + ' ' + aopZ(8 + (hs >>> 3) % 10) + ':' + aopZ((hs >>> 9) % 60) + ':' + aopZ((hs >>> 15) % 60);
+    var push = function (o) { if (o.ts <= now) out.push(o); };
+    var base = { user: m.name, emp: m.emp, ip: ip };
+    var badPw = hs % 13 === 0;
+    if (badPw) { push(Object.assign({ ts: ts, screen: '로그인', route: '/login', op: '로그인', target: '-', result: '실패', url: '/auth/login', status: 401, ms: 120 + hs % 80, err: '비밀번호가 맞지 않습니다.' }, base)); ts = aopAddSec(ts, 20 + hs % 40); }
+    push(Object.assign({ ts: ts, screen: '로그인', route: '/login', op: '로그인', target: '-', result: '성공', url: '/auth/login', status: 200, ms: 90 + hs % 60 }, base));
+    var nScr = 2 + (hs >>> 4) % 4;
+    for (var k = 0; k < nScr; k++) {
+      var hk = aopHash(d + '|s' + s + '|' + k), pool = AOP_SCR.filter(function (x) { return admin || !x[5]; }), sc = pool[hk % pool.length];
+      ts = aopAddSec(ts, 30 + hk % 240);
+      push(Object.assign({ ts: ts, screen: sc[0], route: sc[1], op: '접속', target: '-', result: '성공', url: sc[1], status: 200, ms: 40 + hk % 60 }, base));
+      var nAct = 1 + (hk >>> 6) % 3, tg = aopTarget(sc[4], hk >>> 2);
+      for (var a = 0; a < nAct; a++) {
+        var ha = aopHash(d + '|' + s + '|' + k + '|' + a), op = aopPick(sc[3], ha), fail = op !== '조회' && ha % 31 === 0;
+        ts = aopAddSec(ts, 15 + ha % 180);
+        var id = tg.replace(/[^\dA-Za-z]/g, '') || '1';
+        var url = sc[2] + (op === '조회' ? (sc[4] === 'prj' ? '?prjNo=' + tg : '') : op === '다운로드' ? '/excel' + (sc[4] === 'prj' ? '?prjNo=' + tg : '') : op === '등록' ? '' : '/' + id);
+        push(Object.assign({ ts: ts, screen: sc[0], route: sc[1], op: op, target: op === '조회' || op === '다운로드' ? (sc[4] === 'prj' ? tg : '-') : tg, result: fail ? '실패' : '성공',
+          url: url, status: fail ? (ha % 2 ? 400 : 500) : (op === '등록' ? 201 : 200), ms: (op === '조회' ? 80 : op === '다운로드' ? 900 : 200) + ha % 400,
+          err: fail ? (ha % 2 ? '입력값 검사 실패: 필수 항목이 비었습니다.' : '서버 오류: 처리 중 문제가 생겼습니다(ERP 응답 지연).') : '' }, base));
+      }
+    }
+    if (hs % 3) { ts = aopAddSec(ts, 60 + hs % 300); push(Object.assign({ ts: ts, screen: '로그아웃', route: '/logout', op: '로그아웃', target: '-', result: '성공', url: '/auth/logout', status: 200, ms: 30 }, base)); }
   }
   return out;
 }
-var AOP_LQ = null, AOP_LD = null, AOP_LPG = { page: 1, size: 50 }, AOP_SIZES = [20, 50, 100];
-function aopLDef() { var t = aopToday(); return { from: t, to: t, action: '', result: '', q: '' }; }
+var AOP_LQ = null, AOP_LD = null, AOP_LPG = { page: 1, size: 50 }, AOP_SIZES = [20, 50, 100], AOP_LROWS = [];
+function aopLDef() { var t = aopToday(); return { from: t, to: t, screen: '', op: '', result: '', q: '' }; }
 function aopLSet(k, v) { AOP_LD[k] = v; }
 function aopLSearch() {
   var q = AOP_LD;
@@ -233,25 +274,29 @@ function aopLRows() {
   var q = AOP_LQ, w = String(q.q || '').trim().toLowerCase(), out = [];
   for (var x = q.from; x <= q.to; x = aopAddDay(x, 1)) out = out.concat(aopLogsOn(x));
   return out.filter(function (l) {
-    return (!q.action || l.action === q.action) && (!q.result || l.result === q.result) && (!w || [l.user, l.emp, l.target, l.ip].join(' ').toLowerCase().indexOf(w) >= 0);
+    return (!q.screen || l.screen === q.screen) && (!q.op || l.op === q.op) && (!q.result || l.result === q.result) && (!w || [l.user, l.emp, l.target, l.ip].join(' ').toLowerCase().indexOf(w) >= 0);
   }).sort(function (a, b) { return a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0; });   // 최근 것부터
 }
+function aopOpPill(op) { return '<span class="adm-pill ' + (AOP_OPC[op] || 'gray') + '">' + aopE(op) + '</span>'; }
 function aopLogHtml() {
   if (!AOP_LQ) { AOP_LQ = aopLDef(); AOP_LD = aopLDef(); }
   var q = AOP_LQ, d = AOP_LD, rows = aopLRows(), one = q.from === q.to;
+  AOP_LROWS = rows;
   var lp = Math.max(1, Math.ceil(rows.length / AOP_LPG.size)); if (AOP_LPG.page > lp) AOP_LPG.page = lp;
   var st = (AOP_LPG.page - 1) * AOP_LPG.size, part = rows.slice(st, st + AOP_LPG.size);
   var fail = rows.filter(function (l) { return l.result === '실패'; }).length;
   var body = part.length ? part.map(function (l, n) {
-    return '<tr class="' + (l.result === '실패' ? 'apb-fail' : '') + '"><td class="num adm-muted">' + (st + n + 1) + '</td><td class="adm-code">' + aopE(one ? l.ts.slice(11) : l.ts) + '</td>'
-      + '<td><b>' + aopE(l.user) + '</b>' + (l.emp ? ' <span class="adm-muted">' + aopE(l.emp) + '</span>' : '') + '</td><td><span class="adm-tag">' + aopE(l.action) + '</span></td><td>' + aopE(l.target) + '</td>'
+    return '<tr class="' + (l.result === '실패' ? 'apb-fail' : '') + '" style="cursor:pointer" onclick="aopLogOpen(' + (st + n) + ')"><td class="num adm-muted">' + (st + n + 1) + '</td><td class="adm-code">' + aopE(one ? l.ts.slice(11) : l.ts) + '</td>'
+      + '<td><b>' + aopE(l.user) + '</b> <span class="adm-muted">' + aopE(l.emp) + '</span></td><td class="aop-scr">' + aopE(l.screen) + '</td><td>' + aopOpPill(l.op) + '</td><td>' + aopE(l.target) + '</td>'
       + '<td>' + (l.result === '실패' ? '<span class="adm-pill red">실패</span>' : '<span class="adm-pill green">성공</span>') + '</td><td class="adm-muted">' + aopE(l.ip) + '</td></tr>';
-  }).join('') : aasEmpty(7, '조건에 맞는 로그가 없습니다.');
-  var acts = AOP_ACT.map(function (a) { return a[0]; });
+  }).join('') : aasEmpty(8, '조건에 맞는 로그가 없습니다.');
+  var opt = function (list, cur) { return '<option value="">전체</option>' + list.map(function (a) { return '<option' + (cur === a ? ' selected' : '') + '>' + aopE(a) + '</option>'; }).join(''); };
+  var scrs = ['로그인', '로그아웃'].concat(AOP_SCR.map(function (x) { return x[0]; }));
   var search = '<div class="aas-searchbox">'
     + '<div class="aas-sf"><label>기간 <span class="req">*</span></label><div class="apb-range"><input type="date" class="aco-in" value="' + d.from + '" onchange="aopLSet(\'from\',this.value)"><span>~</span><input type="date" class="aco-in" value="' + d.to + '" onchange="aopLSet(\'to\',this.value)"></div></div>'
-    + '<div class="aas-sf"><label>액션</label><select class="adm-filter" onchange="aopLSet(\'action\',this.value)"><option value="">전체</option>' + acts.map(function (a) { return '<option' + (d.action === a ? ' selected' : '') + '>' + aopE(a) + '</option>'; }).join('') + '</select></div>'
-    + '<div class="aas-sf"><label>결과</label><select class="adm-filter" onchange="aopLSet(\'result\',this.value)"><option value="">전체</option><option' + (d.result === '성공' ? ' selected' : '') + '>성공</option><option' + (d.result === '실패' ? ' selected' : '') + '>실패</option></select></div>'
+    + '<div class="aas-sf"><label>화면</label><select class="adm-filter aop-scr-sel" onchange="aopLSet(\'screen\',this.value)">' + opt(scrs, d.screen) + '</select></div>'
+    + '<div class="aas-sf"><label>동작</label><select class="adm-filter" onchange="aopLSet(\'op\',this.value)">' + opt(AOP_OPS, d.op) + '</select></div>'
+    + '<div class="aas-sf"><label>결과</label><select class="adm-filter" onchange="aopLSet(\'result\',this.value)">' + opt(['성공', '실패'], d.result) + '</select></div>'
     + '<div class="aas-sf"><label>검색어</label><input class="adm-search" placeholder="사용자 · 사번 · 대상 · IP" value="' + aopE(d.q) + '" oninput="aopLSet(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')aopLSearch()"></div>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="aopLReset()">초기화</button><button class="adm-btn pri" onclick="aopLSearch()">조회</button></div></div>';
   var period = one ? q.from + ' (' + aopWd(q.from) + ')' + (q.from === aopToday() ? ' · 오늘' : '') : q.from + ' ~ ' + q.to;
@@ -260,14 +305,26 @@ function aopLogHtml() {
     + '<span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">· ' + period + '</span></span>' + (fail ? '<span class="aop-fail">실패 ' + fail + '건</span>' : '')
     + '<span class="aas-sp"></span><label class="abd-size"><select onchange="aopLSize(this.value)">' + AOP_SIZES.map(function (n) { return '<option value="' + n + '"' + (n === AOP_LPG.size ? ' selected' : '') + '>' + n + '개씩 보기</option>'; }).join('') + '</select></label>'
     + '<button class="adm-btn" onclick="aopLogCsv()">⬇ CSV 다운로드</button></div>'
-    + '<table class="adm-table aas-table aop-table"><colgroup><col style="width:52px"><col style="width:' + (one ? 96 : 168) + 'px"><col style="width:150px"><col style="width:150px"><col><col style="width:80px"><col style="width:120px"></colgroup>'
-    + '<thead><tr><th class="num">No</th><th>' + (one ? '시각' : '일시') + '</th><th>사용자</th><th>액션</th><th>대상</th><th>결과</th><th>IP</th></tr></thead><tbody>' + body + '</tbody></table>'
+    + '<table class="adm-table aas-table aop-table"><colgroup><col style="width:52px"><col style="width:' + (one ? 92 : 160) + 'px"><col style="width:132px"><col><col style="width:92px"><col style="width:150px"><col style="width:72px"><col style="width:112px"></colgroup>'
+    + '<thead><tr><th class="num">No</th><th>' + (one ? '시각' : '일시') + '</th><th>사용자</th><th>화면</th><th>동작</th><th>대상</th><th>결과</th><th>IP</th></tr></thead><tbody>' + body + '</tbody></table>'
     + (typeof apbPager === 'function' ? apbPager('aopLGo', AOP_LPG.page, lp) : '')
-    + '<div class="adm-note">※ 로그는 시스템이 자동으로 남깁니다(보기 전용). 기간은 최대 1개월, 기본 오늘 하루이며 최근 것부터 보입니다. [‹ 오늘 ›]으로 하루(또는 지금 기간 길이)씩 옮깁니다.<br>※ CSV 는 지금 조회 조건에 맞는 로그만 내려받습니다. 이 화면은 AS-IS 에 없어 새로 만드는 기능입니다(기록을 남기는 백엔드 필요).</div>';
+    + '<div class="adm-note">※ 사용자가 <b>어느 화면에 접속해 무엇을 했는지</b>(접속 · 조회 · 등록 · 수정 · 삭제 · 다운로드 · 로그인 · 로그아웃)를 시스템이 자동으로 남깁니다(보기 전용). 줄을 누르면 요청 주소 · 처리 시간 · 오류 메시지를 봅니다.<br>'
+    + '※ 기간은 최대 1개월, 기본 오늘 하루, 최근 것부터. CSV 는 지금 조회 조건에 맞는 로그만. AS-IS 에 없는 새 기능이라 기록을 남기는 백엔드가 필요하고, 보관 기간은 논의 중입니다.</div>';
+}
+function aopLogOpen(i) {
+  var l = AOP_LROWS[i]; if (!l) return;
+  var D = [['일시', l.ts], ['사용자', l.user + ' (' + l.emp + ')'], ['화면', l.screen], ['화면 주소', l.route], ['동작', aopOpPill(l.op)], ['대상', l.target],
+    ['요청', '<code>' + aopE(AOP_METHOD[l.op] + ' ' + l.url) + '</code>'], ['처리 시간', aasMoney(l.ms) + 'ms'], ['결과', (l.result === '실패' ? '<span class="adm-pill red">실패</span>' : '<span class="adm-pill green">성공</span>') + ' <span class="adm-muted">HTTP ' + l.status + '</span>'],
+    ['오류 메시지', l.err ? '<b class="apb-red">' + aopE(l.err) + '</b>' : '-'], ['IP', l.ip]];
+  admModal('<div class="adm-modal"><div class="adm-modal-head"><b>로그 상세</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-dl aas-dl-pop">' + D.map(function (x) { return '<div class="aas-dt">' + x[0] + '</div><div class="aas-dd">' + (x[0] === '동작' || x[0] === '요청' || x[0] === '결과' || x[0] === '오류 메시지' ? x[1] : aopE(x[1])) + '</div>'; }).join('') + '</div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
 }
 function aopLogCsv() {
   var rows = aopLRows(), q = AOP_LQ;
-  var lines = [['일시', '사용자', '사번', '액션', '대상', '결과', 'IP'].join(',')].concat(rows.map(function (l) { return [l.ts, l.user, l.emp, l.action, l.target, l.result, l.ip].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }));
+  var lines = [['일시', '사용자', '사번', '화면', '동작', '대상', '결과', '요청', '처리시간(ms)', '오류 메시지', 'IP'].join(',')].concat(rows.map(function (l) {
+    return [l.ts, l.user, l.emp, l.screen, l.op, l.target, l.result, AOP_METHOD[l.op] + ' ' + l.url, l.ms, l.err || '', l.ip].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+  }));
   var blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = '로그이력_' + q.from + (q.from === q.to ? '' : '_' + q.to) + '.csv';
   document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -287,6 +344,7 @@ function aopLogCsv() {
     + '.aop-ch{margin:0 4px 2px 0}.aop-chs{display:flex;gap:8px;flex-wrap:wrap;padding-top:2px}'
     + '.aop-chk{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer;background:#fff;user-select:none}'
     + '.aop-chk.on{border-color:var(--sk-blue,#2563eb);background:#eff6ff;color:#1d4ed8}'
+    + '.adm-pill.aop-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.adm-pill.aop-purple{background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe}.aop-scr{font-size:13px;color:#0f172a}.aop-scr-sel{max-width:220px}.apb-red{color:#b80022}'
     + '.aop-table td{vertical-align:middle}.aop-fail{margin-left:10px;font-size:12px;font-weight:800;color:#b80022}'
     + '.apb-fail td{background:#fff7f7}.apb-nav{display:inline-flex;gap:4px;margin-right:10px}.apb-range{display:flex;align-items:center;gap:6px}.apb-range input{width:150px}'
     + '.aco-in{padding:5px 8px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:13px;box-sizing:border-box;font-family:inherit}'
