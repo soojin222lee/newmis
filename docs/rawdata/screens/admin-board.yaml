@@ -2,6 +2,7 @@
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
 # [2026.12.02 남주] AS-IS 칸 그대로 · AS-IS 버그 고침 · 페이지 나누기 · Q&A 상세 팝업 · 공지 게시일 · 첨부 (public/js/admin-asis-board.js)
+# [2026.12.02 남주] Q&A 상태 2가지(답변예정 · 답변완료)만 · 작성자 댓글 없앰(공수) · 관리 칸 버튼 잘림(…) 고침
 
 screen:
   id: s-admin-board
@@ -17,7 +18,7 @@ screen:
     - public/js/admin-menu-group.js # 묶음 안 탭(amgTab)
     - public/admin.html             # admin-asis-board.js 로드(admin-asis-closedate.js 다음, admin-menu-group.js 앞)
   purpose: >
-    공지사항 · Q&A 게시판을 관리한다. 공지는 구분 · 게시일 · 메인팝업 · 첨부를, Q&A는 답변 · 공개여부 · 상태 · 구분을 정한다.
+    공지사항 · Q&A 게시판을 관리한다. 공지는 구분 · 게시일 · 메인팝업 · 첨부를, Q&A는 답변 · 공개여부 · 구분을 정한다(답변하면 답변완료).
   asis_diff: >
     표 칸은 AS-IS 와 같음. 등록 · 수정은 화면 전체가 바뀌던 것 → 팝업. 삭제는 [행삭제] → [저장] 두 번 → 줄마다 [삭제] → 확인창.
     '저장하시겠습니까?' 한 번 더 묻기와 하는 일 없던 목업 [저장]은 뺌. 내용은 편집기(굵게 · 표 · 이미지) 대신 글 상자(목업).
@@ -30,6 +31,8 @@ screen:
     start_date: "게시일(board.startDt): AS-IS 관리자 화면은 입력 · 저장만, 사용자 공지 목록 · 상세는 안 씀(등록일만 보임). 공지 서버 코드는 its-biz-project-master 에 없어 '이 날부터 보임' 같은 로직은 확인 못 함 → 입력 칸으로만 둠(확인 필요)"
     main_popup: "메인팝업(urgencyPopYn)을 띄우는 코드는 AS-IS 프론트에서 못 찾음(다른 서비스 · 라이브러리로 보임)"
     paging: "AS-IS 15건씩, 최근 등록 먼저(id 역순)"
+    qna_states: "AS-IS 는 답변예정 · 답변완료 · 확인 중 · 조치 중 4가지 → 답변예정([답변등록]) · 답변완료 2가지만(2026.12.02 남주). 답변을 저장하면 답변완료"
+    qna_comment: "AS-IS 는 질문자가 답변에 댓글(qnaComments depth 1)을 달면 관리자가 한 번 더 답(depth 2) — 공수가 커서 목업에서 뺌(2026.12.02 남주)"
 
 elements:
   - { id: tab-board, label: "게시판 · 자료 관리 탭 (공지사항 · Q&A · 첨부파일)", type: tab, crud: N, area: "화면 상단 묶음 탭", event: onclick,
@@ -66,26 +69,26 @@ elements:
   # ── Q&A ──
   - { id: sel-qna-type, label: "구분 (전체 · 수주 · 플랫폼 · 투자 · 인력추정)", type: select, crud: R, area: "Q&A 탭 조회 조건", event: onchange,
       front: { handler: "aasSetDraft('qna','type',값)", file: "admin-asis.js:aasSetDraft", logic: "값이 같은 줄만" }, backend: null, result: "조회 조건 입력값" }
-  - { id: sel-qna-state, label: "Q&A상태 (전체 · 답변예정 · 답변완료 · 확인 중 · 조치 중)", type: select, crud: R, area: "Q&A 탭 조회 조건", event: onchange,
+  - { id: sel-qna-state, label: "Q&A상태 (전체 · 답변예정 · 답변완료)", type: select, crud: R, area: "Q&A 탭 조회 조건", event: onchange,
       front: { handler: "aasSetDraft('qna','state',값)", file: "admin-asis.js:aasSetDraft", logic: "값이 같은 줄만" }, backend: null, result: "조회 조건 입력값" }
   - { id: inp-qna-title, label: "제목 · 작성자", type: input, crud: R, area: "Q&A 탭 조회 조건", event: oninput,
       front: { handler: "aasSetDraft('qna','title'|'writer',값) · Enter=aasSearch('qna')", file: "admin-asis.js:aasSetDraft", logic: "값이 들어간 줄만" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-qna-search, label: "조회 · 초기화", type: button, crud: R, area: "Q&A 탭 조회 조건", event: onclick,
       front: { handler: "aasSearch('qna') · aasReset('qna')", file: "admin-asis.js:aasSearch", logic: "조건 적용 / 비우기, 1쪽부터" }, backend: null, result: "목록 갱신" }
   - { id: grid-qna, label: "Q&A 표 (QNA ID · 구분 · 제목 · 조직 · 작성자 · 등록일 · 조회수 · Q&A상태 · 관리)", type: grid, crud: R, area: "Q&A 탭", event: none,
-      front: { handler: "abdQnaHtml", file: "admin-asis-board.js:abdQnaHtml", logic: "AS-IS 와 같은 칸, 최근 등록 먼저. 질문자 댓글이 있으면 제목 옆 '댓글', 첨부가 있으면 📎. 15건씩 + N개씩 보기 · 페이지 이동(공지와 같음)" }, backend: null, result: "질문 목록" }
+      front: { handler: "abdQnaHtml", file: "admin-asis-board.js:abdQnaHtml", logic: "AS-IS 와 같은 칸, 최근 등록 먼저. 첨부가 있으면 📎. 상태는 답변예정 = [답변등록] 버튼, 답변완료 = 초록 표시. 15건씩 + N개씩 보기 · 페이지 이동(공지와 같음)" }, backend: null, result: "질문 목록" }
   - { id: btn-qna-wait, label: "답변 안 한 질문 N건 (그것만 보기)", type: button, crud: R, area: "Q&A 표 위", event: onclick,
       front: { handler: "abdQnaWait()", file: "admin-asis-board.js:abdQnaWait", logic: "Q&A상태 = 답변예정 조건으로 조회. 답변예정이 없으면 안 보임" }, backend: null, result: "답변예정만" }
   - { id: btn-qna-open, label: "답변등록 · 상태 · 제목 (눌러서 상세)", type: button, crud: N, area: "Q&A 표", event: onclick,
-      front: { handler: "abdQnaOpen(id)", file: "admin-asis-board.js:abdQnaOpen", logic: "답변예정이면 [답변등록] 버튼, 아니면 상태 글자 — 어느 쪽이든 상세 팝업(AS-IS 는 답변예정만 눌림). 조회수는 올리지 않음" }, backend: null, result: "Q&A 상세 팝업" }
-  - { id: txt-qna-detail, label: "Q&A 상세 (질문 · 첨부 · 지금 답변 · 작성자 댓글)", type: text, crud: R, area: "Q&A 상세 팝업", event: none,
-      front: { handler: "abdQnaOpen", file: "admin-asis-board.js:abdQnaOpen", logic: "Q: 구분 · 제목 · 조직 · 작성자 · 일시 · 내용 · 첨부. A 답변: 답변자 조직 · 이름 · 일시(비공개면 표시). 작성자 댓글(있을 때)" }, backend: null, result: "질문 · 답변 보기" }
-  - { id: inp-qna-answer, label: "답변 입력 (공개 · Q&A 상태 · 구분 · 내용*)", type: input, crud: U, area: "Q&A 상세 팝업 아래", event: oninput,
-      front: { handler: "abdQnaSave 에서 읽음", file: "admin-asis-board.js:abdQnaOpen", logic: "상태는 답변완료 · 확인 중 · 조치 중(답변예정이면 기본 답변완료). 작성자 댓글이 있으면 '댓글에 답변'(AS-IS 댓글 depth 2)" }, backend: null, result: "팝업 입력값" }
+      front: { handler: "abdQnaOpen(id)", file: "admin-asis-board.js:abdQnaOpen", logic: "답변예정이면 [답변등록] 버튼, 답변완료면 초록 표시 — 어느 쪽이든 상세 팝업(AS-IS 는 답변예정만 눌림). 조회수는 올리지 않음" }, backend: null, result: "Q&A 상세 팝업" }
+  - { id: txt-qna-detail, label: "Q&A 상세 (질문 · 첨부 · 지금 답변)", type: text, crud: R, area: "Q&A 상세 팝업", event: none,
+      front: { handler: "abdQnaOpen", file: "admin-asis-board.js:abdQnaOpen", logic: "Q: 구분 · 제목 · 조직 · 작성자 · 일시 · 내용 · 첨부. A 답변: 답변자 조직 · 이름 · 일시(비공개면 표시)" }, backend: null, result: "질문 · 답변 보기" }
+  - { id: inp-qna-answer, label: "답변 입력 (공개 · 구분 · 내용*)", type: input, crud: U, area: "Q&A 상세 팝업 아래", event: oninput,
+      front: { handler: "abdQnaSave 에서 읽음", file: "admin-asis-board.js:abdQnaOpen", logic: "상태 고르기 없음 — 저장하면 답변완료. 이미 답변이 있으면 '답변 수정'" }, backend: null, result: "팝업 입력값" }
   - { id: btn-qna-save, label: "등록 · 수정 (답변)", type: button, crud: U, area: "Q&A 상세 팝업 아래", event: onclick,
-      front: { handler: "abdQnaSave(id)", file: "admin-asis-board.js:abdQnaSave", logic: "'내용을 입력해 주세요.' 검사. 상태 · 구분 · 공개 저장, 답변자 · 조직 = 로그인한 사람, 답변 일시 = 지금. 댓글이 있으면 댓글 답으로 저장. '저장했습니다.'" }, backend: null, result: "토스트 · 목록 갱신" }
+      front: { handler: "abdQnaSave(id)", file: "admin-asis-board.js:abdQnaSave", logic: "'내용을 입력해 주세요.' 검사. 상태 = 답변완료, 구분 · 공개 저장, 답변자 · 조직 = 로그인한 사람, 답변 일시 = 지금. '저장했습니다.'" }, backend: null, result: "토스트 · 목록 갱신" }
   - { id: btn-qna-del, label: "삭제 (줄마다)", type: button, crud: D, area: "Q&A 표 관리 칸", event: onclick,
-      front: { handler: "abdQnaAskDel(id) → abdDel('qna',id)", file: "admin-asis-board.js:abdQnaAskDel", logic: "확인창 한 번(답변 · 댓글도 함께 지워짐). AS-IS [행삭제] → [저장], 권한 없으면 '삭제 권한이 없습니다.'(목업은 권한 검사 없음)" }, backend: null, result: "줄 없어짐 · 토스트" }
+      front: { handler: "abdQnaAskDel(id) → abdDel('qna',id)", file: "admin-asis-board.js:abdQnaAskDel", logic: "확인창 한 번(답변도 함께 지워짐). AS-IS [행삭제] → [저장], 권한 없으면 '삭제 권한이 없습니다.'(목업은 권한 검사 없음)" }, backend: null, result: "줄 없어짐 · 토스트" }
   - { id: btn-board-cancel, label: "취소 · ✕ (팝업 닫기)", type: button, crud: N, area: "등록/수정 · Q&A 상세 팝업", event: onclick,
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "저장하지 않고 닫음" }, backend: null, result: "팝업 닫힘" }
 
@@ -95,7 +98,7 @@ requirements:
   - { id: FR-BRD-03, text: "공지를 수정해도 작성자 · 조직 · 등록일은 처음 쓴 그대로 남아야 하고, 최종 수정자와 일시가 따로 남아야 한다" }
   - { id: FR-BRD-04, text: "관리자가 공지 · 질문을 열어 보는 것은 조회수에 들어가지 않아야 한다" }
   - { id: FR-BRD-05, text: "관리자는 Q&A를 구분 · 상태 · 제목 · 작성자로 조회하고, 답변 안 한 질문만 바로 볼 수 있어야 한다" }
-  - { id: FR-BRD-06, text: "관리자는 질문의 제목이나 상태를 눌러 질문 · 첨부 · 지금 답변 · 작성자 댓글을 보고, 공개여부 · 상태 · 구분과 함께 답변을 등록 · 수정할 수 있어야 한다" }
-  - { id: FR-BRD-07, text: "질문자가 답변에 댓글을 달았으면 관리자는 그 댓글에 답할 수 있어야 한다" }
+  - { id: FR-BRD-06, text: "관리자는 질문의 제목이나 상태를 눌러 질문 · 첨부 · 지금 답변을 보고, 공개여부 · 구분과 함께 답변을 등록 · 수정할 수 있어야 한다" }
+  - { id: FR-BRD-07, text: "Q&A 상태는 답변예정 · 답변완료 두 가지여야 하며, 답변을 저장하면 답변완료가 되어야 한다" }
   - { id: FR-BRD-08, text: "관리자는 공지 · 질문을 줄마다 [삭제]로 확인 후 지울 수 있어야 한다" }
   - { id: FR-BRD-09, text: "목록은 15건씩 나눠 보여야 하며(10 · 15 · 20 · 50 · 100개씩 고를 수 있음), 쪽을 옮길 수 있어야 한다" }

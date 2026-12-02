@@ -19,7 +19,10 @@
 //   · 15건씩 페이지 나누기(AS-IS 크기) + N개씩 보기
 //   · 삭제: AS-IS [행삭제] → [저장] 두 번 → 줄마다 [삭제] → 확인창 한 번. 하는 일 없던 목업 [저장] 없앰. 등록 · 답변 전 '저장하시겠습니까?' 한 번 더 묻기 없앰
 //   · 공지: 게시일 · 첨부파일(여러 개) 칸 더함(AS-IS 와 같음). 표 위에 메인팝업 켜진 공지 건수
-//   · Q&A: 상세 팝업에 질문 · 첨부 · 지금 답변(답변자 · 일시 · 공개여부) · 작성자 댓글 · 답변 입력(공개여부 · 상태 · 구분). 표 위 '답변 안 한 질문 N건'(누르면 그것만)
+//   · Q&A: 상세 팝업에 질문 · 첨부 · 지금 답변(답변자 · 일시 · 공개여부) · 답변 입력(공개여부 · 구분). 표 위 '답변 안 한 질문 N건'(누르면 그것만)
+//   · [2026.12.02] Q&A 상태는 답변예정([답변등록]) / 답변완료 2가지만 — AS-IS 의 확인 중 · 조치 중 없앰. 답변을 저장하면 답변완료
+//   · [2026.12.02] Q&A 작성자 댓글 · 댓글에 답변 없앰(AS-IS 에는 있으나 공수가 커서 뺌 — 남주)
+//   · [2026.12.02] 관리 칸 [삭제] 옆에 '…'가 보이던 것(칸이 좁아 버튼이 잘림) 고침
 //   · 첨부파일: 폴더 [수정] → [상위추가] [하위추가] 트리에 바로 → [저장](한 번에 여러 개). 업로드는 폴더를 고른 뒤에만
 //  확인 필요: 게시일의 쓰임 — AS-IS 프론트(관리자 · 사용자)는 저장만 하고 어디에도 안 씀. 서버(공지 기능은 its-biz-project-master 에 없음)도 확인 못 함
 // ════════════════════════════════════════════════════════════════
@@ -29,7 +32,7 @@ var ABD_SIZES = [10, 15, 20, 50, 100];
 var ABD_PG = { notice: { page: 1, size: 15, q: null }, qna: { page: 1, size: 15, q: null } };
 var ABD_NOTICE_TYPES = ['공지', '작업공지', '안내', '긴급작업공지'];
 var ABD_QNA_TYPES = ['수주', '플랫폼', '투자', '인력추정'];
-var ABD_ANS_STATES = ['답변완료', '확인 중', '조치 중'];
+var ABD_QNA_STATES = ['답변예정', '답변완료'];   // 상태 2가지만(답변예정 = 표에서 [답변등록])
 var ABD_ATT = null;          // 공지 등록/수정 팝업의 첨부 목록(저장 전)
 var ABD_FD = null;           // 첨부파일: 고른 폴더 id(null = 전체)
 var ABD_FED = null;          // 첨부파일 폴더 수정 중: { add: [{ id, name, up }], err: { id: 메시지 } }
@@ -60,7 +63,7 @@ function abdNow() { return aasNow(); }
   }
   if (!AAS.qna.some(function (r) { return r.id; })) {
     var moreQ = [
-      ['수주', '계획 MM 엑셀 업로드 양식 문의', 'AX ERP사업부 1팀', '윤가은', '2026-10-30', 18, '답변완료'], ['플랫폼', '원가현황 화면이 느립니다', '데이터사업부', '한민석', '2026-10-24', 25, '조치 중'],
+      ['수주', '계획 MM 엑셀 업로드 양식 문의', 'AX ERP사업부 1팀', '윤가은', '2026-10-30', 18, '답변완료'], ['플랫폼', '원가현황 화면이 느립니다', '데이터사업부', '한민석', '2026-10-24', 25, '답변예정'],
       ['인력추정', '인력추정 기준 연차 문의', 'AX ERP사업부 2팀', '장재호', '2026-10-17', 12, '답변완료'], ['수주', '실행예산 버전 비교 방법', '재무팀', '정다희', '2026-10-09', 33, '답변완료'],
       ['투자', '투자 프로젝트 예산 이월 가능 여부', '재무팀', '정다희', '2026-09-29', 21, '답변완료'], ['수주', '외주 업체 추가가 안 됩니다', 'AX ERP사업부 2팀', '장재호', '2026-09-22', 16, '답변완료'],
       ['플랫폼', '로그인 후 메뉴가 안 보입니다', '데이터사업부', '오세린', '2026-09-12', 40, '답변완료'], ['수주', '경비 실적 반영 기준일 문의', 'AX ERP사업부 1팀', '윤가은', '2026-09-03', 27, '답변완료'],
@@ -68,7 +71,7 @@ function abdNow() { return aasNow(); }
       ['플랫폼', '엑셀 다운로드 파일이 깨집니다', '데이터사업부', '한민석', '2026-08-05', 31, '답변완료'], ['투자', '투자 심의 자료 첨부 위치', '재무팀', '정다희', '2026-07-28', 14, '답변완료'],
       ['수주', '재료비 계획 수정 권한 문의', 'AX ERP사업부 1팀', '윤가은', '2026-07-16', 20, '답변완료'],
     ];
-    moreQ.forEach(function (x) { AAS.qna.push({ type: x[0], title: x[1], org: x[2], writer: x[3], date: x[4], views: x[5], state: x[6], q: x[1] + '에 대해 알려 주세요.', a: x[6] === '답변완료' ? '안내드린 방법으로 처리해 주세요. 추가 문의는 댓글로 남겨 주세요.' : '' }); });
+    moreQ.forEach(function (x) { AAS.qna.push({ type: x[0], title: x[1], org: x[2], writer: x[3], date: x[4], views: x[5], state: x[6], q: x[1] + '에 대해 알려 주세요.', a: x[6] === '답변완료' ? '안내드린 방법으로 처리해 주세요.' : '' }); });
     AAS.qna.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     var m = AAS.qna.length;
     AAS.qna.forEach(function (r, i) {
@@ -76,13 +79,24 @@ function abdNow() { return aasNow(); }
       if (r.a && !r.aBy) { r.aBy = '배준우'; r.aOrg = '데이터플랫폼팀'; r.aAt = r.date + ' 17:20'; }
       r.at = r.date + ' 09:' + ('0' + (i % 60)).slice(-2);
     });
-    var c = AAS.qna.find(function (r) { return r.title.indexOf('P레벨 단가') >= 0; });
-    if (c) { c.comment = { by: c.writer, org: c.org, at: '2026-11-22 10:12', text: '적용일이 월 중간이면 그 달은 어떻게 계산되나요?' }; }
     var f = AAS.qna.find(function (r) { return r.title.indexOf('외주비 PO') >= 0; });
     if (f) f.files = [{ name: 'PO_화면캡처.png', size: 182300 }];
     changed = true;
   }
   if (changed) aasPersist();
+})();
+
+(function abdQnaTwoStates() {
+  if (typeof AAS === 'undefined' || !AAS.qna) return;
+  var ch = false;
+  AAS.qna.forEach(function (r) {
+    var st = r.a ? '답변완료' : '답변예정';
+    if (r.state !== st) { r.state = st; ch = true; }
+    if (r.comment || r.reply2) { delete r.comment; delete r.reply2; delete r.reply2By; delete r.reply2At; ch = true; }
+  });
+  if (ch) aasPersist();
+  var sc = typeof AAS_SC !== 'undefined' && AAS_SC.qna;
+  if (sc) (sc.search || []).forEach(function (x) { if (x.k === 'state') x.opts = ABD_QNA_STATES.slice(); });
 })();
 
 // ── 페이지 나누기 ──
@@ -120,14 +134,14 @@ function abdNoticeHtml() {
       + '<td><button class="abd-link" onclick="abdNoticeForm(' + r.id + ')" title="눌러서 수정">' + abdE(r.title) + '</button>' + ((r.files || []).length ? ' <span class="adm-muted" title="첨부 ' + r.files.length + '개">📎</span>' : '') + '</td>'
       + '<td style="text-align:center">' + (r.pop === 'Y' ? '<b class="abd-y">Y</b>' : '<span class="adm-muted">N</span>') + '</td>'
       + '<td>' + abdE(r.org) + '</td><td>' + abdE(r.writer) + '</td><td class="adm-muted">' + abdE(r.date) + '</td><td class="num">' + aasMoney(r.views) + '</td>'
-      + '<td style="text-align:center"><button class="adm-btn sm del" onclick="abdNoticeAskDel(' + r.id + ')">삭제</button></td></tr>';
+      + '<td class="abd-act" style="text-align:center"><button class="adm-btn sm del" onclick="abdNoticeAskDel(' + r.id + ')">삭제</button></td></tr>';
   }).join('') : aasEmpty(9);
   var range = rows.length ? ' <span class="adm-muted">· ' + (p.start + 1) + '–' + (p.start + p.part.length) + '번째</span>' : '';
   return aasSearchHtml('notice')
     + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건</span>' + range + '</span>'
     + (pop ? '<span class="abd-chip red" title="사용자가 로그인하면 메인 화면에 팝업으로 뜹니다">메인팝업 켜짐 ' + pop + '건</span>' : '')
     + '<span class="aas-sp"></span>' + abdSizeSel('notice') + '<button class="adm-btn pri" onclick="abdNoticeForm(null)">＋ 공지사항 등록</button></div>'
-    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:88px"><col style="width:108px"><col><col style="width:72px"><col style="width:132px"><col style="width:68px"><col style="width:96px"><col style="width:60px"><col style="width:68px"></colgroup>'
+    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:88px"><col style="width:108px"><col><col style="width:72px"><col style="width:132px"><col style="width:68px"><col style="width:96px"><col style="width:60px"><col style="width:76px"></colgroup>'
     + '<thead><tr><th class="num">공지사항ID</th><th>구분</th><th>제목</th><th style="text-align:center">메인팝업</th><th>조직</th><th>작성자</th><th>등록일</th><th class="num">조회수</th><th style="text-align:center">관리</th></tr></thead><tbody>' + body + '</tbody></table>'
     + abdPager('notice', ABD_PG.notice.page, p.last)
     + '<div class="adm-note">※ 제목을 누르면 수정합니다. 메인팝업을 켠 공지는 사용자가 로그인하면 메인 화면에 팝업으로 뜹니다(여러 건이면 여러 개 — 제 해석).<br>※ 관리자가 열어 보는 것은 조회수에 넣지 않습니다. 게시일은 쓰는 사람이 정하는 날짜이며, 표의 등록일은 올린 날(자동)입니다.</div>';
@@ -181,54 +195,50 @@ function abdQnaWait() { aasDraft.qna = { state: '답변예정' }; aasSearch('qna
 function abdQnaHtml() {
   var all = AAS.qna, rows = all.filter(function (r) { return aasMatch('qna', r); });
   var p = abdPaged('qna', rows), wait = all.filter(function (r) { return r.state === '답변예정'; }).length;
-  var sc = function (v) { return v === '답변완료' ? 'green' : v === '답변예정' ? 'red' : 'amber'; };
   var body = p.part.length ? p.part.map(function (r) {
     var st = r.state === '답변예정' ? '<button class="adm-btn sm pri abd-ans" onclick="abdQnaOpen(' + r.id + ')">답변등록</button>'
-      : '<button class="adm-pill ' + sc(r.state) + ' aas-pillbtn" onclick="abdQnaOpen(' + r.id + ')" title="눌러서 상세 · 답변 수정">' + abdE(r.state) + '</button>';
+      : '<button class="adm-pill green aas-pillbtn" onclick="abdQnaOpen(' + r.id + ')" title="눌러서 상세 · 답변 수정">답변완료</button>';
     return '<tr><td class="num adm-muted">' + r.id + '</td><td><span class="adm-tag">' + abdE(r.type) + '</span></td>'
-      + '<td><button class="abd-link" onclick="abdQnaOpen(' + r.id + ')">' + abdE(r.title) + '</button>' + (r.comment ? ' <span class="abd-chip" title="질문자가 답변에 댓글을 달았습니다">댓글</span>' : '') + ((r.files || []).length ? ' <span class="adm-muted">📎</span>' : '') + '</td>'
+      + '<td><button class="abd-link" onclick="abdQnaOpen(' + r.id + ')">' + abdE(r.title) + '</button>' + ((r.files || []).length ? ' <span class="adm-muted">📎</span>' : '') + '</td>'
       + '<td>' + abdE(r.org) + '</td><td>' + abdE(r.writer) + '</td><td class="adm-muted">' + abdE(r.date) + '</td><td class="num">' + aasMoney(r.views) + '</td>'
-      + '<td style="text-align:center">' + st + '</td><td style="text-align:center"><button class="adm-btn sm del" onclick="abdQnaAskDel(' + r.id + ')">삭제</button></td></tr>';
+      + '<td class="abd-act" style="text-align:center">' + st + '</td><td class="abd-act" style="text-align:center"><button class="adm-btn sm del" onclick="abdQnaAskDel(' + r.id + ')">삭제</button></td></tr>';
   }).join('') : aasEmpty(9);
   var range = rows.length ? ' <span class="adm-muted">· ' + (p.start + 1) + '–' + (p.start + p.part.length) + '번째</span>' : '';
   return aasSearchHtml('qna')
     + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건</span>' + range + '</span>'
     + (wait ? '<button class="abd-chip red abd-chipbtn" onclick="abdQnaWait()" title="답변예정인 질문만 보기">답변 안 한 질문 ' + wait + '건</button>' : '')
     + '<span class="aas-sp"></span>' + abdSizeSel('qna') + '</div>'
-    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:72px"><col style="width:84px"><col><col style="width:132px"><col style="width:68px"><col style="width:96px"><col style="width:60px"><col style="width:104px"><col style="width:68px"></colgroup>'
+    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:72px"><col style="width:84px"><col><col style="width:132px"><col style="width:68px"><col style="width:96px"><col style="width:60px"><col style="width:104px"><col style="width:76px"></colgroup>'
     + '<thead><tr><th class="num">QNA ID</th><th>구분</th><th>제목</th><th>조직</th><th>작성자</th><th>등록일</th><th class="num">조회수</th><th style="text-align:center">Q&A상태</th><th style="text-align:center">관리</th></tr></thead><tbody>' + body + '</tbody></table>'
     + abdPager('qna', ABD_PG.qna.page, p.last)
-    + '<div class="adm-note">※ 질문은 사용자가 Q&A 화면에서 올립니다. 제목이나 상태를 누르면 질문 · 답변을 보고 답변을 등록 · 수정합니다. 질문자가 답변에 댓글을 달면 그 댓글에 한 번 더 답할 수 있습니다.<br>※ 관리자가 열어 보는 것은 조회수에 넣지 않습니다.</div>';
+    + '<div class="adm-note">※ 질문은 사용자가 Q&A 화면에서 올립니다. 제목이나 상태를 누르면 질문 · 답변을 보고 답변을 등록 · 수정합니다. 상태는 답변예정([답변등록]) · 답변완료 두 가지이며, 답변을 저장하면 답변완료가 됩니다.<br>※ 관리자가 열어 보는 것은 조회수에 넣지 않습니다.</div>';
 }
 function abdQnaOpen(id) {
   var r = AAS.qna[abdIdx('qna', id)]; if (!r) return;
-  var reply = !!r.comment, st = r.state === '답변예정' ? '답변완료' : r.state;
   var q = '<div class="abd-qa"><div class="abd-qa-h"><span class="adm-pill red">' + abdE(r.type) + '</span><b class="abd-sym">Q</b><b>' + abdE(r.title) + '</b><span class="aas-sp"></span><span class="adm-muted">' + abdE(r.org) + ' · ' + abdE(r.writer) + ' · ' + abdE(r.at || r.date) + '</span></div>'
     + '<div class="abd-qa-b">' + abdE(r.q) + '</div>' + abdFiles(r.files) + '</div>';
   var a = r.a ? '<div class="abd-qa ans"><div class="abd-qa-h"><b class="abd-sym a">A</b><b>답변</b>' + (r.open === false ? '<span class="adm-pill gray">비공개</span>' : '') + '<span class="aas-sp"></span><span class="adm-muted">' + abdE(r.aOrg || '') + ' · ' + abdE(r.aBy || '') + ' · ' + abdE(r.aAt || '') + '</span></div><div class="abd-qa-b">' + abdE(r.a) + '</div></div>' : '';
-  var c = reply ? '<div class="abd-qa cmt"><div class="abd-qa-h"><b class="abd-sym c">A</b><b>작성자 댓글</b><span class="aas-sp"></span><span class="adm-muted">' + abdE(r.comment.org) + ' · ' + abdE(r.comment.by) + ' · ' + abdE(r.comment.at) + '</span></div><div class="abd-qa-b">' + abdE(r.comment.text) + '</div></div>' : '';
-  var form = '<div class="abd-qa inp"><div class="abd-qa-h abd-qa-opts"><b class="abd-sym a">A</b><b>' + (reply ? '댓글에 답변' : '답변') + '</b>'
+  var form = '<div class="abd-qa inp"><div class="abd-qa-h abd-qa-opts"><b class="abd-sym a">A</b><b>' + (r.a ? '답변 수정' : '답변') + '</b>'
     + '<label class="abd-switch"><input id="abd-q-open" type="checkbox"' + (r.open === false ? '' : ' checked') + '> 공개</label>'
-    + '<label>Q&A 상태 <select id="abd-q-state">' + ABD_ANS_STATES.map(function (s) { return '<option' + (s === st ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>'
-    + '<label>구분 <select id="abd-q-type">' + ABD_QNA_TYPES.map(function (s) { return '<option' + (s === r.type ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label></div>'
-    + '<textarea id="abd-q-body" rows="6" placeholder="' + (reply ? '작성자 댓글에 대한 답변' : '답변 내용') + '">' + abdE(reply ? (r.reply2 || '') : (r.a || '')) + '</textarea></div>';
-  var has = reply ? !!r.reply2 : !!r.a;
+    + '<label>구분 <select id="abd-q-type">' + ABD_QNA_TYPES.map(function (s) { return '<option' + (s === r.type ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>'
+    + '<span class="aas-sp"></span><span class="adm-muted">저장하면 답변완료</span></div>'
+    + '<textarea id="abd-q-body" rows="6" placeholder="답변 내용">' + abdE(r.a || '') + '</textarea></div>';
+  var has = !!r.a;
   admModal('<div class="adm-modal wide abd-modal"><div class="adm-modal-head"><b>Q&A 상세 · 답변</b><span class="adm-muted abd-qid">QNA ID ' + r.id + ' · 조회수 ' + aasMoney(r.views) + '</span><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="abd-qa-wrap">' + q + a + c + form + '</div>'
+    + '<div class="abd-qa-wrap">' + q + a + form + '</div>'
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="abdQnaSave(' + r.id + ')">' + (has ? '수정' : '등록') + '</button></div></div>');
 }
 function abdQnaSave(id) {
   var r = AAS.qna[abdIdx('qna', id)]; if (!r) return;
   var body = String(document.getElementById('abd-q-body').value).trim();
   if (!body) { admToast('내용을 입력해 주세요.'); document.getElementById('abd-q-body').focus(); return; }
-  r.state = document.getElementById('abd-q-state').value; r.type = document.getElementById('abd-q-type').value; r.open = document.getElementById('abd-q-open').checked;
-  if (r.comment) { r.reply2 = body; r.reply2By = ABD_ME.name; r.reply2At = abdNow(); }   // AS-IS: 작성자 댓글이 있으면 그 아래 답(depth 2)
-  else { r.a = body; r.aBy = ABD_ME.name; r.aOrg = ABD_ME.org; r.aAt = abdNow(); }
+  r.state = '답변완료'; r.type = document.getElementById('abd-q-type').value; r.open = document.getElementById('abd-q-open').checked;
+  r.a = body; r.aBy = ABD_ME.name; r.aOrg = ABD_ME.org; r.aAt = abdNow();
   aasPersist(); admCloseModal(); asiteRender(); admToast('저장했습니다.');
 }
 function abdQnaAskDel(id) {
   var r = AAS.qna[abdIdx('qna', id)]; if (!r) return;
-  aasConfirm('삭제 확인', '<b>' + abdE(r.title) + '</b> 질문을 삭제하시겠습니까?<br><span class="adm-muted">답변 · 댓글도 함께 지워지며 되돌릴 수 없습니다.</span>', '삭제', 'abdDel(\'qna\',' + id + ')');
+  aasConfirm('삭제 확인', '<b>' + abdE(r.title) + '</b> 질문을 삭제하시겠습니까?<br><span class="adm-muted">답변도 함께 지워지며 되돌릴 수 없습니다.</span>', '삭제', 'abdDel(\'qna\',' + id + ')');
 }
 
 // ════ 첨부파일 ════
@@ -332,7 +342,7 @@ function abdUploadSave() {
   if (document.getElementById('abd-style')) return;
   var st = document.createElement('style'); st.id = 'abd-style';
   st.textContent = ''
-    + '.abd-table{table-layout:fixed}.abd-table td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.abd-table{table-layout:fixed}.abd-table td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.abd-table td.abd-act{overflow:visible;text-overflow:clip}'
     + '.abd-link{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#0f172a;cursor:pointer;text-align:left;max-width:calc(100% - 52px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}.abd-link:hover{color:var(--sk-blue,#2563eb);text-decoration:underline}'
     + '.adm-pill.abd-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.abd-y{color:#b80022}.abd-ans{padding:3px 10px}'
     + '.abd-chip{display:inline-flex;align-items:center;margin-left:10px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;background:#eef2f7;color:#475569;border:1px solid #dbe2ea}.abd-chip.red{background:#fdecec;color:#b80022;border-color:#f5c2c0}'
