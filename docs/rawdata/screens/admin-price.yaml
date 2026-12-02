@@ -1,6 +1,10 @@
 # rawdata: 관리자 > 코드 · 단가 관리 > [P단가] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.12.02 남주] AS-IS 표준노무비 관리를 옮김 — 연도별 단가표 · [수정] 표에서 바로 고침 + [저장] · [확정] · [다음 연도 등록](인상률 7%) · 역할 칸 없앰
+# [2026.12.02 남주] 엑셀 올리기는 확정 단가만 — 수정 중 [엑셀 올리기]는 확정된 단가표에서만(임시면 꺼짐), 다음 연도 등록의 '엑셀 파일 올리기'는 상태가 확정일 때만
+# [2026.12.02 남주 2차] 현업: 단가표를 엑셀로 한 번에 올리고 싶음 · 구분 추가 기능은 빼고 항목이 안 맞으면 받지 않음 →
+#   [엑셀 내려받기](양식) · 수정 중 [엑셀 올리기](칸 · 구분 목록이 지금 단가표와 같아야 함 → 미리 보기 → 반영 → 저장, 금액만 바뀜) · 다음 연도 등록에 '엑셀 파일' 방식(전년 구분과 같아야 함).
+#   비용 최대 · 최소: AS-IS 화면 · 데이터(UnitPrice.ts PriceList: priceCode · reflectUnitPrice · standardUnitPrice · indirectPrimeCost · incentiveCost · paymentPrice)에 없음 → 넣지 않음
 
 screen:
   id: s-admin-price
@@ -43,12 +47,20 @@ elements:
       front: { handler: "aprHtml", file: "admin-asis-price.js:aprHtml", logic: "확정은 초록, 임시는 주황 표시. 오늘이 든 단가표에 '적용 중'. 확정자는 사번 + 이름" }, backend: null, result: "단가표 정보" }
   - { id: grid-price, label: "단가표 (구분 · 인건비(월단가) · 직접비 · 간접비 · IB(인센티브) · 급여단가 · 전년 대비)", type: grid, crud: R, area: "가운데", event: none,
       front: { handler: "aprHtml", file: "admin-asis-price.js:aprHtml", logic: "P10 → P0 순. 인건비 = 직접비 + 간접비(자동). 전년 대비 = 앞 연도 같은 구분의 인건비와 비교(오르면 주황, 내리면 파랑)" }, backend: null, result: "구분별 단가" }
+  - { id: btn-price-xls-down, label: "엑셀 내려받기 (보기 · 수정 중 — 양식 겸용)", type: button, crud: R, area: "단가표 위 툴바", event: onclick,
+      front: { handler: "aprXlsDown(연도, 줄)", file: "admin-asis-price.js:aprXlsDown", logic: "표준노무비_연도.xlsx — 칸: 구분 · 직접비 · 간접비 · IB(인센티브) · 급여단가 · 인건비(참고). 이 파일에서 금액만 고쳐 다시 올림(양식). SheetJS(CDN)를 쓸 때 불러옴" }, backend: null, result: 엑셀 파일 }
+  - { id: btn-price-xls-up, label: "엑셀 올리기 (수정 중 — 파일 고르기)", type: button, crud: U, area: "수정 중 툴바", event: onchange,
+      front: { handler: "aprEdUpload(input) → aprXlsRead → aprUpRender", file: "admin-asis-price.js:aprEdUpload", logic: "확정 단가표에서만 — 임시 단가표면 버튼이 꺼지고 '엑셀 올리기는 확정 단가표에서만 할 수 있습니다. 먼저 [확정]하세요.'. 항목이 안 맞으면 받지 않음 — ① 첫 줄에 구분 · 직접비 · 간접비 · IB(인센티브) 칸이 다 있어야 함 ② 구분 목록이 지금 단가표와 똑같아야 함(없는 구분 → '구분은 추가할 수 없습니다', 빠진 구분 → '모두 있어야 합니다', aprXlsMatch) ③ 줄마다 구분 비었음 · 같은 구분 · 금액이 비었거나 숫자 아님. 하나라도 있으면 '고칠 곳' 목록 + [반영] 막힘" }, backend: null, result: 엑셀 미리 보기 팝업 }
+  - { id: grid-price-xls-preview, label: "엑셀 미리 보기 표 (구분 · 직접비 · 간접비 · IB · 인건비(자동) · 지금과 비교: 바뀜 · 같음 · 없는 구분)", type: grid, crud: R, area: "엑셀 미리 보기 팝업", event: none,
+      front: { handler: "aprUpRender", file: "admin-asis-price.js:aprUpRender", logic: "고칠 곳이 있으면 빨간 상자로 목록" }, backend: null, result: 미리 보기 }
+  - { id: btn-price-xls-apply, label: "반영 (엑셀 미리 보기)", type: button, crud: U, area: "엑셀 미리 보기 팝업", event: onclick,
+      front: { handler: "aprUpApply()", file: "admin-asis-price.js:aprUpApply", logic: "수정 중 표에 금액(직접비 · 간접비 · IB)만 넣음(아직 저장 아님). 구분 · 순서 · 급여단가는 그대로" }, backend: null, result: 수정 중 표 }
   - { id: btn-price-new, label: "다음 연도 등록 (팝업 열기)", type: button, crud: N, area: "단가표 위 툴바", event: onclick,
       front: { handler: "aprNewOpen()", file: "admin-asis-price.js:aprNewOpen", logic: "등록 팝업을 엶. 적용연도 = 마지막 연도 + 1(고칠 수 없음), 적용기간 = 마지막 단가표 끝 다음 날 ~ 다음 해 2월 말일, 상태 임시, 인상률 7" }, backend: null, result: "등록 팝업" }
   - { id: btn-price-confirm, label: "확정 (임시 단가표만)", type: button, crud: U, area: "단가표 위 툴바", event: onclick,
       front: { handler: "aprConfirm() → aprConfirmDo()", file: "admin-asis-price.js:aprConfirmDo", logic: "확인창 뒤 확정. 확정일자 = 오늘, 확정자 = 누른 사람. 확정된 단가표에는 버튼이 없음" }, backend: null, result: "토스트 · 확정 표시" }
   - { id: btn-price-edit, label: "수정 (단가표 위)", type: button, crud: N, area: "단가표 위 툴바", event: onclick,
-      front: { handler: "aprEdit() → aprEditDo()", file: "admin-asis-price.js:aprEdit", logic: "확정된 단가표면 먼저 확인창(저장 뒤 그 기간 인건비 계산은 새 단가, 이미 만든 실행예산은 옛 단가로 남음 — 제 해석). 수정 모드: 직접비 · 간접비 · IB · 적용기간이 입력칸, 툴바는 '수정 중 · 바뀐 것 N건 · [취소] [저장]'" }, backend: null, result: "수정 모드" }
+      front: { handler: "aprEdit() → aprEditDo()", file: "admin-asis-price.js:aprEdit", logic: "확정된 단가표면 먼저 확인창 「N년 단가표는 확정되어 있습니다. 수정하시겠습니까?」(현업 요청으로 안내 목록 없이 한 줄) → [수정]이면 수정 모드" }, backend: null, result: "수정 모드" }
   - { id: inp-price-amount, label: "직접비 · 간접비 · IB 입력 (수정 모드)", type: input, crud: U, area: "단가표 (수정 모드)", event: oninput,
       front: { handler: "aprEdSet(구분,칸,this) · onblur=aprEdBlur", file: "admin-asis-price.js:aprEdSet", logic: "숫자만 받음, 칸을 나가면 천 단위 쉼표. 칠 때마다 인건비 · 전년 대비 · 바뀐 건수가 바로 바뀜. 고친 칸 노란 바탕" }, backend: null, result: "저장 전 변경" }
   - { id: inp-price-period, label: "적용기간 시작 · 끝 (수정 모드)", type: input, crud: U, area: "단가표 머리 (수정 모드)", event: onchange,
@@ -73,10 +85,13 @@ elements:
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "등록하지 않고 닫음" }, backend: null, result: "팝업 닫힘" }
 
 requirements:
+  - { id: FR-PRC-09, text: "관리자는 단가표를 엑셀로 내려받고, 금액을 고친 엑셀 파일을 올려 미리 보기(바뀜 · 고칠 곳)를 확인한 뒤 한 번에 반영할 수 있어야 한다" }
+  - { id: FR-PRC-10, text: "올린 엑셀의 칸(구분 · 직접비 · 간접비 · IB)이나 구분 목록이 단가표와 다르면 받지 않고 무엇이 다른지 알려야 한다(구분 추가 · 삭제 불가)" }
+  - { id: FR-PRC-11, text: "관리자는 다음 연도 단가표를 전년 × 인상률 또는 엑셀 파일(전년과 같은 구분)로 등록할 수 있어야 한다" }
   - { id: FR-PRC-01, text: "관리자는 적용연도를 골라 그 연도 단가표(구분별 인건비 · 직접비 · 간접비 · IB · 급여단가)와 적용기간 · 확정 여부 · 확정일자 · 확정자를 볼 수 있어야 한다" }
   - { id: FR-PRC-02, text: "인건비(월단가)는 직접비 + 간접비로 자동 계산되어야 하며, 앞 연도 대비 증감률이 보여야 한다" }
   - { id: FR-PRC-03, text: "관리자는 [수정] 뒤 직접비 · 간접비 · IB 와 적용기간을 표에서 바로 고치고 [저장] 한 번으로 반영하거나 [취소]로 버릴 수 있어야 한다" }
-  - { id: FR-PRC-04, text: "확정된 단가표를 수정하려 할 때는 이미 만든 실행예산에 영향이 없다는 점(옛 단가로 남음)을 확인창으로 알려야 한다" }
+  - { id: FR-PRC-04, text: "확정된 단가표를 수정하려 할 때는 확정되어 있다는 확인을 한 번 받아야 한다" }
   - { id: FR-PRC-05, text: "관리자는 임시 단가표를 [확정]할 수 있어야 하며, 확정일자와 확정한 사람이 남아야 한다" }
   - { id: FR-PRC-06, text: "관리자는 마지막 연도의 다음 해 단가표를 앞 연도 단가 × 인상률(기본 7%)로 등록할 수 있어야 하며, 등록 전에 새 단가를 미리 볼 수 있어야 한다" }
   - { id: FR-PRC-07, text: "적용기간은 시작이 끝보다 앞이어야 하고 다른 연도 적용기간과 겹칠 수 없어야 한다 — 틀리면 칸 아래 안내가 보이고 저장되지 않아야 한다" }
