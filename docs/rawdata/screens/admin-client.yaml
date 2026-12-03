@@ -3,51 +3,68 @@
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
 # [2026.11.30 남주] 조회 조건 통일 — 라디오 + 검색어 1칸 → 조건마다 칸 따로(여러 칸 = 모두 맞는 것), [조회]/Enter 로 적용 (public/js/admin-asis-search.js)
 # [2026.11.30 남주] 목록 주소 칸 추가 · 상세를 오른쪽 칸 → 팝업으로 (public/js/admin-asis-bp.js)
+# [2026.12.03 남주] 2차 — AS-IS 화면 · 백엔드(base-biz-basis) · 배치(base-batch) 비교 후 고침: 전용 화면(abpClientHtml) · 페이지 나누기 · 회사명 가나다순 ·
+#   '사업자등록번호 · ERP코드' 칸 · 사업자번호 없으면 ERP코드 표시 · 상세 ID 3개 따로 · 상세주소 · 최종 수정일. asis_diff 의 '행추가 · 저장 방식' 설명은 틀려서 고침(AS-IS 도 조회 전용)
 
 screen:
   id: s-admin-client
   name: 고객사 조회
   menu_path: "관리자 > 거래처 · 환율 조회 > [고객사] 탭"
   route: "/admin.html#bp (옛 주소 #client 로 와도 이 탭으로 열림)"
-  entry: "adminGo('bp') → amgTab('bp', 탭) → admSectionBody → amgBody → AAS_RENDER.client"
-  data_source: "ERP 고객 마스터 연동 (조회 전용)"
-  asis_source: "base-front src/views/admin/client/ClientManagement.vue"
+  entry: "adminGo('bp') → amgTab('bp', 'client') → admSectionBody → amgBody → AAS_RENDER.client = abpClientHtml"
+  data_source: "ERP 고객 마스터 연동 (조회 전용) — 배치 BAS_0001_MI_Cstco_Job 이 매일 ERP → BZI_CSTCO → BZM_CSTCO 로 그날 바뀐 줄만 반영. ERP 에서 사용 안 함(USE_DS_CD='X' → USE_YN=false)은 목록에서 빠짐"
+  asis_source: "base-front src/views/admin/client/ClientManagement.vue · 백엔드 base-biz-basis company/(ClientsCompanyController · ClientsCompanyLogic · ClientsCompany = BZM_CSTCO) · 배치 base-batch erp/cstco/BAS_0001_MI_Cstco_Job"
   source_files:
-    - public/js/admin-asis-search.js # 조회 조건을 칸 따로 방식으로(asrUnify) — 렌더 · 필터는 admin-asis.js 그대로
-    - public/js/admin-asis.js   # 메뉴 등록(ADMIN_SECTIONS) · admSectionBody 데코레이터 · 렌더 · 핸들러 · 목업 데이터(AAS_DEF) · 전용 CSS(.aas-*)
-    - public/js/admin-asis-bp.js # 고객사 목록 칸(주소) · 줄 클릭 → 상세 팝업(aasPick 데코레이터 · abpDetail) · 전용 CSS(.abp-dl)
-    - public/js/admin-menu-group.js # 메뉴 12개 묶음 · 묶음 안 탭(amgTab) · 옛 주소 연결
-    - public/js/admin.js        # 관리자 사이트 셸 · admModal · admToast — 수정하지 않음
-    - public/admin.html         # admin-asis.js 로드(admin-approval.js 다음) · admin-asis-bp.js 로드(admin-asis-menu.js 다음)
+    - public/js/admin-asis-bp.js     # 고객사 전용 화면(abpClientHtml) · 필터(abpClMatch) · 페이지(abpClGo · abpClSize) · 상세 팝업(abpClOpen) · 목업 60건(ABP_CLIENTS) · 전용 CSS
+    - public/js/admin-asis-search.js # 조회 칸 설정(asrUnify) — 회사명 · 사업자등록번호 · ERP코드 · 업종
+    - public/js/admin-asis.js        # 조회 박스 렌더(aasSearchHtml) · 조회 상태(aasSearch · aasReset · aasApplied) — 수정하지 않음
+    - public/js/admin-asis-batch.js  # 페이지 이동 버튼(apbPager)을 같이 씀
+    - public/js/admin-menu-group.js  # 메뉴 묶음 · 묶음 안 탭(amgTab) · 옛 주소 연결
+    - public/js/admin.js             # 관리자 사이트 셸 · admModal · admToast — 수정하지 않음
   purpose: >
-    고객사 기본정보 · 신용등급 · 여신금액을 조회한다.
-  asis_diff: "AS-IS 의 오른쪽 상세 칸을 팝업으로 바꿈(오른쪽 칸이 열리면 표가 좁아져 칸이 잘림). AS-IS 의 그리드 행추가 · 바로 입력 · 행삭제 후 [저장] 방식을 목업 공통 방식(등록/수정 팝업 · 행별 삭제 확인)으로 바꿈. 페이지 이동(페이징)은 목업 건수가 적어 뺌"
+    ERP 에서 받은 고객사 기본정보 · 신용등급 · 여신금액을 조회한다.
+  asis_diff: "AS-IS 도 조회 전용. 바꾼 것: 라디오 + 검색어 1칸 → 칸 따로(모두 맞는 것) · 오른쪽 상세 칸 → 팝업 · 정렬 최근 등록순 → 회사명 가나다순 · 사업자번호 칸이 ERP코드도 찾는다는 걸 칸 이름에 드러냄 · 상세에 상세주소 · 최종 수정일 추가 · 여신금액 쉼표 + 원. AS-IS 맨 위 [고객 팝업] 버튼은 코드 주석 '테스트용'이라 옮기지 않음"
+  ids: "고객사ID = MIS 내부 번호(id, PK) · ERP코드 = ERP_CSTCO_CD · 코드 = CSTCO_ID(목록 첫 칸). 셋은 서로 다른 값"
+  api:
+    - { name: "고객사 목록", method: GET, path: "/clientsCompanies/searchClientsCompanies", asis: "있음 — 그대로 씀",
+        request: "companyName · companyRegistrationNumber(사업자번호 또는 ERP코드, 하이픈 빼고) · businessTypeDistributionName · page · size(20 | 50 | 100) · sort=companyName,asc&sort=id,asc",
+        response: "_embedded.clientsCompanies[] (custCoId · companyName · representativeName · creditRating.value.name · companyRegistrationNumber · businessTypeDistributionName · businessConditionName · relativeCompany · address.basicAddress · erpPublicDivision.value.title …) + page(totalElements · totalPages)",
+        change: "조회 조건 묶음 버그 수정 필요 — 지금 spec.and(사업자번호).or(ERP코드) 라 (사용중 AND 회사명 AND 사업자번호) OR ERP코드 가 됨. 사용중 AND 회사명 AND (사업자번호 OR ERP코드) AND 업종 으로. 같은 API 를 업무 화면 「계약처 검색」 팝업(BizBaseClientSearchPopup)도 씀" }
+    - { name: "고객사 상세", method: GET, path: "/clientsCompanies/{id}", asis: "있음 — 그대로 씀",
+        response: "목록 값 + erpCode · id · address.zipCode · detailAddress(상세주소) · loanAmount(여신금액) · 최종 수정일(LAST_UPDT_DTM)",
+        change: "최종 수정일은 공통 부모 클래스(AbstractEntity, 외부 라이브러리)에 있어 응답에 나오는지 확인 필요" }
+  mock: "고객사 60건(예전 5건 + 공공 2건 + 사업자번호 없는 해외 2건 + 만든 51건). 목업에서만 브라우저 안에서 거름 — 실제는 위 목록 API 가 거르고 나눔"
 
 elements:
   - { id: inp-client-name, label: "회사명", type: input, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "aasSetDraft('client','name',값) · Enter=aasSearch('client')", file: "admin-asis.js:aasSetDraft", logic: "회사명에 입력값이 들어간 줄만 찾음(대소문자 무시). 다른 칸과 함께 넣으면 모두 맞는 줄만. [조회]/Enter 로 적용 — 칸 설정은 admin-asis-search.js:asrUnify" }, backend: null, result: "조회 조건 입력값" }
-  - { id: inp-client-brn, label: "사업자등록번호", type: input, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "aasSetDraft('client','brn',값) · Enter=aasSearch('client')", file: "admin-asis.js:aasSetDraft", logic: "사업자등록번호에 입력값이 들어간 줄만 찾음(대소문자 무시). 다른 칸과 함께 넣으면 모두 맞는 줄만. [조회]/Enter 로 적용 — 칸 설정은 admin-asis-search.js:asrUnify" }, backend: null, result: "조회 조건 입력값" }
+      front: { handler: "aasSetDraft('client','name',값) · Enter=aasSearch('client')", file: "admin-asis-bp.js:abpClMatch", logic: "회사명에 입력값이 들어간 줄(대소문자 무시). 다른 칸과 함께 넣으면 모두 맞는 줄만. [조회]/Enter 로 적용" }, backend: "GET /clientsCompanies/searchClientsCompanies?companyName=", result: "조회 조건 입력값" }
+  - { id: inp-client-brn, label: "사업자등록번호 · ERP코드", type: input, crud: R, area: "조회 조건", event: onclick,
+      front: { handler: "aasSetDraft('client','brn',값) · Enter=aasSearch('client')", file: "admin-asis-bp.js:abpClMatch", logic: "사업자등록번호(하이픈 무시) 또는 ERP코드 중 하나에 입력값이 들어간 줄. 다른 칸과는 모두 맞아야 함. 칸 이름은 admin-asis-search.js:asrUnify" }, backend: "GET /clientsCompanies/searchClientsCompanies?companyRegistrationNumber= (하이픈 빼고 보냄)", result: "조회 조건 입력값" }
   - { id: inp-client-type, label: "업종", type: input, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "aasSetDraft('client','type',값) · Enter=aasSearch('client')", file: "admin-asis.js:aasSetDraft", logic: "업종에 입력값이 들어간 줄만 찾음(대소문자 무시). 다른 칸과 함께 넣으면 모두 맞는 줄만. [조회]/Enter 로 적용 — 칸 설정은 admin-asis-search.js:asrUnify" }, backend: null, result: "조회 조건 입력값" }
+      front: { handler: "aasSetDraft('client','type',값) · Enter=aasSearch('client')", file: "admin-asis-bp.js:abpClMatch", logic: "업종에 입력값이 들어간 줄(대소문자 무시). 다른 칸과 함께 넣으면 모두 맞는 줄만" }, backend: "GET /clientsCompanies/searchClientsCompanies?businessTypeDistributionName=", result: "조회 조건 입력값" }
   - { id: btn-client-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: onclick,
-      front: { handler: "aasReset('client')", file: "admin-asis.js:aasReset", logic: "조회 조건 · 선택 줄을 비우고 다시 그림" }, backend: null, result: "전체 목록" }
+      front: { handler: "aasReset('client')", file: "admin-asis-bp.js:aasReset", logic: "조회 조건을 비우고 1쪽부터 다시 그림(고객사만 1쪽으로 되돌리게 덮어씀)" }, backend: null, result: "전체 목록" }
   - { id: btn-client-search, label: "조회", type: button, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "aasSearch('client')", file: "admin-asis.js:aasSearch", logic: "입력한 조건을 적용(aasApplied)해 표를 다시 그림" }, backend: null, result: "검색결과 N건 / 총 M건" }
+      front: { handler: "aasSearch('client')", file: "admin-asis-bp.js:aasSearch", logic: "입력한 조건을 적용하고 1쪽부터 보여 줌" }, backend: "GET /clientsCompanies/searchClientsCompanies", result: "검색결과 N건 / 총 M건" }
+  - { id: sel-client-size, label: "N개씩 보기 (20 · 50 · 100)", type: select, crud: R, area: "표 오른쪽 위", event: onchange,
+      front: { handler: "abpClSize(값)", file: "admin-asis-bp.js:abpClSize", logic: "기본 20(AS-IS 와 같음). 바꾸면 1쪽부터" }, backend: "GET …/searchClientsCompanies?size=", result: "목록 다시 나눔" }
   - { id: grid-client, label: "목록 표 (No · 코드 · 회사명 · 대표자 · 신용등급 · 사업자등록번호 · 업종 · 업태 · 관계사여부 · 주소 · 공공구분)", type: grid, crud: R, area: "본문 표", event: onclick,
-      front: { handler: "aasTableHtml('client')", file: "admin-asis.js:aasTableHtml", logic: "조회 조건에 맞는 줄. 검색결과 건수 / 총 건수 표시. 조회 전용" }, backend: null, result: "목록" }
+      front: { handler: "abpClientHtml()", file: "admin-asis-bp.js:abpClientHtml", logic: "회사명 가나다순. 사업자등록번호가 없으면 ERP코드 + 'ERP코드' 표시(AS-IS 백엔드도 비었거나 0000000000이면 ERP코드로 바꿈). 관계사면 '관계사' 표시. 회사명은 링크 모양. 검색결과 N건 / 총 M건 · 회사명 가나다순" }, backend: "GET /clientsCompanies/searchClientsCompanies?sort=companyName,asc&sort=id,asc", result: "목록" }
   - { id: row-client-pick, label: "목록 줄 클릭 (상세 팝업 열기)", type: grid-row, crud: R, area: "본문 표", event: onclick,
-      front: { handler: "aasPick('client',idx)", file: "admin-asis-bp.js:aasPick", logic: "고객사만 덮어씀 — 오른쪽 칸 대신 abpDetail 로 상세 팝업을 엶" }, backend: null, result: "상세 팝업" }
-  - { id: pop-client-detail, label: "고객사 상세 정보 팝업 (회사명 · ERP코드 · 고객사ID · 대표자 · 신용등급 · 사업자등록번호 · 업태 · 업종 · 관계사여부 · 주소 · 우편번호 · 공공구분 · 여신금액)", type: modal, crud: R, area: "팝업", event: onclick,
-      front: { handler: "abpDetail('client',idx)", file: "admin-asis-bp.js:abpDetail", logic: "고른 줄의 상세 13개 항목을 두 줄 배치로 보여줌(읽기 전용). 아래에 'ERP 고객 마스터에서 받은 정보라 여기서 바꿀 수 없습니다.' 안내" }, backend: null, result: "상세 정보" }
+      front: { handler: "abpClOpen(고객사ID)", file: "admin-asis-bp.js:abpClOpen", logic: "그 고객사 상세 팝업을 엶" }, backend: "GET /clientsCompanies/{id}", result: "상세 팝업" }
+  - { id: pgn-client, label: "페이지 이동 (« ‹ 쪽 번호 › »)", type: button, crud: R, area: "표 아래", event: onclick,
+      front: { handler: "abpClGo(쪽)", file: "admin-asis-batch.js:apbPager", logic: "한 쪽보다 많을 때만 보임" }, backend: "GET …/searchClientsCompanies?page=", result: "그 쪽 목록" }
+  - { id: pop-client-detail, label: "고객사 상세 정보 팝업 (회사명 · 대표자 · 고객사ID · ERP코드 · 코드 · 신용등급 · 사업자등록번호 · 공공구분 · 업태 · 업종 · 관계사여부 · 여신금액 · 주소 · 상세주소 · 우편번호 · 최종 수정일)", type: modal, crud: R, area: "팝업", event: none,
+      front: { handler: "abpClOpen(고객사ID)", file: "admin-asis-bp.js:abpClOpen", logic: "16개 항목 읽기 전용. 고객사ID 에 'MIS 내부 번호', 코드에 '목록의 코드', 최종 수정일에 'ERP에서 받은 때' 안내. 사업자등록번호가 없으면 '없음 — 목록에서는 ERP코드로 보여 줌'. 여신금액 쉼표 + 원. 아래에 'ERP 고객 마스터에서 매일 받는 정보라 여기서 바꿀 수 없습니다.'" }, backend: "GET /clientsCompanies/{id}", result: "상세 정보" }
   - { id: btn-client-detail-close, label: "닫기", type: button, crud: N, area: "상세 팝업 아래", event: onclick,
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "상세 팝업 닫기" }, backend: null, result: "목록으로" }
   - { id: btn-client-detail-x, label: "팝업 닫기 (✕)", type: button, crud: N, area: "상세 팝업 머리", event: onclick,
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "상세 팝업 닫기" }, backend: null, result: "목록으로" }
 
 requirements:
-  - { id: FR-CLI-01, text: "사용자는 회사명 · 사업자등록번호 · 업종 칸에 입력해(여러 칸을 함께 넣으면 모두 맞는 것) 고객사를 조회할 수 있어야 한다" }
-  - { id: FR-CLI-02, text: "목록은 코드 · 회사명 · 대표자 · 신용등급 · 사업자등록번호 · 업종 · 업태 · 관계사여부 · 주소 · 공공구분을 보여야 한다" }
-  - { id: FR-CLI-03, text: "사용자는 줄을 눌러 고객사 상세(ERP코드 · 주소 · 우편번호 · 여신금액 포함 13개 항목)를 팝업으로 볼 수 있어야 한다" }
-  - { id: FR-CLI-04, text: "상세 팝업은 [닫기] 또는 ✕ 로 닫을 수 있어야 한다" }
-  - { id: FR-CLI-05, text: "고객사 정보는 ERP 값으로 조회만 가능해야 한다" }
+  - { id: FR-CLI-01, text: "사용자는 회사명 · 사업자등록번호(또는 ERP코드) · 업종 칸에 입력해(여러 칸을 함께 넣으면 모두 맞는 것) 고객사를 조회할 수 있어야 한다" }
+  - { id: FR-CLI-02, text: "목록은 코드 · 회사명 · 대표자 · 신용등급 · 사업자등록번호 · 업종 · 업태 · 관계사여부 · 주소 · 공공구분을 회사명 가나다순으로 보여야 한다" }
+  - { id: FR-CLI-03, text: "목록은 나눠 보여야 하며(기본 20건, 20 · 50 · 100개씩) 페이지를 옮길 수 있어야 한다" }
+  - { id: FR-CLI-04, text: "사업자등록번호가 없는 고객사는 ERP코드를 보여 주고, ERP코드임을 알 수 있어야 한다" }
+  - { id: FR-CLI-05, text: "사용자는 줄을 눌러 고객사 상세(고객사ID · ERP코드 · 코드 · 상세주소 · 최종 수정일 포함 16개 항목)를 팝업으로 볼 수 있어야 한다" }
+  - { id: FR-CLI-06, text: "고객사 정보는 ERP 에서 받은 값으로 조회만 가능해야 하며, ERP 에서 사용 안 함인 고객사는 목록에서 빠져야 한다" }

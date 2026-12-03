@@ -17,6 +17,7 @@
     AAS_SC[key].search = fields.map(function (f) { return { t: 'text', k: f[1], label: f[0] }; });
   };
   set('acct', [['계정코드', 'code'], ['계정명', 'name']]);
-  set('client', [['회사명', 'name'], ['사업자등록번호', 'brn'], ['업종', 'type']]);
+  // [2026.12.03] 고객사: 사업자등록번호 칸은 ERP코드로도 찾음(AS-IS 백엔드도 같음) — 칸 이름에 드러냄. 필터는 admin-asis-bp.js:abpClMatch
+  set('client', [['회사명', 'name'], ['사업자등록번호 · ERP코드', 'brn'], ['업종', 'type']]);
   set('partner', [['회사명', 'name'], ['사업자등록번호', 'brn'], ['업종', 'type']]);
 })();

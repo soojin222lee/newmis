@@ -11,6 +11,10 @@
 // [2026.11.30] 상세를 오른쪽 칸 → 팝업으로 — 오른쪽 칸이 열리면 표가 좁아져 주소 등 오른쪽 칸이 잘렸음
 // [2026.11.30] 회사명을 링크 모양으로(누르면 상세가 열린다는 표시) · 관계사여부 Y/N → 관계사면 '관계사' 표시, 아니면 비움 (팝업은 예/아니오)
 // [2026.12.01] 협력사도 고객사와 같게 — AS-IS 목록 칸 채움(회사명 약어 · 신용등급) · 상세 팝업 · 회사명 링크 · 관계사 표시
+// [2026.12.03] 고객사 2차 — 전용 화면(abpClientHtml)으로: 페이지 나누기(20 · 50 · 100개씩) · 회사명 가나다순 ·
+//   사업자등록번호 칸은 ERP코드로도 찾음(하이픈 무시) · 사업자등록번호가 없으면 ERP코드를 보여 줌(AS-IS 백엔드와 같음) ·
+//   상세에 ID 3개(고객사ID = MIS 내부 번호 · ERP코드 · 코드) 따로 · 상세주소 · 최종 수정일 추가. 목업 고객사 60건
+// [2026.12.03] 협력사 — 목록에서 회사명 약어 · 신용등급 뺌(AS-IS 숨김 칸) · 회사명 옆 거래 불가 · 사업 종료 표시 · 상세에 상세주소 · 거래 가능 여부 · 사업 종료 여부 · 최종 수정일 · 상세에서 업종 대/중/소분류코드 뺌(AS-IS 도 늘 빈칸) · 회사명 가나다순
 
 function abpNameCell(v) { return '<span class="abp-name">' + aasE(v) + '</span>'; }
 function abpRelCell(v) { return v === 'Y' ? '<span class="abp-rel">관계사</span>' : ''; }
@@ -27,14 +31,43 @@ function abpRelText(v) { return v === 'Y' ? '예' : v === 'N' ? '아니오' : v;
     c.note = '※ ERP 고객 마스터를 조회만 합니다. 줄을 누르면 상세 정보가 팝업으로 열립니다.';
   }
   var p = AAS_SC.partner;
-  if (p) {   // AS-IS 그리드 칸 순서: 코드 · 회사명 · 회사명 약어 · 대표자 · 신용등급 · 사업자등록번호 · 업종 · 업태 · 관계사여부 · 주소
-    p.cols = [{ k: 'code', label: '코드', code: true }, { k: 'name', label: '회사명', fmt: abpNameCell }, { k: 'abbr', label: '회사명 약어' }, { k: 'ceo', label: '대표자' },
-      { k: 'credit', label: '신용등급' }, { k: 'brn', label: '사업자등록번호' }, { k: 'type', label: '업종' }, { k: 'cond', label: '업태' },
+  if (p) {
+    // [2026.12.03] AS-IS 목록에서 회사명 약어 · 신용등급은 숨김(Visible:false)이라 목록에서 뺌(상세에는 둠) —
+    //   AS-IS 보이는 칸 순서: 코드 · 회사명 · 대표자 · 사업자등록번호 · 업종 · 업태 · 관계사여부 · 주소
+    //   회사명 옆에 '거래 불가'(TRD_PSBL_YN=N) · '사업 종료'(BIZ_END_YN=Y) 표시
+    p.cols = [{ k: 'code', label: '코드', code: true }, { k: 'name', label: '회사명', fmt: abpPtNameCell }, { k: 'ceo', label: '대표자' },
+      { k: 'brn', label: '사업자등록번호' }, { k: 'type', label: '업종' }, { k: 'cond', label: '업태' },
       { k: 'rel', label: '관계사여부', fmt: abpRelCell }, { k: 'addr', label: '주소', muted: true }];
-    p.detail = p.detail.map(function (d) { return d[1] === 'rel' ? ['관계사여부', 'rel', abpRelText] : d; });
-    p.note = '※ 구매 협력사 마스터를 조회만 합니다. 줄을 누르면 상세 정보가 팝업으로 열립니다.';
+    // 상세: AS-IS 15개 − 업종 대 · 중 · 소분류코드 + 상세주소 · 거래 가능 여부 · 사업 종료 여부 · 최종 수정일 = 16개 [2026.12.03]
+    //   업종 대/중/소분류코드는 AS-IS 에서도 늘 빈칸(백엔드에 그 칸이 없음)이고 코드만으로는 뜻을 알기 어려워 뺌 — 업종명으로 충분
+    p.detail = p.detail.filter(function (d) { return ['l1', 'l2', 'l3'].indexOf(d[1]) < 0; })
+      .map(function (d) { return d[1] === 'rel' ? ['관계사여부', 'rel', abpRelText] : d; });
+    var zi = p.detail.findIndex(function (d) { return d[1] === 'addr'; });
+    if (zi >= 0 && !p.detail.some(function (d) { return d[1] === 'addrDtl'; })) p.detail.splice(zi + 1, 0, ['상세주소', 'addrDtl']);
+    p.detail.push(['거래 가능 여부', 'trade', abpYesNo], ['사업 종료 여부', 'ended', abpYesNo], ['최종 수정일', 'upd']);
+    p.note = '※ 구매 협력사 마스터를 매일 받아 조회만 합니다. 거래할 수 없거나 사업을 종료한 협력사는 회사명 옆에 표시됩니다. 줄을 누르면 상세 정보가 팝업으로 열립니다.';
   }
+  // 목업 협력사에 새 칸 값 채움 (예전 저장값에도) — 구매 시스템 값이라고 가정한 예시
+  var EXTRA = {
+    P30011: { addrDtl: '판교세븐벤처밸리 3층', trade: 'Y', ended: 'N', upd: '2026-11-27 03:05' },
+    P30024: { addrDtl: '', trade: 'N', ended: 'N', upd: '2026-11-18 03:04' },
+    P30037: { addrDtl: '디지털타워 9층', trade: 'N', ended: 'Y', upd: '2026-10-02 03:05' },
+    P30052: { addrDtl: '을지트윈타워 12층', trade: 'Y', ended: 'N', upd: '2026-12-02 03:06' },
+  };
+  (typeof AAS !== 'undefined' && AAS.partner || []).forEach(function (r) {
+    var x = EXTRA[r.code]; if (!x) return;
+    Object.keys(x).forEach(function (k) { if (r[k] == null) r[k] = x[k]; });
+  });
+  // 정렬: 회사명 가나다순, 같은 이름이면 먼저 등록된 것 먼저 = sort=companyName,asc&sort=id,asc [2026.12.03]
+  //   (AS-IS 는 id,desc — 화면에 없는 내부 번호 순이라 규칙 없이 보였음) 목업 협력사에는 id 가 없어 코드 순으로 대신함
+  if (typeof AAS !== 'undefined' && AAS.partner) AAS.partner.sort(function (a, b) {
+    return String(a.name || '').localeCompare(String(b.name || ''), 'ko') || String(a.code || '').localeCompare(String(b.code || ''));
+  });
 })();
+function abpYesNo(v) { return v === 'Y' ? '예' : v === 'N' ? '아니오' : v; }
+function abpPtNameCell(v, r) {
+  return abpNameCell(v) + (r && r.trade === 'N' ? ' <span class="abp-stop">거래 불가</span>' : '') + (r && r.ended === 'Y' ? ' <span class="abp-end">사업 종료</span>' : '');
+}
 
 // 줄 클릭 → 상세 팝업 (고객사 · 협력사, 나머지는 원래대로 오른쪽 칸)
 var ABP_KEYS = { client: true, partner: true };
@@ -65,6 +98,120 @@ function abpDetail(key, i) {
     + '.abp-name{color:#1d4ed8;font-weight:700;text-decoration:underline;text-decoration-color:rgba(29,78,216,.35);text-underline-offset:3px}'
     + '.aas-table tbody tr:hover .abp-name{text-decoration-color:#1d4ed8}.aas-table tbody tr:hover .abp-name::after{content:" ›";font-weight:700}'
     + '.abp-rel{display:inline-block;padding:1px 8px;border-radius:999px;background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:12px;font-weight:700}';
+  document.head.appendChild(s);
+})();
+
+// ════════════════════════════════════════
+//  [고객사] 탭 — 2차 (2026.12.03 남주)
+// ════════════════════════════════════════
+// AS-IS 백엔드: base-biz-basis ClientsCompanyController.searchClientCompanies (목록) · GET /clientsCompanies/{id} (상세)
+// 데이터: ERP → (배치 BAS_0001_MI_Cstco_Job) BZI_CSTCO → BZM_CSTCO, 매일 그날 바뀐 줄만. 사용 안 함(USE_YN=false)은 목록에서 빠짐
+// ID 3개 — 고객사ID(id, MIS 내부 번호 PK) · ERP코드(ERP_CSTCO_CD) · 코드(CSTCO_ID, 목록 첫 칸)
+var ABP_CL_SIZES = [20, 50, 100];
+var ABP_CL = { page: 1, size: 20 };
+var ABP_CLIENTS = (function () {
+  var rows = [   // 예전 목업 5건 (값 유지 + 고객사ID · 상세주소 · 최종 수정일)
+    { id: 1021, code: 'C10021', erp: '100021', name: '한빛전자(주)', ceo: '김한빛', credit: 'AA', brn: '214-81-10021', type: '전자부품 제조', cond: '제조업', rel: 'N', addr: '서울특별시 영등포구 국제금융로 10', addrDtl: '원아이에프씨 21층', zip: '07326', pub: '민간', limit: 5000000000, upd: '2026-11-28 03:02' },
+    { id: 1045, code: 'C10045', erp: '100045', name: '대한물류(주)', ceo: '박대한', credit: 'A+', brn: '120-86-10045', type: '화물 운송', cond: '운수업', rel: 'N', addr: '인천광역시 중구 공항로 272', addrDtl: '물류센터 B동', zip: '22382', pub: '민간', limit: 2000000000, upd: '2026-10-14 03:01' },
+    { id: 1087, code: 'C10087', erp: '100087', name: '미래에너지(주)', ceo: '최미래', credit: 'A', brn: '305-81-10087', type: '전력 공급', cond: '전기업', rel: 'Y', addr: '울산광역시 남구 산업로 400', addrDtl: '', zip: '44776', pub: '민간', limit: 8000000000, upd: '2026-12-02 03:03' },
+    { id: 2003, code: 'C20003', erp: '200003', name: '한국공공데이터원', ceo: '정공공', credit: '-', brn: '107-82-20003', type: '공공 행정', cond: '서비스업', rel: 'N', addr: '세종특별자치시 도움6로 11', addrDtl: '정부세종청사 3동', zip: '30103', pub: '공공', limit: 0, upd: '2026-09-30 03:00' },
+    { id: 1112, code: 'C10112', erp: '100112', name: '그린리테일(주)', ceo: '윤그린', credit: 'BBB+', brn: '211-87-10112', type: '종합 소매', cond: '도소매업', rel: 'N', addr: '서울특별시 송파구 올림픽로 300', addrDtl: '롯데월드타워 15층', zip: '05551', pub: '민간', limit: 1500000000, upd: '2026-11-05 03:02' },
+    // 사업자등록번호가 없는 고객사(해외 등 — 제 해석): 목록에서는 ERP코드를 보여 줌
+    { id: 3008, code: 'C30008', erp: 'F30008', name: 'Pacific Data Pte. Ltd.', ceo: 'Tan Wei Ming', credit: '-', brn: '', type: '데이터 처리', cond: '서비스업', rel: 'N', addr: '1 Raffles Place, Singapore', addrDtl: '#40-01 One Raffles Place', zip: '048616', pub: '민간', limit: 0, upd: '2026-08-21 03:01' },
+    { id: 3015, code: 'C30015', erp: 'F30015', name: 'Nordic Systems AB', ceo: 'Erik Lindqvist', credit: '-', brn: '', type: '소프트웨어 개발', cond: '서비스업', rel: 'N', addr: 'Kungsgatan 8, Stockholm, Sweden', addrDtl: '', zip: '11143', pub: '민간', limit: 0, upd: '2026-07-09 03:00' },
+    { id: 2011, code: 'C20011', erp: '200011', name: '한국도로정보공사', ceo: '서도로', credit: '-', brn: '134-82-20011', type: '도로 관리', cond: '서비스업', rel: 'N', addr: '경상북도 김천시 혁신8로 77', addrDtl: '본관 4층', zip: '39660', pub: '공공', limit: 0, upd: '2026-11-19 03:02' },
+    { id: 2019, code: 'C20019', erp: '200019', name: '서울시설안전공단', ceo: '임안전', credit: '-', brn: '104-82-20019', type: '시설 관리', cond: '서비스업', rel: 'N', addr: '서울특별시 성동구 천호대로 346', addrDtl: '', zip: '04779', pub: '공공', limit: 0, upd: '2026-06-17 03:01' },
+  ];
+  var A = ['한결', '새솔', '다온', '누리', '가람', '라온', '미르', '한별', '해든', '온새', '빛가람', '초록', '바른', '큰들', '푸른'];
+  var B = [['정보통신', '소프트웨어 개발', '서비스업'], ['건설', '건축 공사', '건설업'], ['제약', '의약품 제조', '제조업'], ['식품', '식료품 제조', '제조업'], ['화학', '기초 화학', '제조업'], ['캐피탈', '여신 금융', '금융업'],
+    ['오토텍', '자동차 부품', '제조업'], ['유통', '종합 소매', '도소매업'], ['에너지', '전력 공급', '전기업'], ['물산', '무역', '도소매업'], ['시스템', '정보 시스템 구축', '서비스업'], ['바이오', '연구 개발', '서비스업']];
+  var CR = ['AAA', 'AA+', 'AA', 'AA-', 'A+', 'A', 'A-', 'BBB+', 'BBB', 'BBB-', 'BB+'];
+  var AD = [['서울특별시 강남구 테헤란로 ', '06', '타워 '], ['서울특별시 중구 세종대로 ', '04', '빌딩 '], ['경기도 성남시 분당구 판교역로 ', '13', '판교센터 '], ['부산광역시 해운대구 센텀중앙로 ', '48', '센텀 '],
+    ['대전광역시 유성구 대덕대로 ', '34', '연구동 '], ['경기도 수원시 영통구 광교로 ', '16', '광교 '], ['광주광역시 서구 상무중앙로 ', '61', '상무 '], ['인천광역시 연수구 송도과학로 ', '21', '송도 ']];
+  var SN = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오'], GN = ['민수', '서연', '지훈', '하은', '도윤', '수아', '현우', '지민', '준호', '예린'];
+  for (var i = 0; i < 51; i++) {
+    var b = B[(i * 7) % 12], ad = AD[(i * 5) % 8], no = 10200 + i * 13, mm = 1 + (i * 7) % 12, dd = 1 + (i * 11) % 28;
+    rows.push({
+      id: 1200 + i * 17, code: 'C' + no, erp: String(100000 + no - 10000), name: A[i % 15] + b[0] + (i % 6 === 4 ? '' : '(주)'),
+      ceo: SN[(i * 5) % 12] + GN[(i * 3) % 10], credit: i % 9 === 8 ? '-' : CR[(i * 3) % 11],
+      brn: (100 + (i * 37) % 800) + '-' + (81 + (i % 7)) + '-' + String(no).padStart(5, '0'), type: b[1], cond: b[2], rel: i % 11 === 5 ? 'Y' : 'N',
+      addr: ad[0] + (10 + (i * 29) % 480), addrDtl: i % 4 === 1 ? '' : ad[2] + (2 + i % 18) + '층', zip: ad[1] + String(100 + (i * 41) % 900),
+      pub: '민간', limit: [0, 500, 1000, 2000, 3000, 5000][(i * 5) % 6] * 1000000,
+      upd: '2026-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0') + ' 03:0' + (i % 4),
+    });
+  }
+  rows.forEach(function (r) { if (r.upd > '2026-12-02 23:59') r.upd = '2026-12-02 03:01'; });
+  return rows;
+})();
+function abpClMatch(r) {
+  var q = aasApplied.client; if (!q) return true;
+  var lc = function (s) { return String(s == null ? '' : s).toLowerCase(); };
+  var n = (q.name || '').trim(), b = (q.brn || '').trim().replace(/-/g, ''), t = (q.type || '').trim();
+  if (n && lc(r.name).indexOf(lc(n)) < 0) return false;
+  // 사업자등록번호(하이픈 무시) 또는 ERP코드 — 어느 하나만 맞아도 됨. 다른 칸과는 모두 맞아야(AND)
+  if (b && String(r.brn || '').replace(/-/g, '').indexOf(b) < 0 && lc(r.erp).indexOf(lc(b)) < 0) return false;
+  if (t && lc(r.type).indexOf(lc(t)) < 0) return false;
+  return true;
+}
+// 정렬: 회사명 가나다순, 같은 이름이면 고객사ID 작은 것(먼저 등록된 것) 먼저 = sort=companyName,asc&sort=id,asc [2026.12.03]
+function abpClRows() { return ABP_CLIENTS.filter(abpClMatch).sort(function (a, b) { return a.name.localeCompare(b.name, 'ko') || (a.id - b.id); }); }
+function abpClBrnCell(r) { return r.brn ? aasE(r.brn) : aasE(r.erp) + ' <span class="abp-erp" title="사업자등록번호가 없어 ERP코드를 보여 줍니다">ERP코드</span>'; }
+function abpClientHtml() {
+  var all = ABP_CLIENTS, rows = abpClRows(), size = ABP_CL.size;
+  var last = Math.max(1, Math.ceil(rows.length / size)); if (ABP_CL.page > last) ABP_CL.page = last;
+  var p = ABP_CL.page, from = (p - 1) * size, slice = rows.slice(from, from + size);
+  var heads = ['코드', '회사명', '대표자', '신용등급', '사업자등록번호', '업종', '업태', '관계사여부', '주소', '공공구분'];
+  var body = slice.length ? slice.map(function (r, n) {
+    return '<tr onclick="abpClOpen(' + r.id + ')" style="cursor:pointer"><td class="num adm-muted">' + (from + n + 1) + '</td>'
+      + '<td><span class="adm-code">' + aasE(r.code) + '</span></td><td>' + abpNameCell(r.name) + '</td><td>' + aasE(r.ceo) + '</td><td>' + aasE(r.credit) + '</td>'
+      + '<td style="white-space:nowrap">' + abpClBrnCell(r) + '</td><td>' + aasE(r.type) + '</td><td>' + aasE(r.cond) + '</td><td>' + abpRelCell(r.rel) + '</td>'
+      + '<td><span class="adm-muted">' + aasE(r.addr) + '</span></td><td>' + (r.pub ? '<span class="adm-tag">' + aasE(r.pub) + '</span>' : '') + '</td></tr>';
+  }).join('') : aasEmpty(heads.length + 1);
+  var sizeSel = '<label class="abd-size"><select onchange="abpClSize(this.value)">' + ABP_CL_SIZES.map(function (n) { return '<option value="' + n + '"' + (n === size ? ' selected' : '') + '>' + n + '개씩 보기</option>'; }).join('') + '</select></label>';
+  var bar = '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건 · 회사명 가나다순</span></span><span class="aas-sp"></span>' + sizeSel + '</div>';
+  return aasSearchHtml('client') + bar
+    + '<table class="adm-table aas-table"><thead><tr><th class="num">No</th>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>'
+    + (typeof apbPager === 'function' ? apbPager('abpClGo', p, last) : '')
+    + '<div class="adm-note">※ ERP 고객 마스터를 매일 받아 조회만 합니다. 사업자등록번호가 없는 고객사(해외 등)는 ERP코드를 보여 줍니다. 줄을 누르면 상세 정보가 팝업으로 열립니다.</div>';
+}
+function abpClGo(n) { ABP_CL.page = Number(n) || 1; asiteRender(); }
+function abpClSize(v) { ABP_CL.size = Number(v) || 20; ABP_CL.page = 1; asiteRender(); }
+// 조회 · 초기화하면 1쪽부터
+var abpSearchBefore = aasSearch, abpResetBefore = aasReset;
+aasSearch = function (key) { if (key === 'client') ABP_CL.page = 1; return abpSearchBefore(key); };
+aasReset = function (key) { if (key === 'client') ABP_CL.page = 1; return abpResetBefore(key); };
+function abpClOpen(id) {
+  var r = ABP_CLIENTS.find(function (x) { return x.id === id; });
+  if (!r) return;
+  var dash = '<span class="adm-muted">-</span>';
+  var v = function (x) { return x == null || x === '' ? dash : aasE(x); };
+  var items = [
+    ['회사명', v(r.name)], ['대표자', v(r.ceo)],
+    ['고객사ID', '<span class="adm-code">' + aasE(r.id) + '</span>', 'MIS 내부 번호'], ['ERP코드', '<span class="adm-code">' + v(r.erp) + '</span>'],
+    ['코드', '<span class="adm-code">' + v(r.code) + '</span>', '목록의 코드'], ['신용등급', v(r.credit)],
+    ['사업자등록번호', r.brn ? aasE(r.brn) : '<span class="adm-muted">없음 — 목록에서는 ERP코드로 보여 줌</span>'], ['공공구분', v(r.pub)],
+    ['업태', v(r.cond)], ['업종', v(r.type)],
+    ['관계사여부', v(abpRelText(r.rel))], ['여신금액', aasMoney(r.limit) + '원'],
+    ['주소', v(r.addr), '', true], ['상세주소', v(r.addrDtl), '', true],
+    ['우편번호', v(r.zip)], ['최종 수정일', v(r.upd), 'ERP에서 받은 때'],
+  ];
+  var dl = items.map(function (d) {
+    return '<div class="aas-dt">' + d[0] + (d[2] ? '<small class="abp-hint">' + d[2] + '</small>' : '') + '</div><div class="aas-dd"' + (d[3] ? ' style="grid-column:span 3"' : '') + '>' + d[1] + '</div>';
+  }).join('');
+  admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>고객사 상세 정보 — ' + aasE(r.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-dl aas-dl-pop abp-dl">' + dl + '</div>'
+    + '<div class="adm-modal-foot"><span class="adm-muted" style="margin-right:auto">ERP 고객 마스터에서 매일 받는 정보라 여기서 바꿀 수 없습니다.</span>'
+    + '<button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
+}
+if (typeof AAS_RENDER !== 'undefined') AAS_RENDER.client = abpClientHtml;
+(function abpClStyle() {
+  if (document.getElementById('abp-cl-style')) return;
+  var s = document.createElement('style');
+  s.id = 'abp-cl-style';
+  s.textContent = '.abp-erp{display:inline-block;margin-left:4px;padding:0 6px;border-radius:4px;background:#f1f5f9;border:1px solid #e2e8f0;color:#64748b;font-size:11.5px;font-weight:600}'
+    + '.abp-hint{display:block;color:#94a3b8;font-size:11.5px;font-weight:400;margin-top:1px}'
+    + '.abp-stop,.abp-end{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}'
+    + '.abp-stop{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}.abp-end{background:#f1f5f9;border:1px solid #cbd5e1;color:#475569}';
   document.head.appendChild(s);
 })();
 
