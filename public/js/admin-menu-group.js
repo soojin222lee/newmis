@@ -42,21 +42,22 @@ var AMG_GROUPS = [
   // [2026.11.30] 5차(배치 / 스케줄 → 이력 조회 탭)는 되돌림 — 배치는 이력이 아니라 운영 메뉴로 단독 유지 → 12개
   { key: 'batch',   icon: '⏱', title: '배치 / 스케줄',    group: 'ops',    tabs: ['batch'] },
   // [2026.12.01 6차] 운영 알림 + 로그 · 이력 + 외부 연동 → 한 메뉴(키는 예전 이력 조회 'hist' 그대로, 옛 주소 #notify 는 이 메뉴의 운영 알림 탭으로)
-  { key: 'hist',    icon: '🔔', title: '운영 관리',        group: 'ops',    tabs: ['notify', 'log', 'integ'],
-    desc: '운영 알림 설정, 사용자 활동 로그, 외부 시스템 연동 상태를 탭으로 나눠 봅니다. (메일 발송 결과는 메일 관리 > 발송 현황)' },
+  // [2026.12.03] 운영 알림 탭 없앰(요청 — AS-IS 에도 없는 화면) → 탭: 로그 · 이력 · 외부 연동. 옛 주소 #notify 는 로그 · 이력 탭으로(AMG_ALIAS)
+  { key: 'hist',    icon: '🔔', title: '운영 관리',        group: 'ops',    tabs: ['log', 'integ'],
+    desc: '사용자 활동 로그와 외부 시스템 연동 상태를 탭으로 나눠 봅니다. (메일 발송 결과는 메일 관리 > 발송 현황)' },
   // [2026.12.02] Golden 화면을 탭 3개로(admin-asis-golden.js — 석완 admin-golden.js 의 화면 안 탭을 덮음)
   { key: 'golden',  icon: '🏅', title: 'Golden Data set 관리', group: 'agent', tabs: ['goldqa', 'goldref', 'goldrun'],
     desc: '예산관리 Agent 평가용 질문 · 정답 셋과 답변 근거가 되는 기준 데이터를 관리하고, Agent 를 바꿀 때마다 평가해 회차별로 비교합니다.' },
 ];
 // 예전 묶음 주소 → 지금 묶음 (2차 개편으로 없어진 묶음)
-var AMG_ALIAS = { sysops: 'batch', member: 'user', sgna: 'org' };   // sgna = 조직도에 합친 SG&A 조직 탭   // member = 없어진 구성원 조회 탭 → 사용자 탭
+var AMG_ALIAS = { sysops: 'batch', member: 'user', sgna: 'org', notify: 'log' };   // notify = 없앤 운영 알림 탭 → 로그 · 이력 [2026.12.03]   // sgna = 조직도에 합친 SG&A 조직 탭   // member = 없어진 구성원 조회 탭 → 사용자 탭
 
 // 원래 메뉴에 없는 탭(게시판 3종은 admin-asis 의 board 화면 안 탭) · 탭 이름 · 설명 · 출처 보정
 var AMG_SUB = {
   notice: { title: '공지사항', icon: '📢', desc: '공지 · 작업공지 · 안내 · 긴급작업공지를 등록하고 메인팝업 여부를 정합니다.', src: '운영자 작성', render: function () { return aasStdHtml('notice'); } },
   qna:    { title: 'Q&A',     icon: '💬', desc: '사용자 질문에 답변을 등록하고 상태를 바꿉니다.',                         src: '사용자 질문 · 운영자 답변', render: function () { return aasStdHtml('qna'); } },
-  org:    { title: '조직도',  desc: 'HR 조직(SG&A 조직 포함)을 트리로 조회하고, 조직마다 가상 조직 여부를 정합니다. [한눈에 보기]로 조직 구조를 간단히 봅니다.', src: 'HR 조직 연동(조회) · 가상 조직 여부만 관리자 지정' },
-  user:   { title: '사용자', desc: 'HR 구성원과 임시사용자를 한 목록으로 보고, HR 에 없는 사람을 임시사용자로 등록합니다.', src: 'HR 인사 마스터 연동 + 관리자 직접 등록(임시사용자)' }, sgna: { title: 'SG&A 조직' },
+  org:    { title: '조직도',  desc: 'HR 조직(SG&A 조직 포함)을 트리로 조회하고, 필요한 가상 조직을 직접 등록 · 수정 · 삭제합니다(HR 조직은 조회만). [한눈에 보기]로 조직 구조를 간단히 봅니다.', src: 'HR 조직 연동(조회 전용) + 관리자 직접 등록(가상 조직)' },
+  user:   { title: '사용자', desc: 'HR 구성원과 직접 등록한 사용자를 한 목록으로 보고, HR 에 없는 사람을 직접 등록합니다.', src: 'HR 인사 마스터 연동 + 관리자 직접 등록' }, sgna: { title: 'SG&A 조직' },
   code:   { title: '공통코드' }, acct: { title: '계정과목' }, price: { title: 'P단가' }, fx: { title: '환율' }, closedate: { title: '회계결산일자' },
   client: { title: '고객사' }, partner: { title: '협력사' }, perm: { title: '허용 설정' }, role: { title: '권한 그룹' }, ip: { title: 'IP접근제어' },
   menu:   { title: '메뉴' }, page: { title: '화면' }, notify: { title: '운영 알림', desc: '운영 이벤트별 알림 채널 · 수신 대상 · 사용여부를 설정합니다.' }, mailing: { title: '메일링리스트' }, mailtpl: { title: '메일 템플릿' }, mail: { title: '발송 현황' },
