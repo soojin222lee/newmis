@@ -488,7 +488,7 @@ function aarRoleHtml() {
   return '<div class="aas-split aar-split">' + left + right + '</div>' + bar
     + '<div class="adm-note">※ 권한 그룹 등록 · 수정, 사용자 추가 · 제외 · 대표 · 사용 · 담당 조직은 바로 저장되지 않습니다. 바뀐 줄에 ● 표시가 붙고, 아래 [저장]을 눌러야 반영됩니다(여러 권한 그룹을 고친 뒤 한 번에 저장).<br>'
     + '※ 권한 그룹은 트리로 관리합니다. 줄에 마우스를 올리면 나오는 [수정]으로 그룹명 · 그룹 코드(중복 불가) · 사용 여부를 고칩니다. 저장한 권한 그룹은 지울 수 없고 미사용으로 정리합니다(AS-IS 와 같음). 저장 전 새 그룹만 [수정] 팝업에서 지울 수 있습니다. 사용자가 있는 권한 그룹은 끌 수 없습니다.<br>'
-    + '※ [＋ 사용자 추가] — HR 구성원(직책자만 보기 가능) 또는 시스템 계정(HR 에 없는 임시사용자 · 관리자 계정 포함)에서 고릅니다. 담당 조직은 담당 조직 칸을 눌러 여러 개 지정합니다.<br>'
+    + '※ [＋ 사용자 추가] — HR 구성원(직책자만 보기 가능) 또는 시스템 계정(HR 에 없이 직접 등록한 사용자 · 관리자 계정 포함)에서 고릅니다. 담당 조직은 담당 조직 칸을 눌러 여러 개 지정합니다.<br>'
     + '※ 대표 · 사용은 AS-IS 사용자목록에 있는 칸입니다(대표의 정확한 뜻은 현업 확인 필요). [하위 그룹 포함]을 켜면 하위 그룹 사람까지 함께 보며, 이때는 보기만 됩니다.<br>'
     + '※ 권한 그룹 목록 위 칸에 이름 · 사번을 넣고 조회하면, 그 사람이 들어 있는 권한 그룹이 표시됩니다.</div>';
 }
@@ -580,7 +580,7 @@ function aarAddModal() {
   var filter = kind === 'user'
     ? '<select class="adm-filter" onchange="aarAddSetType(this.value)"><option value="">사용자 유형 전체</option>' + AAR_ACCT_TYPES.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select>'
     : '<label class="aar-hchk aar-leader-chk"><input type="checkbox" onclick="aarAddSetLeader(this.checked)"> 직책자만 보기</label>';
-  var guide = kind === 'user' ? '시스템 계정 목록입니다. HR 에 없는 임시사용자 · 관리자 계정도 여기서 넣습니다.' : 'HR 구성원 목록입니다. [직책자만 보기]를 켜면 팀원이 아닌 직책(팀장 · PM 등)만 보입니다.';
+  var guide = kind === 'user' ? '시스템 계정 목록입니다. HR 에 없이 직접 등록한 사용자 · 관리자 계정도 여기서 넣습니다.' : 'HR 구성원 목록입니다. [직책자만 보기]를 켜면 팀원이 아닌 직책(팀장 · PM 등)만 보입니다.';
   admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>사용자 추가 — ' + aarE(role.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + tabs + '<div class="aar-add-top">' + filter + '<input class="adm-search" id="aar-add-q" placeholder="이름 · 사번 · 조직 검색" oninput="aarAddFilter(this.value)"></div>'
     + '<div class="aar-add-guide">' + guide + '</div>'

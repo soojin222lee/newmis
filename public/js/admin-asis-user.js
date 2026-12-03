@@ -91,8 +91,9 @@ function ausFiltered() {
 //   · 고칠 수 있는 건 임시사용자뿐 — HR 사람은 HR 에서 바뀜.
 //   · 상세 · 등록 · 확인 팝업을 모두 없앰. 목록 [수정]을 누르면 임시사용자 줄이 그 자리에서 입력칸으로 바뀌고 [저장]으로 한 번에 반영.
 //     [＋ 임시사용자 등록] = 수정 모드 + 맨 위에 빈 줄. 연락처 · 직위 · 직책은 선택 입력(필수 아님), 이름 · 이메일 · 사번(새 줄)은 필수.
+//   [2026.12.03 남주] 현업 요청: 화면 글자 '임시사용자' → 버튼은 [＋ 사용자 등록], 구분 값은 '직접 등록'(데이터 유형 type '임시사용자'는 권한 그룹 탭 거르기용으로 그대로)
 //     새 줄의 비밀번호는 같은 줄에서 입력(AS-IS 규칙 그대로), 있던 사람은 [비밀번호 초기화]. 삭제는 줄에 '삭제 예정'으로 표시했다가 [저장] 때 반영.
-var AUS_SRC_LABEL = { 'HR': 'HR', '직접 등록': '임시사용자' };
+var AUS_SRC_LABEL = { 'HR': 'HR', '직접 등록': '직접 등록' };
 var AUS_LOGIN_SUFFIX = '@skcc.com';
 var AUS_RULE_EMAIL = /.+@.+\..+/;
 var AUS_RULE_PW = /^(?=.*[a-zA-Z])(?=.*[!@#$%^*+=-])(?=.*[0-9]).{8,}$/;   // AS-IS userPasswordRules 그대로
@@ -106,7 +107,7 @@ function ausHtml() {
   var all = ausAll(), d = ausDraft;
   var f = function (label, k) { return '<div class="aas-sf"><label>' + label + '</label><input class="adm-search" value="' + ausE(d[k] || '') + '" oninput="ausSet(\'' + k + '\',this.value)" onkeydown="if(event.key===\'Enter\')ausSearch()"></div>'; };
   var search = '<div class="aas-searchbox"><div class="aas-sf"><label>구분</label><select class="adm-filter" onchange="ausSet(\'src\',this.value)"><option value="">전체</option>'
-    + [['HR', 'HR'], ['직접 등록', '임시사용자']].map(function (o) { return '<option value="' + o[0] + '"' + (d.src === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
+    + [['HR', 'HR'], ['직접 등록', '직접 등록']].map(function (o) { return '<option value="' + o[0] + '"' + (d.src === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
     + f('이름', 'name') + f('이메일', 'email') + f('사번', 'emp')
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="ausReset()">초기화</button><button class="adm-btn pri" onclick="ausSearch()">조회</button></div></div>';
   var orgs = ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).map(function (o) {
@@ -114,7 +115,7 @@ function ausHtml() {
     return '<button class="aas-tree-i lv' + o.lv + (ausOrg === o.name ? ' on' : '') + '" onclick="ausOrgPick(\'' + ausE(o.name) + '\')">' + ausE(o.name) + ' <span class="adm-muted">' + cnt + '</span></button>';
   }).join('');
   var list = ausFiltered(), ed = !!AUS_ED;
-  var src = function (temp) { return '<td><span class="aus-src ' + (temp ? 'own' : 'hr') + '">' + (temp ? '임시사용자' : 'HR') + '</span></td>'; };
+  var src = function (temp) { return '<td><span class="aus-src ' + (temp ? 'own' : 'hr') + '">' + (temp ? '직접 등록' : 'HR') + '</span></td>'; };
   var view = function (r, n) {   // 글자로 보이는 줄(보기 모드 전부 · 수정 모드의 HR 줄)
     var temp = r.src !== 'HR', posDuty = ed ? '<td>' + ausE(r.pos || '-') + '</td><td>' + ausE(r.duty || '-') + '</td>' : '<td>' + ausE([r.pos, r.duty].filter(Boolean).join(' · ') || '-') + '</td>';
     return '<tr class="' + (r.status === '비활성' ? 'aas-ended' : '') + (ed ? ' aus-lock' : '') + '"><td class="num adm-muted">' + (n + 1) + '</td>'
@@ -133,16 +134,16 @@ function ausHtml() {
   var head = ed ? '<th class="num">No.</th><th>사번 <span class="req">*</span></th><th>이름 <span class="req">*</span></th><th>조직</th><th>직위</th><th>직책</th><th>이메일 <span class="req">*</span></th><th>연락처</th><th>구분</th><th>상태</th><th>비밀번호</th><th class="aus-stick"></th>'
     : '<th class="num">No.</th><th>사번</th><th>이름</th><th>조직</th><th>직위 · 직책</th><th>이메일</th><th>연락처</th><th>구분</th>';
   var bar = ed
-    ? '<div class="adm-toolbar aas-bar aus-edbar"><b>수정 중</b> <span><b>임시사용자</b> 줄만 고칠 수 있습니다. HR 줄은 HR 에서 바뀝니다.</span><span class="aas-sp"></span>'
+    ? '<div class="adm-toolbar aas-bar aus-edbar"><b>수정 중</b> <span><b>직접 등록</b> 줄만 고칠 수 있습니다. HR 줄은 HR 에서 바뀝니다.</span><span class="aas-sp"></span>'
       + '<span class="adm-muted">바뀐 것 <b id="aus-ed-cnt">' + ausEdDirty() + '</b>건</span>'
       + '<button class="adm-btn" onclick="ausEdAdd()">＋ 행 추가</button><button class="adm-btn" onclick="ausEdCancel()">취소</button><button class="adm-btn pri" onclick="ausEdSave()">저장</button></div>'
     : '<div class="adm-toolbar aas-bar"><span class="adm-muted">' + list.length + '명</span><span class="aas-sp"></span>'
-      + '<button class="adm-btn" onclick="ausEditStart(false)">수정</button><button class="adm-btn pri" onclick="ausEditStart(true)">＋ 임시사용자 등록</button></div>';
+      + '<button class="adm-btn" onclick="ausEditStart(false)">수정</button><button class="adm-btn pri" onclick="ausEditStart(true)">＋ 사용자 등록</button></div>';
   var note = ed
     ? '<div class="adm-note">※ 사번이 그대로 Login ID(사번@skcc.com)가 되며, 등록 뒤에는 사번을 바꿀 수 없습니다. 이름 · 이메일은 필수, 조직 · 직위 · 직책 · 연락처는 선택입니다.<br>'
       + '※ 새 줄의 비밀번호는 영문 · 숫자 · 특수문자(! @ # $ % ^ * + = -)를 모두 넣어 8자 이상입니다(AS-IS 규칙). [삭제]는 \'삭제 예정\'으로 표시되고 [저장]할 때 지워지며, 들어 있던 권한 그룹에서도 빠집니다.</div>'
-    : '<div class="adm-note">※ HR 구성원과 임시사용자를 한 목록으로 봅니다. HR = 인사 마스터 연동(입 · 퇴사 · 소속 · 직위 · 직책 · 연락처는 HR 에서 반영, 여기서 고치지 않음), 임시사용자 = HR 에 없는 사람을 여기서 직접 등록한 계정.<br>'
-      + '※ 관리자 같은 권한은 [권한 관리 > 권한 그룹]에서 그룹에 넣어 줍니다. [수정]을 누르면 이 목록에서 임시사용자 줄만 바로 고칠 수 있습니다. 조건은 [조회] 또는 Enter 로 적용됩니다.</div>';
+    : '<div class="adm-note">※ HR 구성원과 직접 등록한 사용자를 한 목록으로 봅니다. HR = 인사 마스터 연동(입 · 퇴사 · 소속 · 직위 · 직책 · 연락처는 HR 에서 반영, 여기서 고치지 않음), 직접 등록 = HR 에 없는 사람을 여기서 직접 등록한 계정.<br>'
+      + '※ 관리자 같은 권한은 [권한 관리 > 권한 그룹]에서 그룹에 넣어 줍니다. [수정]을 누르면 이 목록에서 직접 등록 줄만 바로 고칠 수 있습니다. 조건은 [조회] 또는 Enter 로 적용됩니다.</div>';
   return search
     + '<div class="aas-split"><div class="aas-side"><div class="aas-side-h">조직</div>' + orgs + '</div>'
     + '<div class="aas-main">' + bar
@@ -212,7 +213,7 @@ function ausEdSave() {
     var a = AUS.accts.find(function (x) { return x.emp === r.emp; }); if (a) Object.assign(a, v);
   });
   AUS_ED = null; ausPersist(); asiteRender();
-  admToast('저장했습니다. (' + n + '건' + (add ? ' · 새 임시사용자 ' + add + '명' : '') + (del ? ' · 삭제 ' + del + '명' : '') + ')');
+  admToast('저장했습니다. (' + n + '건' + (add ? ' · 새 사용자 ' + add + '명' : '') + (del ? ' · 삭제 ' + del + '명' : '') + ')');
 }
 // 수정 모드에서 고칠 수 있는 줄(임시사용자 · 새 줄) — n: 목록 번호(새 줄은 null)
 function ausEdRowHtml(r, n) {
@@ -227,7 +228,7 @@ function ausEdRowHtml(r, n) {
     + '<td class="num adm-muted">' + (n == null ? '-' : n + 1) + '</td>'
     + (r._new ? cell('emp', '예: T0020') : '<td class="adm-code">' + ausE(r.emp) + '</td>')
     + cell('name', '필수') + cell('dept', '예: (외부) 협력사 파견') + cell('pos', '선택') + cell('duty', '선택') + cell('email', '필수') + cell('phone', '선택')
-    + '<td><span class="aus-src own">임시사용자</span></td>'
+    + '<td><span class="aus-src own">직접 등록</span></td>'
     + '<td><select class="aus-in" onchange="ausEdSet(' + q + ",'status'" + ',this.value)"' + (r._del ? ' disabled' : '') + '>' + ['활성', '비활성'].map(function (s) { return '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td>'
     + (r._new ? cell('pw', '영문 · 숫자 · 특수문자 8자 이상', 'password')
       : '<td><button class="adm-btn sm" onclick="ausEdPw(' + "'" + r.emp + "'" + ')"' + (r._del ? ' disabled' : '') + ' title="비밀번호 초기화">초기화</button></td>')
