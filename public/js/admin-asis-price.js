@@ -159,7 +159,7 @@ function aprConfirmDo() {
 
 // ── 엑셀(SheetJS — 빌드가 없어 공식 CDN 에서 쓸 때 불러옴) ──
 // 칸: 구분 · 직접비 · 간접비 · IB(인센티브) — 넷 다 있어야 함(급여단가 · 인건비는 있어도 읽지 않음). 첫 줄 = 칸 이름
-// 구분 목록이 기준(지금 단가표 / 전년 단가표)과 하나라도 다르면 받지 않음(aprXlsMatch)
+// [2026.12.03] 현업: 막지 말고 맞는 줄만 반영 — 칸이 없거나 파일을 못 읽을 때만 막고, 줄 단위로 안 맞으면 그 줄만 뺌(aprXlsSort)
 var APR_XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 var APR_XCOLS = [['grade', '구분'], ['direct', '직접비'], ['indirect', '간접비'], ['ib', 'IB(인센티브)'], ['pay', '급여단가']];
 function aprXlsx(done) {
@@ -178,7 +178,7 @@ function aprXlsDown(year, rows) {
     admToast(year + '년 단가표를 엑셀로 내려받았습니다. 이 파일을 고쳐 다시 올릴 수 있습니다.');
   });
 }
-// 파일 → { rows, errs } (errs: ['3번째 줄: 직접비가 숫자가 아닙니다'])
+// 파일 → (rows, fatal) — fatal: 칸이 없거나 못 읽음(전체 막음). 줄마다 r.bad = ['직접비 값이 숫자가 아닙니다'](그 줄만 뺌)
 function aprXlsRead(file, done) {
   aprXlsx(function (ok) {
     if (!ok) { done(null, ['엑셀 기능을 불러오지 못했습니다(인터넷 연결 확인).']); return; }
@@ -203,9 +203,8 @@ function aprXlsRead(file, done) {
           var bad = [];
           if (!g) bad.push('구분이 비었습니다');
           ['direct', 'indirect', 'ib'].forEach(function (k) { var lb = APR_XCOLS.find(function (c) { return c[0] === k; })[1]; if (r[k] == null) bad.push(lb + ' 값이 비었습니다'); else if (isNaN(r[k]) || r[k] < 0) bad.push(lb + ' 값이 숫자가 아닙니다'); });
-          if (g && rows.some(function (x) { return x.grade === g; })) bad.push('같은 구분이 또 있습니다');
-          if (bad.length) errs.push((n + 2) + '번째 줄(' + (g || '구분 없음') + '): ' + bad.join(' · '));
-          rows.push(r);
+          if (g && rows.some(function (x) { return x.grade === g; })) bad.push('같은 구분이 또 있습니다(위 줄만 씀)');
+          r.bad = bad; rows.push(r);
         });
         if (!errs.length && !rows.length) errs.push('읽을 줄이 없습니다.');
       } catch (e) { errs = ['파일을 읽지 못했습니다. 엑셀(.xlsx · .xls) 또는 CSV 인지 확인해 주세요.']; rows = []; }
@@ -214,48 +213,58 @@ function aprXlsRead(file, done) {
     fr.readAsArrayBuffer(file);
   });
 }
-// 구분 목록이 기준과 똑같은지 — 다르면 '고칠 곳'으로 막음(구분 추가 · 삭제 안 됨)
-function aprXlsMatch(rows, base, label) {
-  var errs = [], want = base.map(function (r) { return r.grade; }), got = rows.map(function (r) { return r.grade; }).filter(Boolean);
-  var extra = got.filter(function (g) { return want.indexOf(g) < 0; }), miss = want.filter(function (g) { return got.indexOf(g) < 0; });
-  if (extra.length) errs.push(label + '에 없는 구분: ' + extra.join(', ') + ' — 구분은 추가할 수 없습니다.');
-  if (miss.length) errs.push('파일에 빠진 구분: ' + miss.join(', ') + ' — ' + label + '의 구분(' + want.join(', ') + ')이 모두 있어야 합니다.');
-  return errs;
+// 기준 단가표와 맞춰 나눔 — use: 반영할 줄 / skip: 뺀 줄(r.bad 에 까닭) / miss: 파일에 없는 기준 구분(값 그대로)
+// 기준에 없는 구분은 뺌(구분 추가 안 됨)
+function aprXlsSort(rows, base, label) {
+  var want = base.map(function (r) { return r.grade; });
+  rows.forEach(function (r) { if (!r.bad.length && want.indexOf(r.grade) < 0) r.bad.push(label + '에 없는 구분 — 구분은 추가할 수 없습니다'); });
+  var use = rows.filter(function (r) { return !r.bad.length; });
+  return { use: use, skip: rows.filter(function (r) { return r.bad.length; }), miss: want.filter(function (g) { return !use.some(function (r) { return r.grade === g; }); }) };
 }
+// 뺀 줄 · 파일에 없는 구분 안내(노란 상자)
+function aprXlsNote(X, missTxt) {
+  if (!X.skip.length && !X.miss.length) return '';
+  return '<div class="apr-up-warn">'
+    + (X.skip.length ? '<b>빼고 올린 줄 ' + X.skip.length + '개</b><ul>' + X.skip.slice(0, 10).map(function (r) { return '<li>' + r._line + '번째 줄(' + aprE(r.grade || '구분 없음') + '): ' + aprE(r.bad.join(' · ')) + '</li>'; }).join('') + (X.skip.length > 10 ? '<li>외 ' + (X.skip.length - 10) + '개</li>' : '') + '</ul>' : '')
+    + (X.miss.length ? '<div' + (X.skip.length ? ' style="margin-top:6px"' : '') + '><b>파일에 없는 구분</b> ' + aprE(X.miss.join(', ')) + ' — ' + missTxt + '</div>' : '')
+    + '</div>';
+}
+function aprXlsFatal(errs) { return errs.length ? '<div class="apr-up-err"><b>파일을 받을 수 없습니다</b><ul>' + errs.map(function (m) { return '<li>' + aprE(m) + '</li>'; }).join('') + '</ul></div>' : ''; }
 // 수정 중 [엑셀 올리기] → 미리 보기 → [반영](아직 저장 아님, [저장]을 눌러야 저장)
-var APR_UP = null;   // { name, rows, errs }
+var APR_UP = null;   // { name, rows, errs(전체 막음), use, skip, miss }
 function aprEdUpload(input) {
   if (!aprCur() || !aprCur().confirmed) { admToast('엑셀 올리기는 확정 단가표에서만 할 수 있습니다.'); if (input) input.value = ''; return; }
   var f = input.files && input.files[0]; input.value = ''; if (!f) return;
-  aprXlsRead(f, function (rows, errs) { rows = rows || []; if (!errs.length) errs = aprXlsMatch(rows, APR_ED.rows, '지금 단가표'); APR_UP = { name: f.name, rows: rows, errs: errs }; aprUpRender(); });
+  aprXlsRead(f, function (rows, errs) { rows = rows || []; var S = errs.length ? { use: [], skip: [], miss: [] } : aprXlsSort(rows, APR_ED.rows, '지금 단가표'); if (!errs.length && !S.use.length) errs = ['맞는 줄이 하나도 없습니다 — 양식을 내려받아 금액만 고쳐 주세요.']; APR_UP = { name: f.name, rows: rows, errs: errs, use: S.use, skip: S.skip, miss: S.miss }; aprUpRender(); });
 }
 function aprUpRender() {
   var U = APR_UP, cur = APR_ED.rows, y = aprCur().year;
   var stat = function (r) {
+    if (r.bad && r.bad.length) return '<span class="adm-pill red" title="' + aprE(r.bad.join(' · ')) + '">빼고 올림</span>';
     var o = cur.find(function (x) { return x.grade === r.grade; });
-    if (!o) return '<span class="adm-pill red">없는 구분</span>';
     return ['direct', 'indirect', 'ib'].some(function (k) { return o[k] !== r[k]; }) ? '<span class="adm-pill amber">바뀜</span>' : '<span class="adm-muted">같음</span>';
   };
   var body = U.rows.map(function (r) {
-    return '<tr><td><span class="adm-tag">' + aprE(r.grade || '-') + '</span></td><td class="num">' + (isNaN(r.direct) || r.direct == null ? '<span class="apr-x">?</span>' : aprFmt(r.direct)) + '</td><td class="num">' + (isNaN(r.indirect) || r.indirect == null ? '<span class="apr-x">?</span>' : aprFmt(r.indirect)) + '</td>'
+    return '<tr' + (r.bad && r.bad.length ? ' class="apr-skip"' : '') + '><td><span class="adm-tag">' + aprE(r.grade || '-') + '</span></td><td class="num">' + (isNaN(r.direct) || r.direct == null ? '<span class="apr-x">?</span>' : aprFmt(r.direct)) + '</td><td class="num">' + (isNaN(r.indirect) || r.indirect == null ? '<span class="apr-x">?</span>' : aprFmt(r.indirect)) + '</td>'
       + '<td class="num">' + (isNaN(r.ib) ? '<span class="apr-x">?</span>' : aprFmt(r.ib)) + '</td><td class="num"><b>' + (isNaN(r.direct) || isNaN(r.indirect) ? '-' : aprFmt(aprReflect(r))) + '</b></td><td>' + stat(r) + '</td></tr>';
   }).join('');
   admModal('<div class="adm-modal wide apr-modal"><div class="adm-modal-head"><b>엑셀 올리기 미리 보기 — ' + y + '년</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="apr-up-top"><span class="adm-muted">' + aprE(U.name) + ' · ' + U.rows.length + '줄</span>'
-    + (U.errs.length ? '<div class="apr-up-err"><b>고칠 곳 ' + U.errs.length + '개</b> — 파일을 고쳐 다시 올려 주세요.<ul>' + U.errs.slice(0, 12).map(function (e) { return '<li>' + aprE(e) + '</li>'; }).join('') + (U.errs.length > 12 ? '<li>외 ' + (U.errs.length - 12) + '개</li>' : '') + '</ul></div>' : '')
+    + (U.errs.length ? aprXlsFatal(U.errs) : '<div><b>반영할 줄 ' + U.use.length + '개</b>' + (U.skip.length ? ' · <span class="apr-x">빼는 줄 ' + U.skip.length + '개</span>' : '') + '</div>' + aprXlsNote(U, '지금 금액 그대로 둡니다.'))
     + '</div>'
     + '<div class="apr-prev"><table class="adm-table aas-table"><thead><tr><th>구분</th><th class="num">직접비</th><th class="num">간접비</th><th class="num">IB(인센티브)</th><th class="num">인건비(자동)</th><th>지금과 비교</th></tr></thead><tbody>' + body + '</tbody></table></div>'
     + '<div class="adm-modal-foot"><span class="adm-muted" style="margin-right:auto;font-size:12.5px">금액(직접비 · 간접비 · IB)만 바뀝니다. 반영해도 아직 저장 전 — 표에서 확인한 뒤 [저장]을 누르세요.</span>'
-    + '<button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aprUpApply()"' + (U.errs.length ? ' disabled' : '') + '>반영</button></div></div>');
+    + '<button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aprUpApply()"' + (U.errs.length || !U.use.length ? ' disabled' : '') + '>맞는 줄만 반영</button></div></div>');
 }
 function aprUpApply() {
-  var U = APR_UP; if (!U || U.errs.length) return;
-  APR_ED.rows.forEach(function (o) {   // 구분 · 순서는 그대로, 금액만
-    var r = U.rows.find(function (x) { return x.grade === o.grade; });
+  var U = APR_UP; if (!U || U.errs.length || !U.use.length) return;
+  var n = U.use.length, k = U.skip.length;
+  APR_ED.rows.forEach(function (o) {   // 구분 · 순서는 그대로, 맞는 줄의 금액만
+    var r = U.use.find(function (x) { return x.grade === o.grade; });
     if (r) { o.direct = r.direct; o.indirect = r.indirect; o.ib = r.ib; }
   });
   APR_ED.err = {}; APR_UP = null; admCloseModal(); asiteRender();
-  admToast('엑셀 내용을 표에 반영했습니다. 확인한 뒤 [저장]을 누르세요.');
+  admToast('엑셀 ' + n + '줄을 표에 반영했습니다' + (k ? '(' + k + '줄은 뺌)' : '') + '. 확인한 뒤 [저장]을 누르세요.');
 }
 
 // ── 다음 연도 등록 팝업 — 만드는 방법: 전년 × 인상률 / 엑셀 파일 ──
@@ -264,12 +273,12 @@ function aprNewOpen() {
   APR_NEW = { year: y, from: last ? aprDay(last.to, 1) : y + '-03-01', to: aprFebEnd(y + 1), confirmed: false, rate: String(APR_RATE), how: 'rate', xls: null, err: {} };
   aprNewRender();
 }
-// 미리 보기 줄 — 구분은 늘 전년 목록 그대로(AS-IS 와 같음). 엑셀이면 금액(직접비 · 간접비 · IB)만 파일 값, 급여단가는 전년 그대로
+// 미리 보기 줄 — 구분은 늘 전년 목록 그대로(AS-IS 와 같음). 엑셀이면 맞는 줄의 금액(직접비 · 간접비 · IB)만 파일 값, 파일에 없거나 뺀 구분 · 급여단가는 전년 그대로
 function aprNewRows() {
   var last = aprPrev(APR_NEW.year), f = 1 + (Number(APR_NEW.rate) || 0) / 100;
   if (APR_NEW.how === 'xls') {
-    var X = APR_NEW.xls; if (!X || X.errs.length) return [];
-    return ((last && last.rows) || []).map(function (o) { var r = X.rows.find(function (x) { return x.grade === o.grade; }) || o; return { prev: o, row: { grade: o.grade, direct: r.direct, indirect: r.indirect, ib: r.ib, pay: o.pay || 0 } }; });
+    var X = APR_NEW.xls; if (!X || X.errs.length || !X.use.length) return [];
+    return ((last && last.rows) || []).map(function (o) { var r = X.use.find(function (x) { return x.grade === o.grade; }); var keep = !r; r = r || o; return { prev: o, keep: keep, row: { grade: o.grade, direct: r.direct, indirect: r.indirect, ib: r.ib, pay: o.pay || 0 } }; });
   }
   return ((last && last.rows) || []).map(function (o) {
     return { prev: o, row: { grade: o.grade, direct: Math.round((o.direct || 0) * f), indirect: Math.round((o.indirect || 0) * f), ib: o.ib || 0, pay: o.pay || 0 } };
@@ -279,7 +288,7 @@ function aprNewBody() {
   var list = aprNewRows(), last = aprPrev(APR_NEW.year);
   if (!list.length) return '<tr><td colspan="5" class="aas-empty">' + (APR_NEW.how === 'xls' ? '엑셀 파일을 고르면 여기에 보입니다.' : '전년 단가표가 없습니다.') + '</td></tr>';
   var body = list.map(function (x) {
-    return '<tr><td><span class="adm-tag">' + aprE(x.row.grade) + '</span>' + (x.prev ? '' : ' <span class="adm-pill blue">새 구분</span>') + '</td>'
+    return '<tr><td><span class="adm-tag">' + aprE(x.row.grade) + '</span>' + (x.prev ? '' : ' <span class="adm-pill blue">새 구분</span>') + (x.keep ? ' <span class="adm-pill amber" title="파일에 없거나 뺀 줄 — 전년 금액 그대로">전년 그대로</span>' : '') + '</td>'
       + '<td class="num adm-muted">' + (x.prev ? aprFmt(aprReflect(x.prev)) : '-') + '</td><td class="num"><b>' + aprFmt(aprReflect(x.row)) + '</b></td>'
       + '<td class="num">' + aprFmt(x.row.direct) + '</td><td class="num">' + aprFmt(x.row.indirect) + '</td></tr>';
   }).join('');
@@ -291,15 +300,15 @@ function aprNewRender() {
   var em = function (k) { return e[k] ? '<div class="apr-err">' + e[k] + '</div>' : ''; };
   var how = '<div class="apr-f"><em>만드는 방법</em><div class="apr-radio"><label><input type="radio" name="apr-new-how"' + (n.how === 'rate' ? ' checked' : '') + ' onclick="aprNewSet(\'how\',\'rate\')"> ' + (last ? last.year + '년' : '전년') + ' 단가 × 인상률</label>'
     + '<label' + (n.confirmed ? '' : ' class="apr-dis" title="엑셀 올리기는 확정 단가만 — 아래 상태를 확정으로 고르세요"') + '><input type="radio" name="apr-new-how"' + (n.how === 'xls' ? ' checked' : '') + (n.confirmed ? '' : ' disabled') + ' onclick="aprNewSet(\'how\',\'xls\')"> 엑셀 파일 올리기' + (n.confirmed ? '' : ' <span class="adm-muted">(확정일 때만)</span>') + '</label></div>'
-    + '<span class="adm-muted">' + (n.how === 'rate' ? '전년과 같은 구분으로 만듭니다.' : '파일의 금액(직접비 · 간접비 · IB)으로 만듭니다. 구분은 ' + (last ? last.year + '년' : '전년') + '과 똑같아야 합니다(급여단가는 전년 그대로).') + '</span></div>';
+    + '<span class="adm-muted">' + (n.how === 'rate' ? '전년과 같은 구분으로 만듭니다.' : '파일의 금액(직접비 · 간접비 · IB)으로 만듭니다. 맞는 줄만 쓰고, 파일에 없거나 안 맞는 구분은 ' + (last ? last.year + '년' : '전년') + ' 금액 그대로(급여단가도 전년 그대로).') + '</span></div>';
   var src = n.how === 'rate'
     ? '<div class="apr-f"><em>인상률 <span class="req">*</span></em><div class="apr-rate"><input id="apr-new-rate" class="aco-in num' + (e.rate ? ' apr-bad' : '') + '" value="' + aprE(n.rate) + '" oninput="aprNewRate(this.value)"> %</div>' + em('rate')
       + '<span class="adm-muted">' + (last ? last.year + '년' : '전년') + ' 직접비 · 간접비에 곱합니다. IB · 급여단가는 그대로 옮깁니다.</span></div>'
     : '<div class="apr-f"><em>엑셀 파일 <span class="req">*</span></em><div class="apr-xls"><label class="adm-btn apr-file">파일 고르기<input type="file" accept=".xlsx,.xls,.csv" onchange="aprNewFile(this)"></label>'
       + (X ? '<span>' + aprE(X.name) + ' · ' + X.rows.length + '줄</span>' : '<span class="adm-muted">고른 파일 없음</span>')
       + '<button class="adm-btn sm" onclick="aprXlsDown(' + (last ? last.year : n.year) + ', aprPrev(' + n.year + ') ? aprPrev(' + n.year + ').rows : [])">양식 내려받기' + (last ? '(' + last.year + '년 단가)' : '') + '</button></div>' + em('xls')
-      + (X && X.errs.length ? '<div class="apr-up-err"><b>고칠 곳 ' + X.errs.length + '개</b><ul>' + X.errs.slice(0, 10).map(function (m) { return '<li>' + aprE(m) + '</li>'; }).join('') + '</ul></div>' : '')
-      + '<span class="adm-muted">칸: 구분 · 직접비 · 간접비 · IB(인센티브) (첫 줄은 칸 이름). 칸이나 구분이 안 맞으면 받지 않습니다 — 양식을 내려받아 금액만 고치세요.</span></div>';
+      + (X ? (X.errs.length ? aprXlsFatal(X.errs) : aprXlsNote(X, (last ? last.year + '년' : '전년') + ' 금액 그대로 옮깁니다.')) : '')
+      + '<span class="adm-muted">칸: 구분 · 직접비 · 간접비 · IB(인센티브) (첫 줄은 칸 이름 — 칸이 없으면 받지 않음). 안 맞는 줄(없는 구분 · 빈 값 · 숫자 아님)은 빼고 맞는 줄만 씁니다.</span></div>';
   admModal('<div class="adm-modal wide apr-modal">'
     + '<div class="adm-modal-head"><b>다음 연도 단가표 등록</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="apr-form">'
@@ -325,8 +334,10 @@ function aprNewFile(input) {
   var f = input.files && input.files[0]; input.value = ''; if (!f) return;
   aprXlsRead(f, function (rows, errs) {
     rows = rows || []; var last = aprPrev(APR_NEW.year);
-    if (!errs.length) errs = aprXlsMatch(rows, (last && last.rows) || [], (last ? last.year + '년' : '전년') + ' 단가표');
-    APR_NEW.xls = { name: f.name, rows: rows, errs: errs }; delete APR_NEW.err.xls; aprNewRender();
+    if (!errs.length && !last) errs = ['전년 단가표가 없어 엑셀로 만들 수 없습니다.'];
+    var S = errs.length ? { use: [], skip: [], miss: [] } : aprXlsSort(rows, last.rows, last.year + '년 단가표');
+    if (!errs.length && !S.use.length) errs = ['맞는 줄이 하나도 없습니다 — 양식을 내려받아 금액만 고쳐 주세요.'];
+    APR_NEW.xls = { name: f.name, rows: rows, errs: errs, use: S.use, skip: S.skip, miss: S.miss }; delete APR_NEW.err.xls; aprNewRender();
   });
 }
 // 인상률 — 칠 때마다 미리 보기만 갱신(커서 유지)
@@ -335,7 +346,7 @@ function aprNewSave() {
   var n = APR_NEW, e = aprPeriodErr(n.year, n.from, n.to), r = String(n.rate).trim();
   if (n.how === 'rate' && (r === '' || isNaN(Number(r)) || Number(r) < 0 || Number(r) > 100)) e.rate = '0 ~ 100 사이 숫자를 넣어 주세요.';
   if (n.how === 'xls' && !n.confirmed) e.xls = '엑셀 올리기는 확정 단가만 됩니다. 상태를 확정으로 고르세요.';
-  else if (n.how === 'xls' && (!n.xls || n.xls.errs.length || !n.xls.rows.length)) e.xls = !n.xls ? '엑셀 파일을 골라 주세요.' : '파일의 고칠 곳을 고친 뒤 다시 올려 주세요.';
+  else if (n.how === 'xls' && (!n.xls || n.xls.errs.length || !n.xls.use.length)) e.xls = !n.xls ? '엑셀 파일을 골라 주세요.' : '받을 수 있는 파일이 아닙니다 — 위 안내를 보고 다시 올려 주세요.';
   if (n.how === 'rate' && !aprNewRows().length) e.rate = '전년 단가표가 없어 인상률로 만들 수 없습니다. 엑셀 파일로 올려 주세요.';
   if (Object.keys(e).length) { n.err = e; aprNewRender(); return; }
   var rows = aprNewRows().map(function (x) { return x.row; });
@@ -432,7 +443,7 @@ function aprHtml() {
     + '.apr-table td.apr-chg,.apr-chg{background:#fef9c3!important}.aco-in.apr-bad{border-color:#dc2626}.apr-err{color:#dc2626;font-size:11.5px;font-weight:700;margin-top:3px;text-align:left}'
     + '.apr-pct{font-size:12.5px;font-weight:700;color:#64748b}.apr-pct.up{color:#c2410c}.apr-pct.down{color:#2563eb}'
     + '.apr-modal{width:720px;max-width:calc(100vw - 32px)}.apr-form{display:grid;gap:14px;padding:18px 20px 6px}'
-    + '.apr-f{display:grid;grid-template-columns:96px 1fr;align-items:start;gap:4px 12px;font-size:13.5px}.apr-f>em{font-style:normal;font-weight:700;color:#475569;padding-top:6px}.apr-f .req{color:#dc2626}'
+    + '.apr-f{display:grid;grid-template-columns:96px 1fr;align-items:start;gap:4px 12px;font-size:13.5px}.apr-f>em{font-style:normal;font-weight:700;color:#475569;padding-top:6px}.apr-f .req{color:#dc2626}.apr-f>.apr-up-warn,.apr-f>.apr-up-err,.apr-f>.adm-muted,.apr-f>.apr-err{grid-column:2}.apr-modal .adm-modal-foot .adm-btn{white-space:nowrap}'
     + '.apr-f>.adm-muted{grid-column:2;font-size:12.5px}.apr-f>.apr-err{grid-column:2}.apr-yv{font-size:15px;padding-top:4px}'
     + '.apr-radio{display:flex;gap:18px;padding-top:6px}.apr-radio label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}'
     + '.apr-rate{display:flex;align-items:center;gap:6px}.apr-rate input{width:80px}'
@@ -440,6 +451,7 @@ function aprHtml() {
     + '.apr-file{position:relative;overflow:hidden;cursor:pointer}.apr-file input{position:absolute;inset:0;opacity:0;cursor:pointer}'
     + '.apr-x{color:#dc2626;font-weight:800}.apr-gone{color:#b45309;font-size:12.5px;background:#fffbeb}'
     + '.apr-up-top{padding:14px 20px 4px;display:flex;flex-direction:column;gap:8px;font-size:13.5px}.apr-up-err{border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:8px;padding:8px 12px;font-size:13px}.apr-up-err ul{margin:4px 0 0;padding-left:18px}'
+    + '.apr-up-warn{border:1px solid #fde68a;background:#fffbeb;color:#92400e;border-radius:8px;padding:8px 12px;font-size:13px}.apr-up-warn ul{margin:4px 0 0;padding-left:18px}.apr-skip td{color:#94a3b8;background:#f8fafc}'
     + '.apr-xls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.apr-dis{color:#94a3b8;cursor:not-allowed}'
     + '.apr-prev-h{padding:10px 20px 6px;font-size:13.5px}.apr-prev{padding:0 20px 12px;max-height:300px;overflow:auto}';
   document.head.appendChild(st);
