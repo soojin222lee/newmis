@@ -6,7 +6,7 @@
 //  수진 admin.js 의 P단가(행별 등록 · 수정 · 삭제 표)를 admSectionBody 데코레이터로 덮는다(admin.js 는 고치지 않음).
 //
 //  AS-IS 와 같게
-//   · 연도별 단가표 1장 = 적용연도 · 적용기간 · 확정/임시 · 확정일자 · 확정자 + 구분(P0~P10)별 줄
+//   · 연도별 단가표 1장 = 적용연도 · 적용기간 · 확정/임시 · 확정일자(옆에 이름(사번)) + 구분(P0~P10)별 줄
 //   · 칸: 구분 · 인건비(월단가) · 직접비 · 간접비 · IB(인센티브) · 급여단가 — 고칠 수 있는 칸은 직접비 · 간접비 · IB
 //   · [수정] → 표에서 바로 고침 → [저장](AS-IS [완료]) · [취소]. 확정된 단가표도 고칠 수 있음(AS-IS 와 같음)
 //   · [다음 연도 등록]: 적용연도 = 마지막 연도 + 1, 적용기간 3/1 ~ 다음 해 2월 말, 확정/임시, 인상률 기본 7%(전년 직접비 · 간접비 × 인상률)
@@ -16,7 +16,9 @@
 //   · 인건비(월단가) = 직접비 + 간접비 자동(AS-IS 등록 팝업은 문자열로 붙여 '7000000300000' 처럼 되는 버그)
 //   · 인상률: AS-IS 는 '확정' 고르면 칸이 꺼지는데 값은 그대로 적용됨 → 늘 고칠 수 있게. 새 단가 미리 보기 표 추가
 //   · 적용기간 끝 = 다음 해 2월 말일(윤년이면 29일). AS-IS 는 28일 고정
-//   · 확정자 = 실제로 [확정]을 누른 사람(AS-IS 는 마지막 수정자 audit.modifiedBy 를 보여 줌). 임시 → [확정] 버튼 따로
+//   · [2026.12.03 현업] 확정은 AS-IS 처럼 — [확정] 버튼 없앰. [수정] 중 '단가 구분'(확정단가 / 임시단가)을 고르고 [저장](AS-IS [완료])하면 반영.
+//     확정단가로 저장할 때마다 확정일자 = 저장한 날, 이름 = 저장한 사람(AS-IS: confirmDate 를 저장 때마다 오늘로, 이름은 마지막 수정자 audit.modifiedBy).
+//     확정자 칸은 따로 두지 않고 AS-IS 처럼 확정일자 옆에 '이름(사번)'. 임시단가로 저장하면 확정일자 · 이름 비움. 확정 뒤에도 수정 가능
 //   · 확정된 단가표를 [수정]하면 확인창: 이미 만든 실행예산은 옛 단가로 남아 섞일 수 있음(제 해석)
 //   · 전년 대비 % 칸 추가(인건비 기준)
 //   · 줄 삭제 없음(구분 줄은 단가표마다 같음)
@@ -30,7 +32,7 @@
 // ════════════════════════════════════════════════════════════════
 
 var APR_KEY = 'apr-v1';
-var APR_ME = '13016';                       // 목업 로그인 사용자(IP 탭 AIP_ME 와 같은 사람) — 확정자
+var APR_ME = '13016';                       // 목업 로그인 사용자(IP 탭 AIP_ME 와 같은 사람) — 확정단가로 저장한 사람
 var APR_GRADES = ['P10', 'P9', 'P8', 'P7', 'P6', 'P5', 'P4', 'P3', 'P2', 'P1', 'P0'];
 var APR_RATE = 7;                           // 인상률 기본값(현업 확인: 7%)
 var APR = { years: [] };                    // [{ year, from, to, confirmed, cdate, cby, rows: [{ grade, direct, indirect, ib, pay }] }]
@@ -45,6 +47,8 @@ function aprReflect(r) { return (Number(r.direct) || 0) + (Number(r.indirect) ||
 function aprFebEnd(y) { var d = new Date(y, 2, 0).getDate(); return y + '-02-' + d; }    // 그 해 2월 말일(윤년 29일)
 function aprDay(s, add) { var p = String(s).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + (add || 0)); var z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
 function aprToday() { var d = new Date(); return aprDay(d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()); }
+// 확정일자 옆 이름 — AS-IS 처럼 '이름(사번)'
+function aprCby(emp) { var n = (typeof aasMemberName === 'function') ? aasMemberName(emp) : ''; return n ? aprE(n) + '(' + aprE(emp) + ')' : aprE(emp); }
 function aprName(emp) { var n = (typeof aasMemberName === 'function') ? aasMemberName(emp) : ''; return aprE(emp || '-') + (n ? ' ' + aprE(n) : ''); }
 
 (function aprLoad() {
@@ -94,7 +98,7 @@ function aprEdit() {
 }
 function aprEditDo() {
   var t = aprCur(); if (typeof admCloseModal === 'function') admCloseModal();
-  APR_ED = { from: t.from, to: t.to, rows: JSON.parse(JSON.stringify(t.rows)), err: {} };
+  APR_ED = { from: t.from, to: t.to, confirmed: !!t.confirmed, rows: JSON.parse(JSON.stringify(t.rows)), err: {} };
   asiteRender();
 }
 function aprEdCancel() {
@@ -105,6 +109,7 @@ function aprEdOrig(r) { return (r && aprCur().rows.find(function (x) { return x.
 function aprDirty() {
   if (!APR_ED) return 0; var n = 0;
   if (APR_ED.from !== aprCur().from || APR_ED.to !== aprCur().to) n++;
+  if (APR_ED.confirmed !== !!aprCur().confirmed) n++;
   APR_ED.rows.forEach(function (r) { var o = aprEdOrig(r); if (['direct', 'indirect', 'ib'].some(function (k) { return r[k] !== o[k]; })) n++; });
   return n;
 }
@@ -120,6 +125,8 @@ function aprEdSet(i, k, el) {
   aprEdCnt();
 }
 function aprEdBlur(el) { var n = aprNum(el.value); el.value = n == null ? '' : aprFmt(n); }
+// 단가 구분(확정단가 / 임시단가) — 엑셀 올리기 버튼이 바뀌므로 다시 그림(입력값은 APR_ED 에 있어 그대로)
+function aprEdConf(v) { APR_ED.confirmed = !!v; asiteRender(); }
 function aprEdPeriod(k, v) { APR_ED[k] = v; delete APR_ED.err[k]; aprEdCnt(); }
 // 적용기간 검사 — 시작 ≤ 끝, 앞 연도 끝보다 뒤, 뒤 연도 시작보다 앞(날짜로 단가표를 하나만 찾게)
 function aprPeriodErr(y, from, to) {
@@ -139,22 +146,12 @@ function aprEdSave() {
   aprEdSaveDo();
 }
 function aprEdSaveDo() {
-  var t = aprCur(), n = aprDirty();
+  var t = aprCur(), n = aprDirty(), was = !!t.confirmed;
   if (typeof admCloseModal === 'function') admCloseModal();
+  t.confirmed = APR_ED.confirmed; t.cdate = t.confirmed ? aprToday() : ''; t.cby = t.confirmed ? APR_ME : '';   // AS-IS onConfirm: 확정단가면 confirmDate = 오늘
   t.from = APR_ED.from; t.to = APR_ED.to; t.rows = APR_ED.rows.map(function (r) { return { grade: r.grade, direct: r.direct, indirect: r.indirect, ib: r.ib, pay: r.pay || 0 }; });
   APR_ED = null; aprPersist(); asiteRender();
-  admToast(t.year + '년 단가표를 저장했습니다. (' + n + '건)');
-}
-
-// ── 확정(임시 → 확정) ──
-function aprConfirm() {
-  var t = aprCur(); if (!t || t.confirmed) return;
-  aasConfirm('단가표 확정', '<b>' + t.year + '년</b> 단가표(' + t.from + ' ~ ' + t.to + ')를 확정하시겠습니까?'
-    + '<ul class="aip-impact"><li>확정일자는 오늘, 확정자는 <b>' + aprName(APR_ME) + '</b>로 남습니다.</li><li>확정한 뒤에도 [수정]할 수 있습니다(수정할 때 한 번 더 알림).</li></ul>', '확정', 'aprConfirmDo()');
-}
-function aprConfirmDo() {
-  var t = aprCur(); t.confirmed = true; t.cdate = aprToday(); t.cby = APR_ME;
-  admCloseModal(); aprPersist(); asiteRender(); admToast(t.year + '년 단가표를 확정했습니다.');
+  admToast(t.year + '년 단가표를 저장했습니다. (' + n + '건' + (was !== t.confirmed ? (t.confirmed ? ' · 확정단가로 바꿈' : ' · 임시단가로 바꿈') : '') + ')');
 }
 
 // ── 엑셀(SheetJS — 빌드가 없어 공식 CDN 에서 쓸 때 불러옴) ──
@@ -233,7 +230,7 @@ function aprXlsFatal(errs) { return errs.length ? '<div class="apr-up-err"><b>�
 // 수정 중 [엑셀 올리기] → 미리 보기 → [반영](아직 저장 아님, [저장]을 눌러야 저장)
 var APR_UP = null;   // { name, rows, errs(전체 막음), use, skip, miss }
 function aprEdUpload(input) {
-  if (!aprCur() || !aprCur().confirmed) { admToast('엑셀 올리기는 확정 단가표에서만 할 수 있습니다.'); if (input) input.value = ''; return; }
+  if (!APR_ED || !APR_ED.confirmed) { admToast('엑셀 올리기는 확정단가에서만 할 수 있습니다. 단가 구분을 확정단가로 고르세요.'); if (input) input.value = ''; return; }
   var f = input.files && input.files[0]; input.value = ''; if (!f) return;
   aprXlsRead(f, function (rows, errs) { rows = rows || []; var S = errs.length ? { use: [], skip: [], miss: [] } : aprXlsSort(rows, APR_ED.rows, '지금 단가표'); if (!errs.length && !S.use.length) errs = ['맞는 줄이 하나도 없습니다 — 양식을 내려받아 금액만 고쳐 주세요.']; APR_UP = { name: f.name, rows: rows, errs: errs, use: S.use, skip: S.skip, miss: S.miss }; aprUpRender(); });
 }
@@ -318,7 +315,7 @@ function aprNewRender() {
       + '<span class="adm-muted">기본: 3월 1일 ~ 다음 해 2월 말일' + (last ? ' · ' + last.year + '년 끝(' + last.to + ') 다음 날부터' : '') + '</span></div>'
     + '<div class="apr-f"><em>상태</em><div class="apr-radio"><label><input type="radio" name="apr-new-st"' + (n.confirmed ? '' : ' checked') + ' onclick="aprNewSet(\'confirmed\',false)"> 임시</label>'
       + '<label><input type="radio" name="apr-new-st"' + (n.confirmed ? ' checked' : '') + ' onclick="aprNewSet(\'confirmed\',true)"> 확정</label></div>'
-      + '<span class="adm-muted">' + (n.confirmed ? '확정일자 오늘 · 확정자 ' + aprName(APR_ME) : '임시로 두면 나중에 [확정]할 수 있습니다.') + '</span></div>'
+      + '<span class="adm-muted">' + (n.confirmed ? '확정일자는 오늘, 옆에 등록한 사람(' + aprCby(APR_ME) + ')이 남습니다.' : '임시로 두면 나중에 [수정]에서 단가 구분을 확정단가로 바꿔 저장하면 확정됩니다.') + '</span></div>'
     + how + src
     + '</div>'
     + '<div class="apr-prev-h"><b>새 단가 미리 보기</b> <span class="adm-muted">(원 — 등록한 뒤 [수정]으로 고칠 수 있음)</span></div>'
@@ -381,21 +378,21 @@ function aprHtml() {
   var head = '<div class="aco-ghead apr-head">'
     + '<div class="aco-gtitle-v">' + t.year + '년 단가표 ' + st + (now && now.year === t.year ? ' <span class="adm-pill apr-on">적용 중</span>' : '') + '</div>'
     + hf('적용기간', period, ed && (APR_ED.from !== t.from || APR_ED.to !== t.to))
-    + hf('확정일자', '<span>' + aprE(t.cdate || '-') + '</span>')
-    + hf('확정자', '<span>' + (t.cby ? aprName(t.cby) : '-') + '</span>')
+    + (ed ? hf('단가 구분', '<div class="apr-radio"><label><input type="radio" name="apr-ed-st"' + (APR_ED.confirmed ? ' checked' : '') + ' onclick="aprEdConf(true)"> 확정단가</label>'
+      + '<label><input type="radio" name="apr-ed-st"' + (APR_ED.confirmed ? '' : ' checked') + ' onclick="aprEdConf(false)"> 임시단가</label></div>', APR_ED.confirmed !== !!t.confirmed) : '')
+    + hf('확정일자', '<span>' + (t.cdate ? aprE(t.cdate) + (t.cby ? ' <span class="adm-muted">' + aprCby(t.cby) + '</span>' : '') : '-') + '</span>')
     + '</div>';
 
   var bar = ed
-    ? '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>직접비 · 간접비 · IB 를 고치거나 엑셀로 올린 뒤 [저장]을 누르세요. 인건비는 자동입니다.</span><span class="aas-sp"></span>'
+    ? '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>직접비 · 간접비 · IB 를 고치거나 엑셀로 올리고, 단가 구분(확정단가 / 임시단가)을 골라 [저장]을 누르세요. 확정단가로 저장하면 확정일자가 오늘로 바뀝니다.</span><span class="aas-sp"></span>'
       + '<span class="adm-muted">바뀐 것 <b id="apr-ed-cnt">' + aprDirty() + '</b>건</span>'
       + '<button class="adm-btn" onclick="aprXlsDown(' + t.year + ', APR_ED.rows)">엑셀 내려받기</button>'
-      + (t.confirmed ? '<label class="adm-btn apr-file">엑셀 올리기<input type="file" accept=".xlsx,.xls,.csv" onchange="aprEdUpload(this)"></label>'
-        : '<button class="adm-btn" disabled title="엑셀 올리기는 확정 단가표에서만 할 수 있습니다. 먼저 [확정]하세요.">엑셀 올리기</button>')
+      + (APR_ED.confirmed ? '<label class="adm-btn apr-file">엑셀 올리기<input type="file" accept=".xlsx,.xls,.csv" onchange="aprEdUpload(this)"></label>'
+        : '<button class="adm-btn" disabled title="엑셀 올리기는 확정단가에서만 할 수 있습니다. 단가 구분을 확정단가로 고르세요.">엑셀 올리기</button>')
       + '<button class="adm-btn" onclick="aprEdCancel()">취소</button><button class="adm-btn pri" onclick="aprEdSave()">저장</button></div>'
     : '<div class="adm-toolbar aas-bar"><span class="adm-muted">구분 ' + t.rows.length + '개 · 단위: 원(월)</span><span class="aas-sp"></span>'
       + '<button class="adm-btn" onclick="aprXlsDown(' + t.year + ', aprCur().rows)">엑셀 내려받기</button>'
       + '<button class="adm-btn" onclick="aprNewOpen()">다음 연도 등록</button>'
-      + (t.confirmed ? '' : '<button class="adm-btn" onclick="aprConfirm()">확정</button>')
       + '<button class="adm-btn pri" onclick="aprEdit()">수정</button></div>';
 
   var rows = (ed ? APR_ED.rows : t.rows).map(function (r, i) {
