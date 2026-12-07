@@ -16,6 +16,11 @@
 # [2026.12.01 남주] 권한 그룹 칸 없앰 · [수정]은 임시사용자만 따로 보여 주지 않고 지금 목록 그대로에서 임시사용자 줄만 입력칸으로(HR 줄은 회색 글자)
 
 # [2026.12.03 남주] 현업 요청: 화면 글자 '임시사용자' 없앰 — 버튼 [＋ 사용자 등록], 구분 값 '직접 등록'(HR / 직접 등록). 데이터 유형(type '임시사용자')은 권한 그룹 탭 거르기용으로 그대로
+# [2026.12.07 남주] UX 점검 — 페이지 나누기(AS-IS 처럼 20개씩, 20 · 50 · 100 고르기, 조회 · 초기화 · 조직 고르면 1쪽) · 사번 13px ·
+#   인원수 · 건수 · 안내 · 이메일 · 연락처 글자 진하게(대비 4.5:1 이상) · 비활성 줄을 회색으로 흐리게 하지 않음(이름 옆 '비활성' + 옅은 바탕만) ·
+#   수정 모드 칸 구성은 그대로 두고(결정 A) 칸 너비만 좁힘 1180 → 1006px — 남는 넘침은 옆으로 밀어 보고 삭제 칸은 오른쪽 고정
+# [2026.12.07 남주] 삭제 = 지우지 않고 '삭제됨'으로 남김(조직도와 같은 방식) · 비활성 · 삭제된 사용자는 기본 숨김, [비활성 · 삭제된 사용자 보기] 체크로 봄 ·
+#   수정 모드에서 삭제된 줄에 [되살리기] → [저장] · 상태 표시 비활성 = 회색, 삭제됨 = 빨강(조직도의 폐쇄 · 삭제됨과 같은 색) · 수정 중 줄의 'HR 줄은 HR 에서 바뀝니다'는 표 아래 안내로 옮김
 screen:
   id: s-admin-user
   name: 사용자
@@ -58,9 +63,17 @@ elements:
   - { id: tree-user-org, label: "조직 트리 (전체 · 본부 · 팀, 인원 수)", type: tree, crud: R, area: "왼쪽", event: "onclick",
       front: { handler: "ausOrgPick(조직명)", file: "admin-asis-user.js:ausOrgPick", logic: "그 조직(하위 포함) 사람만, 누르면 바로 적용" }, backend: null, result: "사용자 목록" }
   - { id: grid-user, label: "사용자 목록 (No. · 사번 · 이름 · 조직 · 직위 · 직책(한 칸) · 이메일 · 연락처 · 구분)", type: grid, crud: R, area: "오른쪽", event: "none",
-      front: { handler: "ausHtml", file: "admin-asis-user.js:ausHtml", logic: "보기 전용(줄을 눌러도 팝업 없음). 비활성은 이름 옆 '비활성' + 회색 줄. 구분 = HR / 직접 등록. 권한 그룹 칸은 없음(권한 관리 > 권한 그룹에서 봄)" }, backend: null, result: "목록" }
+      front: { handler: "ausHtml", file: "admin-asis-user.js:ausHtml", logic: "보기 전용(줄을 눌러도 팝업 없음). 비활성은 이름 옆 '비활성' + 옅은 바탕(글자는 흐리게 하지 않음). 사번 13px. 구분 = HR / 직접 등록. 권한 그룹 칸은 없음(권한 관리 > 권한 그룹에서 봄)" }, backend: null, result: "목록" }
+  - { id: txt-user-count, label: "총 N명 (비활성 · 삭제 N명 숨김)", type: text, crud: R, area: "목록 위 툴바", event: "none",
+      front: { handler: "ausHtml", file: "admin-asis-user.js:ausHtml", logic: "조회 조건 · 조직에 맞는 사람 수(페이지와 상관없이 전체). 숨긴 비활성 · 삭제된 사람이 있으면 괄호로 수" }, backend: null, result: "건수" }
+  - { id: chk-user-off, label: "비활성 · 삭제된 사용자 보기", type: checkbox, crud: R, area: "목록 위 툴바(보기 · 수정 모드 모두)", event: "onclick",
+      front: { handler: "ausToggleOff()", file: "admin-asis-user.js:ausToggleOff", logic: "기본은 끔 = 활성만. 켜면 비활성(이름 옆 회색 '비활성') · 삭제됨(빨간 '삭제됨') 사람도 보임, 1쪽으로. 조직 트리 인원수도 같이 바뀜. 조직도의 [폐쇄 · 삭제된 조직 보기]와 같은 방식" }, backend: null, result: "사용자 목록" }
+  - { id: sel-user-size, label: "N개씩 보기 (20 · 50 · 100)", type: select, crud: R, area: "목록 위 툴바", event: "onchange",
+      front: { handler: "ausSize(값)", file: "admin-asis-user.js:ausSize", logic: "한 쪽에 보일 줄 수. 바꾸면 1쪽으로. 처음은 20(AS-IS 와 같음)" }, backend: null, result: "사용자 목록" }
+  - { id: pager-user, label: "쪽 번호 («  ‹  1 2 3  ›  »)", type: button, crud: R, area: "목록 아래", event: "onclick",
+      front: { handler: "ausGo(쪽)", file: "admin-asis-user.js:ausGo", logic: "쪽 이동. 한 쪽에 다 들어가면 안 보임. [조회] · [초기화] · 왼쪽 조직을 고르면 1쪽으로. 수정 모드에서도 같은 쪽 그대로" }, backend: null, result: "사용자 목록" }
   - { id: btn-user-edit, label: "수정 (목록 위)", type: button, crud: N, area: "목록 위 툴바", event: "onclick",
-      front: { handler: "ausEditStart(false)", file: "admin-asis-user.js:ausEditStart", logic: "수정 모드 — 목록은 그대로(조회 조건 · 왼쪽 조직 · 순서 유지)이고 직접 등록 줄만 입력칸으로 바뀜, HR 줄은 회색 글자 그대로. 칸은 직위 · 직책이 나뉘고 상태 · 비밀번호 · 삭제가 붙음(삭제 칸은 오른쪽 고정). 목록 위 줄이 '수정 중 — 직접 등록 줄만 고칠 수 있습니다' + 바뀐 건수 · [＋ 행 추가] · [취소] · [저장] 으로 바뀜. 새 줄은 조회 조건과 상관없이 맨 위" }, backend: null, result: "수정 모드" }
+      front: { handler: "ausEditStart(false)", file: "admin-asis-user.js:ausEditStart", logic: "수정 모드 — 목록은 그대로(조회 조건 · 왼쪽 조직 · 순서 유지)이고 직접 등록 줄만 입력칸으로 바뀜, HR 줄은 회색 글자 그대로. 칸은 직위 · 직책이 나뉘고 상태 · 비밀번호 · 삭제가 붙음(삭제 칸은 오른쪽 고정 + 그림자). 칸 너비를 좁혀(1180 → 1006px, 12/07) 넘침을 줄였고 남는 만큼은 옆으로 밀어 봄. HR 줄의 긴 글자는 한 줄로 … 처리(이름 칸은 비활성 표시 때문에 줄바꿈). 목록 위 줄이 '수정 중 — 직접 등록 줄만 고칠 수 있습니다' + 바뀐 건수 · [＋ 행 추가] · [취소] · [저장] 으로 바뀜. 새 줄은 조회 조건과 상관없이 맨 위" }, backend: null, result: "수정 모드" }
   - { id: btn-user-add, label: "＋ 사용자 등록", type: button, crud: C, area: "목록 위 툴바", event: "onclick",
       front: { handler: "ausEditStart(true)", file: "admin-asis-user.js:ausEditStart", logic: "수정 모드로 들어가며 맨 위에 빈 줄을 하나 더함(첫 칸에 커서)" }, backend: null, result: "수정 모드 + 빈 줄" }
   - { id: btn-user-row-add, label: "＋ 행 추가 (수정 모드)", type: button, crud: C, area: "수정 중 줄", event: "onclick",
@@ -86,13 +99,15 @@ elements:
   - { id: btn-user-ed-pw, label: "초기화 (비밀번호, 있던 사람)", type: button, crud: U, area: "수정 표", event: "onclick",
       front: { handler: "ausEdPw(사번)", file: "admin-asis-user.js:ausEdPw", logic: "목업 스텁, 동작 없음 — 비밀번호 초기화 안내를 보냈다고 토스트" }, backend: null, result: "토스트" }
   - { id: btn-user-ed-del, label: "삭제 (줄 끝)", type: button, crud: D, area: "수정 표", event: "onclick",
-      front: { handler: "ausEdDel(줄)", file: "admin-asis-user.js:ausEdDel", logic: "있던 사람은 '삭제 예정'(빨간 줄 · 줄 긋기)으로 표시했다가 [저장] 때 지우고 권한 그룹에서도 뺌. 새 줄은 바로 빠짐" }, backend: null, result: "삭제 예정 표시" }
+      front: { handler: "ausEdDel(줄)", file: "admin-asis-user.js:ausEdDel", logic: "있던 사람은 '삭제 예정'(빨간 줄 · 줄 긋기)으로 표시했다가 [저장] 때 실제로 지우지 않고 '삭제됨'(del=true · 삭제일)으로 남기고 권한 그룹에서는 뺌(ausDel). 새 줄은 바로 빠짐" }, backend: null, result: "삭제 예정 표시" }
   - { id: btn-user-ed-undel, label: "되살리기 (삭제 예정 줄)", type: button, crud: N, area: "수정 표", event: "onclick",
       front: { handler: "ausEdDel(줄)", file: "admin-asis-user.js:ausEdDel", logic: "삭제 예정을 취소" }, backend: null, result: "원래 줄" }
+  - { id: btn-user-ed-restore, label: "되살리기 (삭제됨 줄)", type: button, crud: U, area: "수정 표 — 오른쪽 고정 칸([비활성 · 삭제된 사용자 보기]를 켰을 때)", event: "onclick",
+      front: { handler: "ausEdBack(줄)", file: "admin-asis-user.js:ausEdBack", logic: "삭제된 직접 등록 사용자를 '되살리기 예정'(초록 줄)으로 표시, [저장] 때 삭제 전 상태(활성 / 비활성)로 돌림. 권한 그룹은 돌아오지 않음(다시 넣어야 함). 다시 누르면([취소]) 취소. 삭제된 줄은 입력칸 없이 글자로만 보이고 상태 칸에 삭제일" }, backend: null, result: "되살리기 예정 표시" }
   - { id: btn-user-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "수정 중 줄", event: "onclick",
       front: { handler: "ausEdCancel()", file: "admin-asis-user.js:ausEdCancel", logic: "고친 내용을 버리고 목록으로" }, backend: null, result: "목록" }
   - { id: btn-user-ed-save, label: "저장 (수정 모드)", type: button, crud: U, area: "수정 중 줄", event: "onclick",
-      front: { handler: "ausEdSave()", file: "admin-asis-user.js:ausEdSave", logic: "칸 검사(틀린 칸 아래 빨간 글씨 + '입력 내용을 확인해 주세요.') 통과하면 추가 · 수정 · 삭제를 한 번에 저장(localStorage budgetai.admin.asisuser.v1) — '저장했습니다. (N건 · 새 사용자 N명 · 삭제 N명)'. 바뀐 게 없으면 '바뀐 내용이 없습니다.'" }, backend: null, result: "목록 갱신" }
+      front: { handler: "ausEdSave()", file: "admin-asis-user.js:ausEdSave", logic: "칸 검사(틀린 칸 아래 빨간 글씨 + '입력 내용을 확인해 주세요.') 통과하면 추가 · 수정 · 삭제를 한 번에 저장(localStorage budgetai.admin.asisuser.v1) — '저장했습니다. (N건 · 새 사용자 N명 · 삭제 N명 · 되살림 N명)'. 바뀐 게 없으면 '바뀐 내용이 없습니다.'" }, backend: null, result: "목록 갱신" }
   - { id: txt-user-ed-count, label: "바뀐 것 N건 (수정 모드)", type: text, crud: N, area: "수정 중 줄", event: "none",
       front: { handler: "ausEdDirty()", file: "admin-asis-user.js:ausEdDirty", logic: "입력할 때마다 갱신" }, backend: null, result: "건수" }
 
@@ -104,5 +119,8 @@ requirements:
   - { id: FR-USR-05, text: "HR 사람의 정보는 이 화면에서 고칠 수 없어야 하며, [수정]을 누르면 지금 보던 목록 그대로에서 직접 등록 줄만 입력칸으로 바뀌어 고칠 수 있어야 한다(팝업 없음)" }
   - { id: FR-USR-06, text: "관리자는 [＋ 사용자 등록]으로 새 줄에 사번 · 이름 · 이메일 · 비밀번호(필수)와 조직 · 직위 · 직책 · 연락처(선택)를 넣어 등록할 수 있어야 하며, Login ID 는 사번이어야 한다" }
   - { id: FR-USR-07, text: "관리자는 직접 등록한 사용자를 비활성으로 바꾸고, 비밀번호를 초기화하고, 삭제할 수 있어야 한다(삭제는 저장 때 반영, 권한 그룹에서도 빠짐)" }
+  - { id: FR-USR-11, text: "삭제한 사용자는 실제로 지우지 않고 삭제됨으로 남겨야 하며, 비활성 · 삭제된 사용자는 기본으로 숨기고 필요할 때 켜서 볼 수 있어야 한다" }
+  - { id: FR-USR-12, text: "관리자는 삭제된 직접 등록 사용자를 되살릴 수 있어야 한다(저장 때 반영)" }
   - { id: FR-USR-08, text: "수정 모드의 추가 · 수정 · 삭제는 [저장]으로 한 번에 반영되고, 틀린 칸은 칸 아래에 안내되어야 한다" }
+  - { id: FR-USR-10, text: "목록은 한 쪽에 20개씩(20 · 50 · 100 고르기) 나눠 보여야 하고, 조회 조건이나 조직을 바꾸면 1쪽부터 보여야 한다" }
   - { id: FR-USR-09, text: "관리자 같은 권한은 이 화면이 아니라 [권한 관리 > 권한 그룹]에서 주어야 한다" }

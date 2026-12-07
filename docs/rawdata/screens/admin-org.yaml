@@ -13,6 +13,8 @@
 #   · 직접 만든 조직은 종료 일자가 지나 폐쇄되어도 수정 가능 · 삭제는 실제로 지우지 않고 '삭제됨'으로 남김(기록 보존) · [되살리기]
 #   · 상태 이름 '종료' → '폐쇄'. 상태 = 사용 중 / 폐쇄 / 삭제됨, 표 위 체크 '폐쇄 · 삭제된 조직 보기'
 
+# [2026.12.07 남주] UX 점검 — 표에서 '실제 조직 코드' 칸 뺌(상세 팝업 · 등록 / 수정 팝업에는 그대로, 1280px 에 표가 다 들어가게) ·
+#   [＋ 하위]를 '하위 조직' 칸에서 맨 오른쪽 칸(제목 없음)으로 옮기고 가벼운 글자 버튼 [＋ 하위 등록]으로 · 코드 13px · 영문명 · 날짜 12.5px · 건수 · 안내 글자 진하게
 screen:
   id: s-admin-org
   name: 조직도 (HR 조직 조회 + 가상 조직 직접 등록)
@@ -55,12 +57,12 @@ elements:
       front: { handler: "aasSgnaToggle(id)", file: "admin-asis.js:aasSgnaToggle", logic: "그 조직의 하위 조직을 접거나 펼침" }, backend: null, result: 트리 }
   - { id: btn-org-add-top, label: "＋ 최상위 조직 등록", type: button, crud: C, area: "표 위 오른쪽", event: onclick,
       front: { handler: "aogForm('top')", file: "admin-asis-org.js:aogForm", logic: "최상위 가상 조직 등록 팝업. 가상 조직 체크는 켜진 채 잠김" }, backend: "POST /sgnaOrganizations/saveAll (Added)", result: 등록 팝업 }
-  - { id: btn-org-add-child, label: "＋ 하위 (하위 조직 등록)", type: button, crud: C, area: "본문 표 — 하위 조직 칸(사용 중인 조직만)", event: onclick,
+  - { id: btn-org-add-child, label: "＋ 하위 등록", type: button, crud: C, area: "본문 표 — 맨 오른쪽 칸(사용 중인 조직만, 파란 글자 버튼)", event: onclick,
       front: { handler: "aogForm('child', id)", file: "admin-asis-org.js:aogForm", logic: "그 조직(HR · 가상 상관없음) 아래에 하위 가상 조직 등록. 폐쇄 · 삭제된 조직에는 버튼 없음" }, backend: "POST /sgnaOrganizations/saveAll (Added)", result: 등록 팝업 }
   - { id: btn-org-overview, label: "한눈에 보기 (팝업 열기)", type: button, crud: N, area: "표 위 오른쪽", event: onclick,
       front: { handler: "aogOverview()", file: "admin-asis-org.js:aogOverview", logic: "예전 조직도 모양의 간단한 트리 팝업" }, backend: null, result: 한눈에 보기 팝업 }
-  - { id: grid-org, label: "조직 표 (조직명 · 하위 조직 · 상태 · CC조직 코드 · 실제 조직 코드 · 조직 약어 명 · 조직 영문 명 · 조직 유형 · 조직 시작 일자 · 조직 종료 일자)", type: grid, crud: R, area: 본문 표, event: none,
-      front: { handler: "aogHtml", file: "admin-asis-org.js:aogHtml", logic: "SG&A 표 그대로(트리 · 안내선 · 하위 있는 조직 굵게). 가상 조직은 조직명 옆 노란 [가상] 태그. 상태 = 사용 중 · 폐쇄 · 삭제됨. 종료 일자 9999-12-31 은 '계속'. 사용 중인 줄에 [＋ 하위]" }, backend: null, result: 조직 트리 }
+  - { id: grid-org, label: "조직 표 (조직명 · 상태 · CC조직 코드 · 조직 약어 명 · 조직 영문 명 · 조직 유형 · 조직 시작 일자 · 조직 종료 일자 · [＋ 하위 등록])", type: grid, crud: R, area: 본문 표, event: none,
+      front: { handler: "aogHtml", file: "admin-asis-org.js:aogHtml", logic: "SG&A 표 그대로(트리 · 안내선 · 하위 있는 조직 굵게). 가상 조직은 조직명 옆 노란 [가상] 태그. 상태 = 사용 중 · 폐쇄 · 삭제됨. 종료 일자 9999-12-31 은 '계속'. 사용 중인 줄 맨 오른쪽에 [＋ 하위 등록]. 실제 조직 코드는 표에 없고 상세 · 수정 팝업에서 봄(12/07)" }, backend: null, result: 조직 트리 }
   - { id: link-org-name, label: "조직명 (눌러서 팝업 열기 — HR 은 상세 조회, 직접 만든 조직은 수정)", type: link, crud: N, area: 본문 표, event: onclick,
       front: { handler: "aogOpen(id)", file: "admin-asis-org.js:aogOpen", logic: "HR 조직 → aogDetail(보기만), 직접 만든 조직(own) → aogForm('edit')" }, backend: null, result: 팝업 }
   - { id: pop-org-hr-detail, label: "HR 조직 상세 (보기만)", type: grid, crud: R, area: "HR 조직 상세 팝업", event: none,

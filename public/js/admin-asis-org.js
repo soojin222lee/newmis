@@ -11,6 +11,8 @@
 //   · AS-IS 조직도의 [조직 팝업] · [조직 멀티 팝업] · [조직 코드 팝업]은 코드 주석상 '테스트용'(다른 화면에서 쓰는 조직 검색 팝업 부품 시험) → 옮기지 않음
 // [2026.12.03 남주] 현업 요청: 등록 다시 넣음(무조건 가상 조직) · HR 조직은 가상 여부 포함 수정 불가 · 직접 만든 조직은 폐쇄돼도 수정 · 삭제는 '삭제됨'으로 남김 · '종료' → '폐쇄'
 //   (아래 aogRows 위 주석 참고. 위 12.02 의 '등록 · 삭제 없앰 · 가상 여부만 바꿈'은 이것으로 바뀜)
+// [2026.12.07 남주] UX 점검 — 표에서 '실제 조직 코드' 칸 뺌(상세 팝업 · 등록 / 수정 팝업에는 그대로, 1280px 화면에 표가 다 들어가게) ·
+//   [＋ 하위]를 '하위 조직' 칸에서 맨 오른쪽 칸으로 옮기고 가벼운 글자 버튼 [＋ 하위 등록]으로 · 코드 13px · 건수 · 안내 · 영문명 · 날짜 글자 진하게(대비 4.5:1 이상)
 // admin-asis.js 는 고치지 않고 AAS_RENDER.org · sgna 를 덮음. 메뉴 묶음(admin-menu-group.js)에서 SG&A 탭은 뺌(옛 주소 #sgna → 조직도)
 
 // ── 데이터 합치기(한 번) ──
@@ -109,21 +111,21 @@ function aogHtml() {
     rows = rows.filter(function (r) { return keepV[r.o.id]; });
   }
   var nV = base.filter(function (r) { return r.o.img; }).length;
-  var cols = ['조직명', '하위 조직', '상태', 'CC조직 코드', '실제 조직 코드', '조직 약어 명', '조직 영문 명', '조직 유형', '조직 시작 일자', '조직 종료 일자'];
+  var cols = ['조직명', '상태', 'CC조직 코드', '조직 약어 명', '조직 영문 명', '조직 유형', '조직 시작 일자', '조직 종료 일자', ''];   // 마지막 = [＋ 하위 등록] 칸(제목 없음)
   var body = rows.length ? rows.map(function (r) {
     var o = r.o, kid = hasKid[o.id], open = w ? true : !aasSgnaFold[o.id];
     var cls = (aogEnded(o) ? 'aas-ended' : '') + ((w && !hit[o.id]) || (aogOnlyV && !o.img) ? ' aorg-dim' : '');
     var forever = !o.end || o.end === AAS_SGNA_FOREVER;
     var tip = aogOwn(o) ? (aogState(o) === 'del' ? '삭제된 조직 — 눌러서 보기 · 되살리기' : '직접 만든 가상 조직 — 눌러서 수정') : 'HR 조직 — 눌러서 상세 보기(수정 불가)';
     var nm = '<a class="asg-link' + (kid ? ' aorg-nm-p' : '') + '" onclick="aogOpen(' + o.id + ')" title="' + tip + '">' + aogMark(o.name, w) + '</a>' + aogVirtualTag(o);
-    var addKid = aogState(o) === 'on' ? '<button class="adm-btn sm asg-kid" onclick="aogForm(\'child\',' + o.id + ')" title="' + aogE(o.name) + ' 아래에 하위 가상 조직 등록">＋ 하위</button>' : '';
+    var addKid = aogState(o) === 'on' ? '<button class="aog-kid" onclick="aogForm(\'child\',' + o.id + ')" title="' + aogE(o.name) + ' 아래에 하위 가상 조직 등록">＋ 하위 등록</button>' : '';
     return '<tr class="' + cls + '">' + aogTreeCell(r, kid, open, w, 'aasSgnaToggle', nm)
-      + '<td class="asg-c">' + addKid + '</td>'
       + '<td class="asg-c">' + aogPill(o) + '</td>'
-      + '<td class="adm-code">' + aogMark(o.cc, w) + '</td><td class="adm-code">' + aogMark(o.real, w) + '</td>'
+      + '<td class="adm-code">' + aogMark(o.cc, w) + '</td>'
       + '<td>' + aogMark(o.abbr, w) + '</td><td class="adm-muted">' + aogMark(o.eng, w) + '</td>'
       + '<td>' + (o.type ? aogE(o.type) : '<span class="adm-muted">-</span>') + '</td>'
-      + '<td class="adm-muted">' + aogE(o.start) + '</td><td class="adm-muted">' + (forever ? '계속' : aogE(o.end)) + '</td></tr>';
+      + '<td class="adm-muted">' + aogE(o.start) + '</td><td class="adm-muted">' + (forever ? '계속' : aogE(o.end)) + '</td>'
+      + '<td class="aog-kid-c">' + addKid + '</td></tr>';
   }).join('') : aasEmpty(cols.length, '조건에 맞는 조직이 없습니다.');
   var d = aasDraftOf('org');
   var search = '<div class="aas-searchbox"><div class="aas-sf"><label>조직</label>'
@@ -138,11 +140,11 @@ function aogHtml() {
     + '<span class="aas-sp"></span>'
     + '<button class="adm-btn" onclick="aogOverview()">한눈에 보기</button>'
     + '<button class="adm-btn pri" onclick="aogForm(\'top\')">＋ 최상위 조직 등록</button></div>';
-  return search + bar
-    + '<div class="aas-scroll"><table class="adm-table aas-table aas-nowrap asg-table"><thead><tr>' + cols.map(function (c, n) { return '<th' + (n === 1 || n === 2 ? ' class="asg-c"' : '') + '>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
+  return '<div class="aog-wrap">' + search + bar
+    + '<div class="aas-scroll"><table class="adm-table aas-table aas-nowrap asg-table"><thead><tr>' + cols.map(function (c, n) { return '<th' + (n === 1 ? ' class="asg-c"' : '') + '>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
     + '<div class="adm-note">※ HR 에서 받은 조직은 <b>조회만</b> 됩니다(가상 조직이어도 같고, 가상 조직 여부도 바꿀 수 없음). 수정 · 삭제는 여기서 직접 만든 조직만 됩니다.<br>'
-    + '※ [＋ 최상위 조직 등록] · [＋ 하위]로 등록하는 조직은 모두 <span class="aog-tag">가상</span> 조직이 됩니다. 직접 만든 조직은 종료 일자가 지나 폐쇄되어도 고칠 수 있습니다.<br>'
-    + '※ 삭제한 조직은 기록을 남기려고 실제로 지우지 않고 <b>삭제됨</b>으로 남깁니다. [폐쇄 · 삭제된 조직 보기]를 켜면 보입니다.</div>';
+    + '※ [＋ 최상위 조직 등록] · [＋ 하위 등록]으로 등록하는 조직은 모두 <span class="aog-tag">가상</span> 조직이 됩니다. 직접 만든 조직은 종료 일자가 지나 폐쇄되어도 고칠 수 있습니다.<br>'
+    + '※ 삭제한 조직은 기록을 남기려고 실제로 지우지 않고 <b>삭제됨</b>으로 남깁니다. [폐쇄 · 삭제된 조직 보기]를 켜면 보입니다.</div></div>';
 }
 function aogToggleV() { aogOnlyV = !aogOnlyV; asiteRender(); }
 function aogOpen(id) { var o = aasSgnaById(id); if (!o) return; if (aogOwn(o)) aogForm('edit', id); else aogDetail(id); }
@@ -302,6 +304,12 @@ function aogOvRender() {
     + '.aog-v{margin-top:14px;padding:12px 14px;border:1px solid #fde68a;background:#fffbeb;border-radius:10px;display:flex;flex-direction:column;gap:4px;font-size:13px}'
     + '.aog-v-l{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}.aog-v-l input{width:17px;height:17px}'
     + '.aog-ov{width:1000px;max-width:96vw}.aog-ov-top{display:flex;align-items:center;gap:6px;padding:12px 20px 0}.aog-ov-top .adm-search{width:280px}'
+    // [2026.12.07 UX 점검] 표 글자 진하게 · 코드 13px — 공유 .adm-muted · .adm-code · .adm-note 는 고치지 않고 .aog-wrap 안에서만
+    + '.aog-wrap .asg-table td.adm-code{font-size:13px;color:#334155}.aog-wrap .asg-table td.adm-muted,.aog-wrap .aas-cnt .adm-muted,.aog-wrap .asg-chk .adm-muted{color:#475569}.aog-wrap .asg-table td.adm-muted{font-size:12.5px}'
+    + '.aog-wrap .adm-note{color:#475569}.aog-wrap .adm-note b{color:#1e293b}.aog-wrap .aorg-dim td{color:#94a3b8}'
+    // [＋ 하위 등록] = 맨 오른쪽, 가벼운 글자 버튼(줄마다 굵은 버튼이 늘어서지 않게)
+    + '.aog-kid-c{text-align:right!important;white-space:nowrap}.aog-kid{border:0;background:none;font-family:inherit;font-size:12.5px;font-weight:600;color:#1d4ed8;padding:2px 4px;border-radius:6px;cursor:pointer}.aog-wrap .asg-table td.aog-kid-c{padding-left:2px;padding-right:4px}'
+    + '.aog-kid:hover{background:#eff6ff;text-decoration:underline}.aog-kid:focus-visible{outline:2px solid #2563eb;outline-offset:1px}'
     + '.aog-ov-cnt{font-size:12.5px;margin-right:6px}.aog-ov-grid{padding:10px 20px 4px;max-height:62vh;overflow:auto}';
   document.head.appendChild(st);
 })();
