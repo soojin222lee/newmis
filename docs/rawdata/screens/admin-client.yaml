@@ -3,6 +3,7 @@
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
 # [2026.11.30 남주] 조회 조건 통일 — 라디오 + 검색어 1칸 → 조건마다 칸 따로(여러 칸 = 모두 맞는 것), [조회]/Enter 로 적용 (public/js/admin-asis-search.js)
 # [2026.11.30 남주] 목록 주소 칸 추가 · 상세를 오른쪽 칸 → 팝업으로 (public/js/admin-asis-bp.js)
+# [2026.12.07 남주] UX 점검 반영 — 주소 · 건수 설명 · 안내 · 코드 글자 진하고 크게(대비 4.5:1 이상) · 상세 팝업 항목 순서를 협력사와 같은 묶음으로 · 코드 · ID 도 같은 글자 크기
 # [2026.12.03 남주] 2차 — AS-IS 화면 · 백엔드(base-biz-basis) · 배치(base-batch) 비교 후 고침: 전용 화면(abpClientHtml) · 페이지 나누기 · 회사명 가나다순 ·
 #   '사업자등록번호 · ERP코드' 칸 · 사업자번호 없으면 ERP코드 표시 · 상세 ID 3개 따로 · 상세주소 · 최종 수정일. asis_diff 의 '행추가 · 저장 방식' 설명은 틀려서 고침(AS-IS 도 조회 전용)
 
@@ -54,8 +55,8 @@ elements:
       front: { handler: "abpClOpen(고객사ID)", file: "admin-asis-bp.js:abpClOpen", logic: "그 고객사 상세 팝업을 엶" }, backend: "GET /clientsCompanies/{id}", result: "상세 팝업" }
   - { id: pgn-client, label: "페이지 이동 (« ‹ 쪽 번호 › »)", type: button, crud: R, area: "표 아래", event: onclick,
       front: { handler: "abpClGo(쪽)", file: "admin-asis-batch.js:apbPager", logic: "한 쪽보다 많을 때만 보임" }, backend: "GET …/searchClientsCompanies?page=", result: "그 쪽 목록" }
-  - { id: pop-client-detail, label: "고객사 상세 정보 팝업 (회사명 · 대표자 · 고객사ID · ERP코드 · 코드 · 신용등급 · 사업자등록번호 · 공공구분 · 업태 · 업종 · 관계사여부 · 여신금액 · 주소 · 상세주소 · 우편번호 · 최종 수정일)", type: modal, crud: R, area: "팝업", event: none,
-      front: { handler: "abpClOpen(고객사ID)", file: "admin-asis-bp.js:abpClOpen", logic: "16개 항목 읽기 전용. 고객사ID 에 'MIS 내부 번호', 코드에 '목록의 코드', 최종 수정일에 'ERP에서 받은 때' 안내. 사업자등록번호가 없으면 '없음 — 목록에서는 ERP코드로 보여 줌'. 여신금액 쉼표 + 원. 아래에 'ERP 고객 마스터에서 매일 받는 정보라 여기서 바꿀 수 없습니다.'" }, backend: "GET /clientsCompanies/{id}", result: "상세 정보" }
+  - { id: pop-client-detail, label: "고객사 상세 정보 팝업 (회사명 · 대표자 · 고객사ID · ERP코드 · 코드 · 공공구분 · 사업자등록번호 · 신용등급 · 업태 · 업종 · 관계사여부 · 여신금액 · 주소 · 상세주소 · 우편번호 · 최종 수정일)", type: modal, crud: R, area: "팝업", event: none,
+      front: { handler: "abpClOpen(고객사ID)", file: "admin-asis-bp.js:abpClOpen", logic: "16개 항목 읽기 전용(공통 팝업 abpPopup). 항목 순서는 협력사와 같은 묶음 — 회사명 · 대표자 → 코드 · ID → 사업자등록번호 · 신용등급 → 업태 · 업종 → 관계사 등 → 주소 → 우편번호 · 최종 수정일. 코드 · ID 도 다른 값과 같은 글자 크기. 칸 이름 아래 설명은 없음(12/07 뺌). 사업자등록번호가 없으면 '없음 — 목록에서는 ERP코드로 보여 줌'. 여신금액 쉼표 + 원. 아래에 'ERP 고객 마스터에서 매일 받는 정보라 여기서 바꿀 수 없습니다.'" }, backend: "GET /clientsCompanies/{id}", result: "상세 정보" }
   - { id: btn-client-detail-close, label: "닫기", type: button, crud: N, area: "상세 팝업 아래", event: onclick,
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "상세 팝업 닫기" }, backend: null, result: "목록으로" }
   - { id: btn-client-detail-x, label: "팝업 닫기 (✕)", type: button, crud: N, area: "상세 팝업 머리", event: onclick,

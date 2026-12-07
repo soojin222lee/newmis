@@ -39,6 +39,7 @@ function abpRelText(v) { return v === 'Y' ? '예' : v === 'N' ? '아니오' : v;
       { k: 'brn', label: '사업자등록번호' }, { k: 'type', label: '업종' }, { k: 'cond', label: '업태' },
       { k: 'rel', label: '관계사여부', fmt: abpRelCell }, { k: 'addr', label: '주소', muted: true }];
     // 상세: AS-IS 15개 − 업종 대 · 중 · 소분류코드 + 상세주소 · 거래 가능 여부 · 사업 종료 여부 · 최종 수정일 = 16개 [2026.12.03]
+    //   [2026.12.07] 실제 팝업은 abpPtOpen(항목 순서를 고객사와 같은 묶음으로) — 아래 p.detail 은 항목 목록 참고용
     //   업종 대/중/소분류코드는 AS-IS 에서도 늘 빈칸(백엔드에 그 칸이 없음)이고 코드만으로는 뜻을 알기 어려워 뺌 — 업종명으로 충분
     p.detail = p.detail.filter(function (d) { return ['l1', 'l2', 'l3'].indexOf(d[1]) < 0; })
       .map(function (d) { return d[1] === 'rel' ? ['관계사여부', 'rel', abpRelText] : d; });
@@ -75,20 +76,24 @@ var abpPickBefore = aasPick;
 aasPick = function (key, i) {
   if (!ABP_KEYS[key]) return abpPickBefore(key, i);
   aasSel[key] = null;
-  if (i != null) abpDetail(key, i);
+  if (i == null) return;
+  if (key === 'partner') abpPtOpen(i);
 };
-function abpDetail(key, i) {
-  var sc = AAS_SC[key], r = AAS[key] && AAS[key][i];
-  if (!sc || !r) return;
-  var dl = sc.detail.map(function (d) {
-    var v = r[d[1]]; v = d[2] ? d[2](v) : v;
-    return '<div class="aas-dt">' + d[0] + '</div><div class="aas-dd">' + (v == null || v === '' ? '<span class="adm-muted">-</span>' : aasE(v)) + '</div>';
+
+// ── 상세 팝업 공통 [2026.12.07 UX 점검] ──
+//   두 탭 항목 순서를 같은 묶음으로: 회사명 · 대표자 → (협력사: 거래 상태) → 코드 → 사업자등록번호 · 신용등급 → 업태 · 업종 → 관계사 등 → 주소 → 우편번호 · 최종 수정일
+//   코드 · ID 도 다른 값과 같은 글자 크기(예전엔 작은 고정폭 글자). 설명 · 안내 글자는 대비 4.5:1 이상 색으로(.abp-pop)
+//   items: [이름, 값 HTML, (안 씀), 한 줄 전체]   [2026.12.07] 칸 이름 아래 작은 설명(MIS 내부 번호 · 목록의 코드 · ~에서 받은 때)은 뺌 — 요청
+function abpPopup(title, items, foot) {
+  var dl = items.map(function (d) {
+    return '<div class="aas-dt">' + d[0] + '</div><div class="aas-dd"' + (d[3] ? ' style="grid-column:span 3"' : '') + '>' + d[1] + '</div>';
   }).join('');
-  admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>' + sc.noun + ' 상세 정보 — ' + aasE(r.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+  admModal('<div class="adm-modal wide abp-pop"><div class="adm-modal-head"><b>' + title + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="aas-dl aas-dl-pop abp-dl">' + dl + '</div>'
-    + '<div class="adm-modal-foot"><span class="adm-muted" style="margin-right:auto">' + (key === 'client' ? 'ERP 고객 마스터' : '구매 협력사 마스터') + '에서 받은 정보라 여기서 바꿀 수 없습니다.</span>'
+    + '<div class="adm-modal-foot"><span class="adm-muted" style="margin-right:auto">' + foot + '</span>'
     + '<button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
 }
+function abpVal(x) { return x == null || x === '' ? '<span class="adm-muted">-</span>' : aasE(x); }
 
 (function abpStyle() {
   if (document.getElementById('abp-style')) return;
@@ -156,62 +161,119 @@ function abpClMatch(r) {
 // 정렬: 회사명 가나다순, 같은 이름이면 고객사ID 작은 것(먼저 등록된 것) 먼저 = sort=companyName,asc&sort=id,asc [2026.12.03]
 function abpClRows() { return ABP_CLIENTS.filter(abpClMatch).sort(function (a, b) { return a.name.localeCompare(b.name, 'ko') || (a.id - b.id); }); }
 function abpClBrnCell(r) { return r.brn ? aasE(r.brn) : aasE(r.erp) + ' <span class="abp-erp" title="사업자등록번호가 없어 ERP코드를 보여 줍니다">ERP코드</span>'; }
+// ── 목록 공통 (고객사 · 협력사) [2026.12.07 UX 점검] ──
+//   · 협력사도 고객사와 같게: 페이지 나누기(20 · 50 · 100개씩) · 사업자등록번호 하이픈 무시 · '회사명 가나다순' 표시
+//   · 주소 · 건수 설명 · 안내 · 코드 글자를 진하게 · 크게(.abp-wrap) — 예전 연회색 11.5px 는 대비 2.56:1 로 기준(4.5:1) 미달
+//   · 공유 스타일(admin.html 의 .adm-muted · .adm-code · .adm-note)은 고치지 않고 이 화면 안에서만 덮음
+function abpSizeSel(fn, size) {
+  return '<label class="abd-size"><select onchange="' + fn + '(this.value)">' + ABP_CL_SIZES.map(function (n) { return '<option value="' + n + '"' + (n === size ? ' selected' : '') + '>' + n + '개씩 보기</option>'; }).join('') + '</select></label>';
+}
+function abpListHtml(key, o) {   // o: { all, rows, st, heads, row(r, no), go, sizeFn, note }
+  var size = o.st.size, last = Math.max(1, Math.ceil(o.rows.length / size)); if (o.st.page > last) o.st.page = last;
+  var p = o.st.page, from = (p - 1) * size, slice = o.rows.slice(from, from + size);
+  var body = slice.length ? slice.map(function (r, n) { return o.row(r, from + n + 1); }).join('') : aasEmpty(o.heads.length + 1);
+  var bar = '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + o.rows.length + '</b>건 <span class="adm-muted">/ 총 ' + o.all + '건 · 회사명 가나다순</span></span><span class="aas-sp"></span>' + abpSizeSel(o.sizeFn, size) + '</div>';
+  return '<div class="abp-wrap">' + aasSearchHtml(key) + bar
+    + '<table class="adm-table aas-table"><thead><tr><th class="num">No</th>' + o.heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>'
+    + (typeof apbPager === 'function' ? apbPager(o.go, p, last) : '')
+    + '<div class="adm-note">' + o.note + '</div></div>';
+}
+function abpAddrCell(v) { return '<span class="abp-addr">' + aasE(v || '') + '</span>'; }
+
 function abpClientHtml() {
-  var all = ABP_CLIENTS, rows = abpClRows(), size = ABP_CL.size;
-  var last = Math.max(1, Math.ceil(rows.length / size)); if (ABP_CL.page > last) ABP_CL.page = last;
-  var p = ABP_CL.page, from = (p - 1) * size, slice = rows.slice(from, from + size);
-  var heads = ['코드', '회사명', '대표자', '신용등급', '사업자등록번호', '업종', '업태', '관계사여부', '주소', '공공구분'];
-  var body = slice.length ? slice.map(function (r, n) {
-    return '<tr onclick="abpClOpen(' + r.id + ')" style="cursor:pointer"><td class="num adm-muted">' + (from + n + 1) + '</td>'
-      + '<td><span class="adm-code">' + aasE(r.code) + '</span></td><td>' + abpNameCell(r.name) + '</td><td>' + aasE(r.ceo) + '</td><td>' + aasE(r.credit) + '</td>'
-      + '<td style="white-space:nowrap">' + abpClBrnCell(r) + '</td><td>' + aasE(r.type) + '</td><td>' + aasE(r.cond) + '</td><td>' + abpRelCell(r.rel) + '</td>'
-      + '<td><span class="adm-muted">' + aasE(r.addr) + '</span></td><td>' + (r.pub ? '<span class="adm-tag">' + aasE(r.pub) + '</span>' : '') + '</td></tr>';
-  }).join('') : aasEmpty(heads.length + 1);
-  var sizeSel = '<label class="abd-size"><select onchange="abpClSize(this.value)">' + ABP_CL_SIZES.map(function (n) { return '<option value="' + n + '"' + (n === size ? ' selected' : '') + '>' + n + '개씩 보기</option>'; }).join('') + '</select></label>';
-  var bar = '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건 · 회사명 가나다순</span></span><span class="aas-sp"></span>' + sizeSel + '</div>';
-  return aasSearchHtml('client') + bar
-    + '<table class="adm-table aas-table"><thead><tr><th class="num">No</th>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>'
-    + (typeof apbPager === 'function' ? apbPager('abpClGo', p, last) : '')
-    + '<div class="adm-note">※ ERP 고객 마스터를 매일 받아 조회만 합니다. 사업자등록번호가 없는 고객사(해외 등)는 ERP코드를 보여 줍니다. 줄을 누르면 상세 정보가 팝업으로 열립니다.</div>';
+  return abpListHtml('client', {
+    all: ABP_CLIENTS.length, rows: abpClRows(), st: ABP_CL, go: 'abpClGo', sizeFn: 'abpClSize',
+    heads: ['코드', '회사명', '대표자', '신용등급', '사업자등록번호', '업종', '업태', '관계사여부', '주소', '공공구분'],
+    row: function (r, no) {
+      return '<tr onclick="abpClOpen(' + r.id + ')" style="cursor:pointer"><td class="num adm-muted">' + no + '</td>'
+        + '<td><span class="adm-code">' + aasE(r.code) + '</span></td><td>' + abpNameCell(r.name) + '</td><td>' + aasE(r.ceo) + '</td><td>' + aasE(r.credit) + '</td>'
+        + '<td style="white-space:nowrap">' + abpClBrnCell(r) + '</td><td>' + aasE(r.type) + '</td><td>' + aasE(r.cond) + '</td><td>' + abpRelCell(r.rel) + '</td>'
+        + '<td>' + abpAddrCell(r.addr) + '</td><td>' + (r.pub ? '<span class="adm-tag">' + aasE(r.pub) + '</span>' : '') + '</td></tr>';
+    },
+    note: '※ ERP 고객 마스터를 매일 받아 조회만 합니다. 사업자등록번호가 없는 고객사(해외 등)는 ERP코드를 보여 줍니다. 줄을 누르면 상세 정보가 팝업으로 열립니다.',
+  });
 }
 function abpClGo(n) { ABP_CL.page = Number(n) || 1; asiteRender(); }
 function abpClSize(v) { ABP_CL.size = Number(v) || 20; ABP_CL.page = 1; asiteRender(); }
+
+// ── [협력사] 목록 — 고객사와 같은 방식 [2026.12.07] (예전: admin-asis.js 공통 표 aasStdHtml — 페이지 없음 · 하이픈 넣어야만 찾음) ──
+var ABP_PT = { page: 1, size: 20 };
+function abpPtMatch(r) {
+  var q = aasApplied.partner; if (!q) return true;
+  var lc = function (s) { return String(s == null ? '' : s).toLowerCase(); };
+  var n = (q.name || '').trim(), b = (q.brn || '').trim().replace(/-/g, ''), t = (q.type || '').trim();
+  if (n && lc(r.name).indexOf(lc(n)) < 0) return false;
+  if (b && String(r.brn || '').replace(/-/g, '').indexOf(b) < 0) return false;   // 하이픈 있든 없든 찾음 (TO-BE: 하이픈 빼고 보냄)
+  if (t && lc(r.type).indexOf(lc(t)) < 0) return false;
+  return true;
+}
+function abpPtRows() {   // AAS.partner 는 위에서 회사명 가나다순으로 정렬해 둠. 팝업은 AAS.partner 의 자리(i)로 엶
+  return (AAS.partner || []).map(function (r, i) { return { r: r, i: i }; }).filter(function (x) { return abpPtMatch(x.r); });
+}
+function abpPartnerHtml() {
+  return abpListHtml('partner', {
+    all: (AAS.partner || []).length, rows: abpPtRows(), st: ABP_PT, go: 'abpPtGo', sizeFn: 'abpPtSize',
+    heads: ['코드', '회사명', '대표자', '사업자등록번호', '업종', '업태', '관계사여부', '주소'],
+    row: function (x, no) {
+      var r = x.r;
+      return '<tr onclick="aasPick(\'partner\',' + x.i + ')" style="cursor:pointer"><td class="num adm-muted">' + no + '</td>'
+        + '<td><span class="adm-code">' + aasE(r.code) + '</span></td><td>' + abpPtNameCell(r.name, r) + '</td><td>' + aasE(r.ceo) + '</td>'
+        + '<td style="white-space:nowrap">' + aasE(r.brn) + '</td><td>' + aasE(r.type) + '</td><td>' + aasE(r.cond) + '</td><td>' + abpRelCell(r.rel) + '</td>'
+        + '<td>' + abpAddrCell(r.addr) + '</td></tr>';
+    },
+    note: AAS_SC.partner.note,
+  });
+}
+function abpPtGo(n) { ABP_PT.page = Number(n) || 1; asiteRender(); }
+function abpPtSize(v) { ABP_PT.size = Number(v) || 20; ABP_PT.page = 1; asiteRender(); }
+// 협력사 상세 — 거래 상태를 위로(목록과 같은 '거래 불가' · '사업 종료' 표시)
+function abpPtOpen(i) {
+  var r = AAS.partner && AAS.partner[i];
+  if (!r) return;
+  var trade = r.trade === 'N' ? '아니오 <span class="abp-stop">거래 불가</span>' : abpVal(abpYesNo(r.trade));
+  var ended = r.ended === 'Y' ? '예 <span class="abp-end">사업 종료</span>' : abpVal(abpYesNo(r.ended));
+  abpPopup('협력사 상세 정보 — ' + aasE(r.name), [
+    ['회사명', abpVal(r.name)], ['대표자', abpVal(r.ceo)],
+    ['거래 가능 여부', trade], ['사업 종료 여부', ended],
+    ['협력사코드', abpVal(r.code)], ['회사명약어', abpVal(r.abbr)],
+    ['사업자등록번호', abpVal(r.brn)], ['신용등급', abpVal(r.credit)],
+    ['업태', abpVal(r.cond)], ['업종', abpVal(r.type)],
+    ['관계사여부', abpVal(abpRelText(r.rel))], ['URL', abpVal(r.url)],
+    ['주소', abpVal(r.addr), '', true], ['상세주소', abpVal(r.addrDtl), '', true],
+    ['우편번호', abpVal(r.zip)], ['최종 수정일', abpVal(r.upd)],
+  ], '구매 협력사 마스터에서 받은 정보라 여기서 바꿀 수 없습니다.');
+}
+
 // 조회 · 초기화하면 1쪽부터
 var abpSearchBefore = aasSearch, abpResetBefore = aasReset;
-aasSearch = function (key) { if (key === 'client') ABP_CL.page = 1; return abpSearchBefore(key); };
-aasReset = function (key) { if (key === 'client') ABP_CL.page = 1; return abpResetBefore(key); };
+aasSearch = function (key) { if (key === 'client') ABP_CL.page = 1; if (key === 'partner') ABP_PT.page = 1; return abpSearchBefore(key); };
+aasReset = function (key) { if (key === 'client') ABP_CL.page = 1; if (key === 'partner') ABP_PT.page = 1; return abpResetBefore(key); };
 function abpClOpen(id) {
   var r = ABP_CLIENTS.find(function (x) { return x.id === id; });
   if (!r) return;
-  var dash = '<span class="adm-muted">-</span>';
-  var v = function (x) { return x == null || x === '' ? dash : aasE(x); };
-  var items = [
-    ['회사명', v(r.name)], ['대표자', v(r.ceo)],
-    ['고객사ID', '<span class="adm-code">' + aasE(r.id) + '</span>', 'MIS 내부 번호'], ['ERP코드', '<span class="adm-code">' + v(r.erp) + '</span>'],
-    ['코드', '<span class="adm-code">' + v(r.code) + '</span>', '목록의 코드'], ['신용등급', v(r.credit)],
-    ['사업자등록번호', r.brn ? aasE(r.brn) : '<span class="adm-muted">없음 — 목록에서는 ERP코드로 보여 줌</span>'], ['공공구분', v(r.pub)],
-    ['업태', v(r.cond)], ['업종', v(r.type)],
-    ['관계사여부', v(abpRelText(r.rel))], ['여신금액', aasMoney(r.limit) + '원'],
-    ['주소', v(r.addr), '', true], ['상세주소', v(r.addrDtl), '', true],
-    ['우편번호', v(r.zip)], ['최종 수정일', v(r.upd), 'ERP에서 받은 때'],
-  ];
-  var dl = items.map(function (d) {
-    return '<div class="aas-dt">' + d[0] + (d[2] ? '<small class="abp-hint">' + d[2] + '</small>' : '') + '</div><div class="aas-dd"' + (d[3] ? ' style="grid-column:span 3"' : '') + '>' + d[1] + '</div>';
-  }).join('');
-  admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>고객사 상세 정보 — ' + aasE(r.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aas-dl aas-dl-pop abp-dl">' + dl + '</div>'
-    + '<div class="adm-modal-foot"><span class="adm-muted" style="margin-right:auto">ERP 고객 마스터에서 매일 받는 정보라 여기서 바꿀 수 없습니다.</span>'
-    + '<button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
+  abpPopup('고객사 상세 정보 — ' + aasE(r.name), [
+    ['회사명', abpVal(r.name)], ['대표자', abpVal(r.ceo)],
+    ['고객사ID', abpVal(r.id)], ['ERP코드', abpVal(r.erp)],
+    ['코드', abpVal(r.code)], ['공공구분', abpVal(r.pub)],
+    ['사업자등록번호', r.brn ? aasE(r.brn) : '<span class="adm-muted">없음 — 목록에서는 ERP코드로 보여 줌</span>'], ['신용등급', abpVal(r.credit)],
+    ['업태', abpVal(r.cond)], ['업종', abpVal(r.type)],
+    ['관계사여부', abpVal(abpRelText(r.rel))], ['여신금액', aasMoney(r.limit) + '원'],
+    ['주소', abpVal(r.addr), '', true], ['상세주소', abpVal(r.addrDtl), '', true],
+    ['우편번호', abpVal(r.zip)], ['최종 수정일', abpVal(r.upd)],
+  ], 'ERP 고객 마스터에서 매일 받는 정보라 여기서 바꿀 수 없습니다.');
 }
-if (typeof AAS_RENDER !== 'undefined') AAS_RENDER.client = abpClientHtml;
+if (typeof AAS_RENDER !== 'undefined') { AAS_RENDER.client = abpClientHtml; AAS_RENDER.partner = abpPartnerHtml; }
 (function abpClStyle() {
   if (document.getElementById('abp-cl-style')) return;
   var s = document.createElement('style');
   s.id = 'abp-cl-style';
-  s.textContent = '.abp-erp{display:inline-block;margin-left:4px;padding:0 6px;border-radius:4px;background:#f1f5f9;border:1px solid #e2e8f0;color:#64748b;font-size:11.5px;font-weight:600}'
-    + '.abp-hint{display:block;color:#94a3b8;font-size:11.5px;font-weight:400;margin-top:1px}'
-    + '.abp-stop,.abp-end{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}'
-    + '.abp-stop{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}.abp-end{background:#f1f5f9;border:1px solid #cbd5e1;color:#475569}';
+  // 색: #475569(대비 7.6:1) · #64748b(4.8:1) — 모두 흰 바탕 4.5:1 이상
+  s.textContent = '.abp-erp{display:inline-block;margin-left:4px;padding:0 6px;border-radius:4px;background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;font-size:12px;font-weight:600}'
+    + '.abp-stop,.abp-end{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}'
+    + '.abp-stop{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}.abp-end{background:#f1f5f9;border:1px solid #cbd5e1;color:#475569}'
+    + '.abp-wrap .adm-muted{color:#475569;font-size:12.5px}.abp-wrap .adm-code{font-size:13px;color:#334155}'
+    + '.abp-wrap .abp-addr{color:#475569;font-size:13px}.abp-wrap .adm-note{color:#475569}'
+    + '.abp-pop .adm-muted{color:#64748b;font-size:12.5px}';
   document.head.appendChild(s);
 })();
 
@@ -254,7 +316,7 @@ function afxDow(d) { var t = new Date(d + 'T00:00:00'); return isNaN(t) ? '' : '
   sc.note = '※ ERP 에서 매일 자동으로 받는 매매기준율을 조회만 합니다(등록 · 수정 · 삭제 없음).<br>※ 매매기준율은 외화 포함 계약 · 경비 환산에 사용됩니다.';
   if (typeof ADMIN_SECTIONS !== 'undefined') {
     var sec = ADMIN_SECTIONS.find(function (s) { return s.key === 'fx'; });
-    if (sec) sec.desc = '기간 · 통화를 골라 매매기준율을 봅니다. 처음 열면 가장 최근 고시일 하루치입니다.';
+    if (sec) sec.desc = '기준일을 골라 그날의 매매기준율을 봅니다. 처음 열면 가장 최근 고시일입니다.';
   }
 })();
 
