@@ -2,6 +2,7 @@
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
 # [2026.12.01 남주] AS-IS 맞춤(사용여부 칸 · 등록자 자동 · 엑셀 칸 사번 · 성명 · IP · 중복 검사) + 목록 [수정]에서 그 자리 고침 · 운영모드 상태 표시 · 전환 영향 요약 (public/js/admin-asis-ip.js)
+# [2026.12.07 남주] 운영모드 줄(상태 · [운영모드 전환] · [운영모드 해제]) 잠깐 숨김 — admin-asis-ip.js AIP_MODE_HIDE = true. 표 아래 안내 · 탭 설명 · 권한 관리 묶음 설명에서도 운영모드 말을 뺌(aipHtml · aipInstall). 아래 운영모드 요소 · FR-IPC-07 은 다시 켤 때를 위해 남겨 둠
 
 screen:
   id: s-admin-ip
@@ -23,13 +24,13 @@ screen:
 
 
 elements:
-  - { id: txt-ip-mode-state, label: "운영모드 상태 (지금: 평상시 / ● 운영모드 중 · 전환 시각 · 전환자)", type: text, crud: R, area: "화면 위 운영모드 줄", event: "none",
+  - { id: txt-ip-mode-state, label: "운영모드 상태 (지금: 평상시 / ● 운영모드 중 · 전환 시각 · 전환자)", type: text, crud: R, area: "화면 위 운영모드 줄 (2026.12.07 잠깐 숨김)", event: "none",
       front: { handler: "aipModeBar()", file: "admin-asis-ip.js:aipModeBar", logic: "전환하면 빨간 줄로 바뀌고 [운영모드 전환] 대신 [운영모드 해제]. 상태는 localStorage(budgetai.admin.ipmode.v1)에 남아 새로고침해도 유지" }, backend: null, result: "상태 표시" }
-  - { id: btn-ip-mode-off, label: "운영모드 해제 (운영모드 중일 때)", type: button, crud: N, area: "화면 위 운영모드 줄", event: "onclick",
+  - { id: btn-ip-mode-off, label: "운영모드 해제 (운영모드 중일 때)", type: button, crud: N, area: "화면 위 운영모드 줄 (2026.12.07 잠깐 숨김)", event: "onclick",
       front: { handler: "aipModeOff()", file: "admin-asis-ip.js:aipModeOff", logic: "AS-IS 에 없음(더함). 확인창: '운영모드를 해제하고 평상시로 돌아가시겠습니까?' + 영향(등록 IP 가 아니어도 접속 · 운영 모드 OFF 화면 · 메뉴도 열림)" }, backend: null, result: "확인창" }
   - { id: btn-ip-mode-off-ok, label: "해제 (해제 확인창)", type: button, crud: N, area: "확인창 아래", event: "onclick",
       front: { handler: "aipModeOffDo()", file: "admin-asis-ip.js:aipModeOffDo", logic: "목업 스텁 — 상태만 평상시로, 토스트 '운영모드를 해제했습니다. 평상시로 돌아갑니다.'" }, backend: null, result: "평상시" }
-  - { id: btn-ip-mode, label: "운영모드 전환", type: button, crud: N, area: "화면 위 운영모드 줄", event: "onclick",
+  - { id: btn-ip-mode, label: "운영모드 전환", type: button, crud: N, area: "화면 위 운영모드 줄 (2026.12.07 잠깐 숨김)", event: "onclick",
       front: { handler: "aipMode()", file: "admin-asis-ip.js:aipMode", logic: "1차 확인 — '운영모드 전환 하시겠습니까?' + 영향 요약(사용 중인 등록 IP N개에서만 접속 · 서비스모드 ON 화면 N개만 열림 · 접속된 모든 사용자 로그아웃)" }, backend: null, result: "1차 확인창" }
   - { id: btn-ip-mode-next, label: "전환 (1차 확인창)", type: button, crud: N, area: "확인창 아래", event: "onclick",
       front: { handler: "aipMode2()", file: "admin-asis-ip.js:aipMode2", logic: "2차 확인 — '한번 더 체크 합니다. 정말로 운영모드 전환 하시겠습니까?'(AS-IS 문구)" }, backend: null, result: "2차 확인창" }

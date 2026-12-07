@@ -29,7 +29,10 @@ function aipUsedCnt() { return aipRows().filter(function (r) { return r.used; })
 function aipPageOnCnt() { return ((AAS.page || []).filter(function (p) { return p.mode === 'ON'; })).length; }
 
 // ── 운영모드 ──
+// [2026.12.07] 운영모드 줄 잠깐 뺌 — 다시 보이려면 false 로. 전환 · 해제 함수는 그대로 둠
+var AIP_MODE_HIDE = true;
 function aipModeBar() {
+  if (AIP_MODE_HIDE) return '';
   var on = !!AIP_MODE;
   return '<div class="aas-modebar aip-mode' + (on ? ' on' : '') + '"><span>운영모드(긴급)</span>'
     + (on ? '<span class="aip-state on">● 운영모드 중</span><span class="adm-muted">' + aasE(AIP_MODE.at) + ' 전환 · ' + aipWho(AIP_MODE.by) + '</span>'
@@ -69,7 +72,7 @@ function aipHtml() {
     + '<div class="adm-toolbar aas-bar"><span>검색결과 <b>' + list.length + '건</b> <span class="adm-muted">/ 총 ' + all.length + '건</span></span><span class="aas-sp"></span>'
     + '<button class="adm-btn pri" onclick="aipEditStart()">수정</button></div>'
     + '<table class="adm-table aas-table"><thead><tr><th class="num">No</th><th>등록일</th><th>수정일</th><th>IP 주소</th><th>IP 소유자 사번</th><th>등록자 사번</th><th style="text-align:center">사용여부</th></tr></thead><tbody>' + body + '</tbody></table>'
-    + '<div class="adm-note">※ 운영모드(긴급) 전환 시 사용 중인 등록 IP에서만 접속할 수 있습니다. [수정]을 누르면 그 자리에서 IP 를 추가 · 고치고 [저장]으로 한 번에 반영합니다.<br>'
+    + '<div class="adm-note">' + (AIP_MODE_HIDE ? '' : '※ 운영모드(긴급) 전환 시 사용 중인 등록 IP에서만 접속할 수 있습니다. ') + '[수정]을 누르면 그 자리에서 IP 를 추가 · 고치고 [저장]으로 한 번에 반영합니다.<br>'
     + '※ 등록한 IP 는 지우지 않고 사용여부를 꺼서 정리합니다(AS-IS 와 같음). 등록자는 로그인한 사람으로 자동 입력됩니다.</div>';
 }
 
@@ -234,6 +237,13 @@ function aipMemRender() {
 (function aipInstall() {
   if (typeof AAS_RENDER === 'undefined') return;
   AAS_RENDER.ip = aipHtml;
+  // 운영모드 숨김 중에는 메뉴 소개 문구에서도 운영모드 말을 뺌(admin-asis.js · admin-menu-group.js 는 고치지 않음)
+  if (AIP_MODE_HIDE && typeof ADMIN_SECTIONS !== 'undefined') {
+    var ip = ADMIN_SECTIONS.find(function (x) { return x.key === 'ip'; }); if (ip) ip.desc = '접속을 허용할 IP 를 등록하고 관리합니다.';
+    // 권한 관리 묶음 설명은 뒤에 로드되는 admin-menu-group.js(AMG_GROUPS)에 있음 → 처음 그리기(DOMContentLoaded) 직전에 고침
+    var aipFixPerm = function () { if (typeof AMG_GROUPS === 'undefined') return; var pm = AMG_GROUPS.find(function (x) { return x.key === 'perm'; }); if (pm && pm.desc) pm.desc = pm.desc.replace('운영모드 접속 허용 IP', '접속 허용 IP'); };
+    if (document.readyState === 'loading') document.addEventListener('readystatechange', function () { if (document.readyState === 'interactive') aipFixPerm(); }); else aipFixPerm();
+  }
 })();
 
 (function aipStyle() {
