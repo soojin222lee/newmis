@@ -5,6 +5,8 @@
 # [2026.12.01 남주] 등록 · 저장 정리 — [저장] 없앰(즉시 반영 안내) · [＋ 환율 등록]을 기준일 줄로 · 통화 드롭다운 · 같은 날 같은 통화 덮어쓰기 확인
 # [2026.12.01 남주] 기준일 하나 → 기간(시작일 ~ 종료일) + 통화 — 처음엔 최근 고시일 하루치, 넓히면 통화별 흐름 · 날짜별 묶음(칸 머리 필터 · 날짜 드롭다운 대신)
 # [2026.12.01 남주] 조회 전용으로 — 등록 · 수정 · 삭제 · 줄 클릭 수정 팝업 · 덮어쓰기 확인 모두 뺌(AS-IS 「환율 조회」와 같음, ERP 자동 수신)
+# [2026.12.07 남주] 기간 + 통화 → AS-IS 처럼 기준일 하나로 되돌림(결정 A — 백엔드 새 API 필요 없음, 기간이 넓으면 줄이 끝없이 많아지는 문제도 없어짐) ·
+#   UX 점검 반영: 통화 코드 13px · 요일 · 결과 없음 안내 · '가장 최근 고시일' · 표 아래 안내를 진하게(대비 4.5:1 이상) · 표 최대 너비 760px
 #   목업 데이터(ADM.fx)는 admin.js(수진) — 화면은 public/js/admin-asis-bp.js 에서 덮어씀(admin.js 는 고치지 않음)
 
 screen:
@@ -13,44 +15,46 @@ screen:
   menu_path: "관리자 > 거래처 · 환율 조회 > [환율] 탭"
   route: "/admin.html#bp (옛 주소 #fx 로 와도 이 탭으로 열림)"
   entry: "adminGo('bp') → amgTab('bp','fx') → admSectionBody → amgBody → admSectionBody('fx') (admin-asis-bp.js 데코레이터)"
-  data_source: "ERP 환율 연동 (매매기준율 자동 수신)"
-  asis_source: "base-front src/views/admin/exchange/ExchangeRateManagement.vue"
+  data_source: "ERP 환율 연동 (매매기준율 자동 수신) — 배치가 매일 ERP → BZI_EXRT → BZM_EXRT"
+  asis_source: "base-front src/views/admin/exchange/ExchangeRateManagement.vue · API 문서 docs/api/관리자-환율-API.md"
+  api:
+    latest: "GET /exchangeRates?page=0&size=1&sort=applyDate,desc — 가장 최근 고시일(첫 줄의 applyDate)"
+    list: "GET /exchangeRates/search/findAllByForeignCurrencySort?applyDate=YYYY-MM-DD — 그날 모든 통화, 통화 순서(AS-IS 와 같음, 새 API 없음)"
   source_files:
-    - public/js/admin-asis-bp.js # 환율 탭 화면(admSectionBody 데코레이터) · 기간 · 통화 조회(afxSearch · afxReset) · 필터(admFilteredRows 데코레이터) · 전용 CSS(.afx-*)
+    - public/js/admin-asis-bp.js # 환율 탭 화면(admSectionBody 데코레이터) · 기준일 조회(afxSearch · afxReset · afxDate) · 필터(admFilteredRows 데코레이터) · 전용 CSS(.afx-*)
     - public/js/admin.js        # 목업 데이터(ADM.fx) · 셀 표시(admCell) — 수정하지 않음
     - public/js/admin-menu-group.js # 메뉴 묶음 · 묶음 안 탭(amgTab) · 옛 주소 연결
     - public/admin.html         # admin-asis-bp.js 로드(admin-asis-menu.js 다음)
   purpose: >
-    고른 기간 · 통화의 매매기준율을 조회한다(처음엔 가장 최근 고시일 하루치). 한 통화의 날짜별 흐름도 볼 수 있다. 매매기준율은 외화 포함 계약 · 경비 환산에 쓴다.
-  asis_diff: "AS-IS 는 날짜 하나만 고름 → 기간(시작 ~ 종료) + 통화로 넓힘. 처음 열면 AS-IS 처럼 가장 최근 고시일 하루치. AS-IS 오른쪽 상세 칸은 줄과 같은 값을 다시 보여줄 뿐이라 넣지 않음. 목업에만 있던 출처 칸 뺌. AS-IS 와 같이 조회 전용(예전 목업의 등록 · 수정 · 삭제 · [저장]은 뺌)"
+    고른 기준일의 매매기준율을 통화별로 조회한다(처음엔 가장 최근 고시일). 매매기준율은 외화 포함 계약 · 경비 환산에 쓴다.
+  asis_diff: "AS-IS 와 같이 기준일 하나 + [조회], 통화 고르기 없음, 처음 열면 가장 최근 고시일(12/01 에 넣었던 기간 + 통화는 12/07 되돌림). AS-IS 오른쪽 상세 칸은 줄과 같은 값을 다시 보여줄 뿐이라 넣지 않음. 목업에만 있던 출처 칸 뺌. AS-IS 와 같이 조회 전용. 주말 · 공휴일을 고르면 안내 + [가장 최근 고시일 보기](AS-IS 는 빈 표)"
+  to_confirm:
+    - "환율 칸 이름 — '매매기준율(원)'(지금) / AS-IS 화면 '기준환율(원)'. 값은 같음(DB AVG_EXRT · API leveragePrice)"
 
 elements:
-  - { id: inp-fx-date, label: "기준일 (시작일 ~ 종료일)", type: input, crud: R, area: "조회 조건", event: onchange,
-      front: { handler: "afxSetDraft('from'|'to', 값) · Enter=afxSearch()", file: "admin-asis-bp.js:afxSetDraft", logic: "달력으로 고름. [조회]/Enter 로 적용. 처음 값은 둘 다 가장 최근 고시일(afxLatest). 종료일을 비우면 시작일 하루. 시작일이 더 늦으면 서로 바꾸고 안내" }, backend: null, result: "조회 조건 입력값" }
-  - { id: sel-fx-cur, label: "통화 (전체 · USD · EUR · JPY · CNY)", type: select, crud: R, area: "조회 조건", event: onchange,
-      front: { handler: "afxSetDraft('cur', 값)", file: "admin-asis-bp.js:afxSetDraft", logic: "고른 뒤 [조회]를 눌러야 적용. 기간 + 통화 하나 = 그 통화의 날짜별 흐름(적용일 칸이 생김)" }, backend: null, result: "조회 조건 입력값" }
+  - { id: inp-fx-date, label: "기준일", type: input, crud: R, area: "조회 조건", event: onchange,
+      front: { handler: "afxSetDraft('date', 값) · Enter=afxSearch()", file: "admin-asis-bp.js:afxSetDraft", logic: "달력으로 날짜 하나를 고름. [조회]/Enter 로 적용. 처음 값은 가장 최근 고시일(afxLatest)" }, backend: null, result: "조회 조건 입력값" }
   - { id: txt-fx-latest, label: "가장 최근 고시일 안내", type: text, crud: R, area: "조회 조건", event: none,
-      front: { handler: "afxLatest()", file: "admin-asis-bp.js:afxLatest", logic: "환율 데이터 중 가장 늦은 적용일" }, backend: null, result: "가장 최근 고시일 YYYY-MM-DD" }
+      front: { handler: "afxLatest()", file: "admin-asis-bp.js:afxLatest", logic: "환율 데이터 중 가장 늦은 적용일" }, backend: "GET /exchangeRates?page=0&size=1&sort=applyDate,desc", result: "가장 최근 고시일 YYYY-MM-DD" }
   - { id: btn-fx-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: onclick,
-      front: { handler: "afxReset()", file: "admin-asis-bp.js:afxReset", logic: "기간 · 통화를 비워 가장 최근 고시일 하루치 · 전체 통화로 되돌림" }, backend: null, result: "가장 최근 고시일 환율" }
+      front: { handler: "afxReset()", file: "admin-asis-bp.js:afxReset", logic: "기준일을 비워 가장 최근 고시일로 되돌림" }, backend: null, result: "가장 최근 고시일 환율" }
   - { id: btn-fx-search, label: "조회", type: button, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "afxSearch()", file: "admin-asis-bp.js:afxSearch", logic: "고른 기간 · 통화를 적용해 맞는 줄만, 최근 날짜부터 · 날짜 안에선 통화 순서(admFilteredRows 데코레이터)" }, backend: null, result: "기간 · 통화별 환율" }
-  - { id: txt-fx-day, label: "제목 (하루: OOOO-OO-OO 기준 · 최신 / 기간: 시작 ~ 종료 · 통화)", type: text, crud: R, area: "표 위 제목 줄", event: none,
-      front: { handler: "admSectionBody('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "하루면 그 날짜(가장 최근 고시일이면 '최신'), 기간이면 시작 ~ 종료와 고른 통화" }, backend: null, result: "제목" }
-  - { id: txt-fx-count, label: "N개 통화 / N일 · N건", type: text, crud: R, area: "표 위 제목 줄", event: none,
-      front: { handler: "admFilteredRows('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "하루면 통화 수, 기간이면 고시일 수 · 줄 수" }, backend: null, result: "건수" }
-  - { id: grid-fx, label: "환율 표 ([적용일] · 통화 · 통화명 · 매매기준율(원))", type: grid, crud: R, area: "본문 표", event: none,
-      front: { handler: "admSectionBody('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "하루: 적용일 칸 없음 / 기간 + 통화 전체: 날짜마다 묶음 줄(날짜 · 요일 · 최신) / 기간 + 통화 하나: 적용일(요일) 칸. 매매기준율은 소수 둘째 자리까지. 출처 칸 · 줄마다 [수정][삭제] 칸은 뺌(조회 전용, 줄을 눌러도 아무 동작 없음). 칸 머리 필터 · 날짜 드롭다운은 쓰지 않음" }, backend: null, result: "기간 · 통화별 환율" }
+      front: { handler: "afxSearch()", file: "admin-asis-bp.js:afxSearch", logic: "고른 기준일을 적용해 그날 줄만, 통화 순서대로(admFilteredRows 데코레이터)" }, backend: "GET /exchangeRates/search/findAllByForeignCurrencySort?applyDate=", result: "그날 환율" }
+  - { id: txt-fx-day, label: "제목 (OOOO-OO-OO (요일) 기준 · 최신)", type: text, crud: R, area: "표 위 제목 줄", event: none,
+      front: { handler: "admSectionBody('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "기준일과 요일, 가장 최근 고시일이면 '최신' 표시" }, backend: null, result: "제목" }
+  - { id: txt-fx-count, label: "N개 통화", type: text, crud: R, area: "표 위 제목 줄", event: none,
+      front: { handler: "admFilteredRows('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "그날 통화 수" }, backend: null, result: "건수" }
+  - { id: grid-fx, label: "환율 표 (통화 · 통화명 · 매매기준율(원))", type: grid, crud: R, area: "본문 표", event: none,
+      front: { handler: "admSectionBody('fx')", file: "admin-asis-bp.js:admSectionBody", logic: "그날 모든 통화, 통화 순서대로. 매매기준율은 소수 둘째 자리 · 오른쪽 정렬. 통화 코드도 13px. 표 최대 너비 760px. 출처 칸 · 줄마다 [수정][삭제] 칸은 뺌(조회 전용, 줄을 눌러도 아무 동작 없음)" }, backend: "GET /exchangeRates/search/findAllByForeignCurrencySort?applyDate=", result: "그날 환율" }
   - { id: txt-fx-note, label: "※ ERP 에서 매일 자동으로 받는 매매기준율을 조회만 합니다(등록 · 수정 · 삭제 없음).", type: text, crud: N, area: "표 아래 안내", event: none,
       front: { handler: "ADM_SCHEMA.fx.note", file: "admin-asis-bp.js:afxSchema", logic: "조회 전용인 이유 안내" }, backend: null, result: "안내 문구" }
-  - { id: btn-fx-latest, label: "가장 최근 고시일(OOOO-OO-OO) 보기", type: button, crud: R, area: "표 (맞는 환율 없음)", event: onclick,
-      front: { handler: "afxReset()", file: "admin-asis-bp.js:afxReset", logic: "하루를 골랐는데 고시가 없으면(주말 · 공휴일) '고시된 환율이 없습니다', 기간에 맞는 게 없으면 '조건에 맞는 환율이 없습니다' 안내와 함께 나옴. 누르면 가장 최근 고시일로" }, backend: null, result: "가장 최근 고시일 환율" }
+  - { id: btn-fx-latest, label: "가장 최근 고시일(OOOO-OO-OO) 보기", type: button, crud: R, area: "표 (그날 환율 없음)", event: onclick,
+      front: { handler: "afxReset()", file: "admin-asis-bp.js:afxReset", logic: "고른 날에 고시가 없으면(주말 · 공휴일) 'OOOO-OO-OO 에는 고시된 환율이 없습니다. 주말 · 공휴일에는 고시되지 않습니다.' 안내와 함께 나옴. 누르면 가장 최근 고시일로" }, backend: null, result: "가장 최근 고시일 환율" }
 
 requirements:
-  - { id: FR-FX-01, text: "사용자는 기간(시작일 ~ 종료일)과 통화를 골라 [조회]하면 맞는 매매기준율을 볼 수 있어야 한다" }
+  - { id: FR-FX-01, text: "사용자는 기준일을 골라 [조회]하면 그날의 매매기준율을 통화별로 볼 수 있어야 한다" }
   - { id: FR-FX-02, text: "화면을 처음 열면 가장 최근 고시일의 환율이 보여야 한다" }
-  - { id: FR-FX-03, text: "하루치는 통화 · 통화명 · 매매기준율(원)을 보이고 표 위에 기준일을 한 번, 기간은 날짜별로 묶어(통화 하나면 적용일 칸으로) 보여야 한다" }
-  - { id: FR-FX-04, text: "맞는 환율이 없으면(주말 · 공휴일 등) 안내와 함께 가장 최근 고시일로 돌아갈 수 있어야 한다" }
+  - { id: FR-FX-03, text: "표는 통화 · 통화명 · 매매기준율(원)을 통화 순서대로 보이고, 표 위에 기준일 · 요일을 한 번 보여야 한다" }
+  - { id: FR-FX-04, text: "그날 환율이 없으면(주말 · 공휴일 등) 안내와 함께 가장 최근 고시일로 돌아갈 수 있어야 한다" }
   - { id: FR-FX-05, text: "사용자는 [초기화]로 가장 최근 고시일로 되돌릴 수 있어야 한다" }
-  - { id: FR-FX-06, text: "사용자는 통화 하나와 기간을 골라 그 통화의 날짜별 흐름을 볼 수 있어야 한다" }
-  - { id: FR-FX-07, text: "환율은 ERP 에서 받은 값을 조회만 할 수 있어야 한다(등록 · 수정 · 삭제 없음)" }
+  - { id: FR-FX-06, text: "환율은 ERP 에서 받은 값을 조회만 할 수 있어야 한다(등록 · 수정 · 삭제 없음)" }

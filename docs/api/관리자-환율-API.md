@@ -9,6 +9,7 @@
 > - 요약본: [관리자-환율-API-요약.md](관리자-환율-API-요약.md)
 >
 > '(제 해석)' = 코드로 확인하지 못한 추정. '확인 필요' = 외부 라이브러리 · 설정 서버 · DB 에 있어 알 수 없음. **'결정 필요'** = TO-BE 를 정하지 않음.
+> **2026.12.07**: 조회 방식을 AS-IS 와 같은 '기준일 하나'로 정함 → 새 API 없음.
 
 ---
 
@@ -16,10 +17,10 @@
 
 | 구분 | 결론 |
 |---|---|
-| 조회 방식 | AS-IS = **날짜 하나**. TO-BE 목업 = **기간(시작 ~ 종료) + 통화(선택)** — **결정 필요**(유지 / AS-IS 로 되돌림) |
-| 새 API | 기간 + 통화를 유지하면 **1개 필요**(기간 · 통화 · 정렬을 한 번에 주는 목록). 하루만 보면 없음 |
+| 조회 방식 | AS-IS = TO-BE = **기준일 하나**(통화 고르기 없음) — 2026.12.07 결정(목업의 기간 + 통화는 되돌림) |
+| 새 API | **없음** |
 | 최근 고시일 API | 그대로 (요청 값만 가볍게: `size=1`) |
-| 하루치 API `findAllByForeignCurrencySort` | 그대로 — 업무 팝업도 쓰므로 **고치지 말고** 새 API 를 따로 |
+| 하루치 API `findAllByForeignCurrencySort` | **그대로** (AS-IS 와 같은 요청 · 응답) |
 | 상세 API `GET /exchangeRates/{id}` | **안 씀** (상세 팝업을 넣지 않음 — 목록과 같은 값) |
 | 테이블 | 변경 없음 (`MIS_BAS.BZM_EXRT` 조회) |
 | 배치 | 변경 없음. 다만 **그날 환율이 늦게 오면 그날 것이 영영 안 들어옴** 등 → [5. 배치](#5-배치) |
@@ -35,7 +36,7 @@
 | 컬럼 | JSON | 뜻 | AS-IS 화면 | TO-BE 화면 |
 |---|---|---|---|---|
 | `ID` | `id` | MIS 내부 번호 | ✕ (상세 조회 키) | ✕ |
-| `EXRT_APLT_DT` | `applyDate` (`yyyy-MM-dd`) | 적용일 | 상세 · 조회 조건 | 표 위 'OOOO-OO-OO 기준' / 기간이면 적용일 칸 · 날짜 묶음 줄 |
+| `EXRT_APLT_DT` | `applyDate` (`yyyy-MM-dd`) | 적용일 | 상세 · 조회 조건 | 조회 조건 · 표 위 'OOOO-OO-OO (요일) 기준' |
 | `BASE_FRCR_DIV_RCID` | `baseForeignCurrencyDivisionCode` (공통코드 **PM0022**) | 기준 통화(USD 등) | 통화명 `value.name` · 통화단위 `value.title` | 같음 |
 | `APLT_FRCR_DIV_RCID` | `applyForeignCurrencyDivisionCode` (PM0022) | 적용 통화(원화로 보임 — 제 해석) | ✕ | ✕ |
 | `AVG_EXRT` | `leveragePrice` | 배치 'M' = **매매 환율**(엔티티 주석은 '평균 환율') | **'기준환율(원)'**, 소수 7자리까지 | 같음 — 칸 이름은 **결정 필요** |
@@ -89,7 +90,7 @@ GET /exchangeRates?page=0&size=1&sort=applyDate,desc
 ```
 
 ### 2-4. TO-BE response
-AS-IS 와 같은 모양(줄 1개). 화면은 `_embedded.exchangeRates[0].applyDate` → 조회 기간 기본값 · '가장 최근 고시일 OOOO-OO-OO' 표시.
+AS-IS 와 같은 모양(줄 1개). 화면은 `_embedded.exchangeRates[0].applyDate` → 기준일 기본값 · '가장 최근 고시일 OOOO-OO-OO' 표시.
 
 ---
 
@@ -124,42 +125,18 @@ GET /exchangeRates/search/findAllByForeignCurrencySort?applyDate=2026-10-14
 - 그날 환율이 없으면(주말 · 공휴일) 빈 목록 — AS-IS 화면은 안내 없이 빈 표.
 - 쿼리는 적용 통화로 거르지 않음 → 원화 말고 다른 적용 통화가 있으면 같은 통화가 두 줄(데이터 확인 필요).
 
-### 3-2. TO-BE — 기간 + 통화 (**결정 필요**: 이 방식을 유지할 때만)
+### 3-2. TO-BE — **AS-IS 와 같음 (새 API 없음)** — 2026.12.07 결정
 
-AS-IS 에 '기간 + 통화 + 정렬'을 한 번에 주는 API 가 없음.
-- `findAllByApplyDateBetween` — 기간은 되지만 통화 조건 · 정렬 없음
-- `findAllByPredicate` — 통화 조건은 되지만 기간 조건은 외부 라이브러리라 확인 불가
+목업을 '기간 + 통화'에서 AS-IS 처럼 **기준일 하나**로 되돌렸습니다(통화 고르기도 없음). 그래서 TO-BE request · response 는 3-1 과 같습니다.
 
-`findAllByForeignCurrencySort` 는 업무 화면 「환율 검색」 팝업도 쓰므로 **고치지 말고 새로** 만듭니다.
-
-**새 API (제안)** — `ExchangeRateRepository`
-```java
-@Query(nativeQuery = true, value =
-    "SELECT EXRT.* FROM BZM_EXRT EXRT" +
-    "  JOIN BZM_CTGR CTGR ON EXRT.BASE_FRCR_DIV_RCID = CTGR.ID" +
-    " WHERE EXRT.EXRT_APLT_DT BETWEEN TO_DATE(:startDate,'YYYY-MM-DD') AND TO_DATE(:endDate,'YYYY-MM-DD')" +
-    "   AND (:currency IS NULL OR EXRT.BASE_FRCR_DIV_RCID = :currency)" +
-    " ORDER BY EXRT.EXRT_APLT_DT DESC, CTGR.SORT_ORD")
-List<ExchangeRate> findAllByApplyDateRangeSort(String startDate, String endDate, Long currency);
-```
-
-**request**
 ```http
-GET /exchangeRates/search/findAllByApplyDateRangeSort?startDate=2026-10-01&endDate=2026-10-14&currency=3101
+GET /exchangeRates/search/findAllByForeignCurrencySort?applyDate=2026-10-14
 ```
-| 파라미터 | 뜻 |
-|---|---|
-| `startDate` · `endDate` | 기간 (`yyyy-MM-dd`). 처음 열 때는 둘 다 ①의 가장 최근 고시일 = 하루치. **최대 1개월** 제한(제안 — 프론트 · 백엔드 둘 다 막기) |
-| `currency` | 기준 통화 공통코드 ID(`baseForeignCurrencyDivisionCode.ref`). 비우면 전체 |
+- 처음 열 때 `applyDate` = ①의 가장 최근 고시일.
+- response 도 3-1 과 같음. 화면은 `baseForeignCurrencyDivisionCode.value.title`(통화) · `.value.name`(통화명) · `leveragePrice`(환율) 를 읽음.
+- 그날 환율이 없으면(빈 목록) 화면이 'OOOO-OO-OO 에는 고시된 환율이 없습니다' 안내 + [가장 최근 고시일 보기] 버튼을 보여 줌(AS-IS 는 빈 표) — 프론트만.
 
-**response** — AS-IS 하루치와 같은 모양(`_embedded.exchangeRates[]`, 페이지 없음). 정렬만 '최근 날짜 → 통화 순서'.
-- 1개월 × 통화 수라 페이지 없이 보냄(제안). 통화가 많으면 페이지를 붙일지 결정.
-
-**통화 드롭다운 목록**: 공통코드 `PM0022`(통화)를 공통코드 API 로 받음 — 기존 공통코드 조회 방식을 따름(확인 필요). 지금 목업은 USD · EUR · JPY · CNY 4개로 고정돼 있어 실제 목록으로 바꿔야 함.
-
-### 3-3. TO-BE — 하루치로 되돌리면
-
-AS-IS 와 같음: ①(최근 고시일) + `findAllByForeignCurrencySort?applyDate=` 그대로. 새 API 없음.
+> 예전 제안(되돌려서 **만들지 않음**): 기간 + 통화를 한 번에 주는 새 API `findAllByApplyDateRangeSort(startDate, endDate, currency)`. 기간을 넓게 넣으면 줄이 끝없이 많아져 '최대 1개월' 제한도 필요했음.
 
 ---
 
@@ -220,7 +197,7 @@ MIS_BAS.BZM_EXRT  ← 관리자 화면 · 업무 계산
 
 | # | 무엇 | 누구 |
 |---|---|---|
-| 1 | 조회: 기간 + 통화 유지(새 API 1개) / 날짜 하나(AS-IS) | 남주 |
+| 1 | ~~조회: 기간 + 통화 유지 / 날짜 하나~~ → **날짜 하나로 정함(2026.12.07)** | — |
 | 2 | 칸 이름: '기준환율(원)'(AS-IS) / '매매기준율(원)'(지금 목업) / 다른 이름 | 남주 · 현업 |
 | 3 | 칸 구성 · 소수 자리: AS-IS 처럼 통화명 · 통화단위 · 기준환율, 소수 7자리까지 | 남주 |
 | 4 | 실제 통화 목록(PM0022) · JPY 가 100엔 단위인지(`value.title`) | 백엔드 · DB |

@@ -15,6 +15,9 @@
 //   사업자등록번호 칸은 ERP코드로도 찾음(하이픈 무시) · 사업자등록번호가 없으면 ERP코드를 보여 줌(AS-IS 백엔드와 같음) ·
 //   상세에 ID 3개(고객사ID = MIS 내부 번호 · ERP코드 · 코드) 따로 · 상세주소 · 최종 수정일 추가. 목업 고객사 60건
 // [2026.12.03] 협력사 — 목록에서 회사명 약어 · 신용등급 뺌(AS-IS 숨김 칸) · 회사명 옆 거래 불가 · 사업 종료 표시 · 상세에 상세주소 · 거래 가능 여부 · 사업 종료 여부 · 최종 수정일 · 상세에서 업종 대/중/소분류코드 뺌(AS-IS 도 늘 빈칸) · 회사명 가나다순
+// [2026.12.07] UX 점검 반영 — 주소 · 건수 설명 · 안내 · 코드 글자 진하고 크게(대비 4.5:1 이상) · 협력사도 페이지 나누기 · 사업자등록번호 하이픈 무시(전용 화면 abpPartnerHtml) ·
+//   상세 팝업 두 탭 항목 순서 같은 묶음으로 · 코드 · ID 도 같은 글자 크기 · 협력사 상세는 거래 상태를 위로(거래 불가 · 사업 종료 표시)
+// [2026.12.07] 환율 — 기간 + 통화 → AS-IS 처럼 기준일 하나로 되돌림(새 API 필요 없음) · 통화 코드 · 요일 · 안내 글자 진하게 · 크게 · 표 최대 너비 760px
 
 function abpNameCell(v) { return '<span class="abp-name">' + aasE(v) + '</span>'; }
 function abpRelCell(v) { return v === 'Y' ? '<span class="abp-rel">관계사</span>' : ''; }
@@ -293,20 +296,17 @@ if (typeof AAS_RENDER !== 'undefined') { AAS_RENDER.client = abpClientHtml; AAS_
 //   기간을 넓히고 통화를 고르면 그 통화의 날짜별 흐름. 칸 머리 필터 · 날짜 드롭다운은 쓰지 않음(날짜가 매일 쌓여 드롭다운이 끝없이 길어짐)
 //   · 하루: 적용일 칸 없음(표 위 'OOOO-OO-OO 기준') / 기간 + 통화 전체: 날짜마다 묶음 줄 / 기간 + 통화 하나: 적용일 칸
 // [2026.12.01] 조회 전용으로 — 등록 · 수정 · 삭제 없앰(AS-IS 「환율 조회」와 같음, 환율은 ERP 에서 자동 수신). [＋ 환율 등록] · 줄 클릭 수정 팝업 · 덮어쓰기 확인 모두 뺌
-var AFX = { from: '', to: '', cur: '' }, AFX_D = { from: '', to: '', cur: '' };   // 적용된 조건 / 입력 중 ('' = 가장 최근 고시일 · 전체)
+// [2026.12.07] 기간 + 통화 → AS-IS 처럼 기준일 하나로 되돌림(결정 A) — AS-IS 「환율 조회」는 'Daily 환율' 날짜 하나 + [검색], 통화 고르기 없음.
+//   백엔드 새 API(findAllByApplyDateRangeSort) 필요 없어짐 → AS-IS API findAllByForeignCurrencySort?applyDate= 그대로. 기간이 넓으면 줄이 끝없이 많아지는 문제도 없어짐
+//   UX 점검 반영: 통화 코드 13px(예전 11px) · 요일 · 결과 없음 안내 · '가장 최근 고시일' · 표 아래 안내를 진하게(대비 4.5:1 이상) · 표 최대 너비 760px(칸 3개가 화면 끝까지 퍼져 있었음)
+var AFX = { date: '' }, AFX_D = { date: '' };   // 적용된 조건 / 입력 중 ('' = 가장 최근 고시일)
 function afxLatest() {
   return (ADM.fx || []).reduce(function (m, r) { return r.apply > m ? r.apply : m; }, '');
 }
-function afxRange() {
-  var f = AFX.from || afxLatest(), t = AFX.to || f;
-  return f <= t ? [f, t] : [t, f];
-}
+function afxDate() { return AFX.date || afxLatest(); }
 function afxSetDraft(k, v) { AFX_D[k] = v; }
-function afxSearch() {
-  if (AFX_D.from && AFX_D.to && AFX_D.from > AFX_D.to) { var x = AFX_D.from; AFX_D.from = AFX_D.to; AFX_D.to = x; admToast('시작일이 종료일보다 늦어 서로 바꿨습니다.'); }
-  AFX = JSON.parse(JSON.stringify(AFX_D)); asiteRender();
-}
-function afxReset() { AFX = { from: '', to: '', cur: '' }; AFX_D = { from: '', to: '', cur: '' }; asiteRender(); }
+function afxSearch() { AFX = { date: AFX_D.date }; asiteRender(); }
+function afxReset() { AFX = { date: '' }; AFX_D = { date: '' }; asiteRender(); }
 function afxDow(d) { var t = new Date(d + 'T00:00:00'); return isNaN(t) ? '' : '일월화수목금토'.charAt(t.getDay()); }
 
 (function afxSchema() {
@@ -326,63 +326,54 @@ function afxCurList() {
   (ADM.fx || []).forEach(function (r) { if (!list.some(function (c) { return c[0] === r.cur; })) list.push([r.cur, r.name]); });
   return list;
 }
-function afxCurName(cur) { var c = afxCurList().find(function (x) { return x[0] === cur; }); return c ? c[1] : ''; }
 
-// 표에는 고른 기간 · 통화의 줄만, 최근 날짜부터 · 날짜 안에선 통화 순서대로 
+// 표에는 고른 기준일의 줄만, 통화 순서대로 (AS-IS findAllByForeignCurrencySort 와 같음)
 var afxFilteredBefore = admFilteredRows;
 admFilteredRows = function (key) {
   var rows = afxFilteredBefore(key);
   if (key !== 'fx') return rows;
-  var r = afxRange(), order = afxCurList().map(function (c) { return c[0]; });
-  return rows.filter(function (x) { return x.r.apply >= r[0] && x.r.apply <= r[1] && (!AFX.cur || x.r.cur === AFX.cur); })
-    .sort(function (a, b) { return a.r.apply !== b.r.apply ? (a.r.apply < b.r.apply ? 1 : -1) : order.indexOf(a.r.cur) - order.indexOf(b.r.cur); });
+  var d = afxDate(), order = afxCurList().map(function (c) { return c[0]; });
+  return rows.filter(function (x) { return x.r.apply === d; })
+    .sort(function (a, b) { return order.indexOf(a.r.cur) - order.indexOf(b.r.cur); });
 };
 
 var afxBodyBefore = admSectionBody;
 admSectionBody = function (key) {
   if (key !== 'fx') return afxBodyBefore(key);
-  var rg = afxRange(), one = rg[0] === rg[1], latest = afxLatest(), list = admFilteredRows('fx'), n = list.length;
-  var dateIn = function (k, v) { return '<input type="date" class="adm-search afx-date" value="' + admEsc(v) + '" onchange="afxSetDraft(\'' + k + '\',this.value)" onkeydown="if(event.key===\'Enter\'){afxSetDraft(\'' + k + '\',this.value);afxSearch()}">'; };
-  var box = '<div class="aas-searchbox"><div class="aas-sf"><label>기준일</label><div class="afx-range">'
-    + dateIn('from', AFX_D.from || rg[0]) + '<span class="afx-tilde">~</span>' + dateIn('to', AFX_D.to || AFX_D.from || rg[1]) + '</div></div>'
-    + '<div class="aas-sf"><label>통화</label><select class="adm-filter" onchange="afxSetDraft(\'cur\',this.value)"><option value="">전체</option>'
-    + afxCurList().map(function (c) { return '<option value="' + c[0] + '"' + (AFX_D.cur === c[0] ? ' selected' : '') + '>' + c[0] + ' · ' + admEsc(c[1]) + '</option>'; }).join('') + '</select></div>'
+  var d = afxDate(), latest = afxLatest(), list = admFilteredRows('fx'), n = list.length;
+  var box = '<div class="aas-searchbox"><div class="aas-sf"><label>기준일</label>'
+    + '<input type="date" class="adm-search afx-date" value="' + admEsc(AFX_D.date || d) + '" onchange="afxSetDraft(\'date\',this.value)" onkeydown="if(event.key===\'Enter\'){afxSetDraft(\'date\',this.value);afxSearch()}"></div>'
     + '<span class="afx-latest">가장 최근 고시일 <b>' + admEsc(latest || '-') + '</b></span>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="afxReset()">초기화</button>'
     + '<button class="adm-btn pri" onclick="afxSearch()">조회</button></div></div>';
   // 표는 여기서 직접 그림 — 공통 admTable 의 도구줄([＋ 등록] · [저장] · 건수)과 줄마다 [수정][삭제] 칸을 뺌(조회 전용) · 표 위 제목 줄에 건수
-  var sc = ADM_SCHEMA.fx;
-  var showDate = !one && !!AFX.cur, group = !one && !AFX.cur;
-  var cols = (showDate ? [{ k: 'apply', label: '적용일', fmt: function (v) { return admEsc(v) + ' <span class="adm-muted">(' + afxDow(v) + ')</span>'; } }] : []).concat(sc.cols);
+  var sc = ADM_SCHEMA.fx, cols = sc.cols;
   var heads = cols.map(function (c) { return '<th class="' + (c.align === 'num' ? 'num' : '') + '">' + c.label + '</th>'; }).join('');
-  var lastD = null;
   var body = n ? list.map(function (x) {
-    var g = '';
-    if (group && x.r.apply !== lastD) { lastD = x.r.apply; g = '<tr class="afx-grp"><td colspan="' + cols.length + '">' + admEsc(lastD) + ' <span class="adm-muted">(' + afxDow(lastD) + ')</span>' + (lastD === latest ? ' <span class="afx-new">최신</span>' : '') + '</td></tr>'; }
-    return g + '<tr>'
-      + cols.map(function (c) { return '<td class="' + (c.align === 'num' ? 'num' : '') + '">' + admCell(c, x.r) + '</td>'; }).join('') + '</tr>';
-  }).join('') : '<tr><td colspan="' + cols.length + '" style="text-align:center;color:#94a3b8;padding:22px">'
-    + (one ? admEsc(rg[0]) + ' 에는 고시된 환율이 없습니다. 주말 · 공휴일에는 고시되지 않습니다.' : admEsc(rg[0]) + ' ~ ' + admEsc(rg[1]) + ' 기간에 조건에 맞는 환율이 없습니다.')
+    return '<tr>' + cols.map(function (c) { return '<td class="' + (c.align === 'num' ? 'num' : '') + '">' + admCell(c, x.r) + '</td>'; }).join('') + '</tr>';
+  }).join('') : '<tr><td colspan="' + cols.length + '" class="afx-empty">'
+    + admEsc(d) + ' 에는 고시된 환율이 없습니다. 주말 · 공휴일에는 고시되지 않습니다.'
     + (latest ? '<br><button class="adm-btn sm" style="margin-top:8px" onclick="afxReset()">가장 최근 고시일(' + admEsc(latest) + ') 보기</button>' : '') + '</td></tr>';
   var html = '<table class="adm-table afx-table"><thead><tr>' + heads + '</tr></thead><tbody id="adm-tbody-fx">' + body + '</tbody></table>'
     + (sc.note ? '<div class="adm-note">' + sc.note + '</div>' : '');
-  var days = {}; list.forEach(function (x) { days[x.r.apply] = 1; });
-  var title = one ? admEsc(rg[0]) + ' 기준' + (rg[0] === latest ? ' <span class="afx-new">최신</span>' : '')
-    : admEsc(rg[0]) + ' ~ ' + admEsc(rg[1]) + (AFX.cur ? ' · ' + admEsc(AFX.cur) + ' ' + admEsc(afxCurName(AFX.cur)) : '');
-  var cnt = one ? n + '개 통화' : Object.keys(days).length + '일 · ' + n + '건';
-  var head = '<div class="afx-day"><span>' + title + '</span><span class="afx-cnt">' + cnt + '</span></div>';
-  return box + head + html;
+  var title = admEsc(d) + ' <span class="afx-dow">(' + afxDow(d) + ')</span> 기준' + (d === latest ? ' <span class="afx-new">최신</span>' : '');
+  var head = '<div class="afx-day"><span>' + title + '</span><span class="afx-cnt">' + n + '개 통화</span></div>';
+  return '<div class="afx-wrap">' + box + head + html + '</div>';
 };
 
 (function afxStyle() {
   if (document.getElementById('afx-style')) return;
   var s = document.createElement('style');
   s.id = 'afx-style';
-  s.textContent = '.afx-date{width:160px}.afx-range{display:flex;align-items:center;gap:6px}.afx-tilde{color:#64748b}'
-    + '.afx-table tr.afx-grp td{background:#f1f5f9;font-weight:700;color:#0f172a;font-size:13.5px;padding-top:7px;padding-bottom:7px}'
-    + '.afx-latest{align-self:flex-end;padding-bottom:9px;font-size:13px;color:#64748b}.afx-latest b{color:#334155}'
-    + '.afx-day{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:15px;font-weight:700;color:#0f172a}.afx-cnt{font-size:13px;font-weight:600;color:#64748b}'
-    + '.afx-table th:first-child{width:140px}'
+  // 색: #334155 · #475569 — 흰 바탕 대비 7:1 이상
+  s.textContent = '.afx-date{width:160px}'
+    + '.afx-latest{align-self:flex-end;padding-bottom:9px;font-size:13px;color:#475569}.afx-latest b{color:#1f2937}'
+    + '.afx-day{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:15px;font-weight:700;color:#0f172a}.afx-cnt{font-size:13px;font-weight:600;color:#475569}'
+    + '.afx-dow{font-size:13.5px;font-weight:600;color:#475569}'
+    + '.afx-wrap .afx-table{max-width:760px}.afx-table th:first-child{width:120px}'
+    + '.afx-table .adm-code{font-size:13px;color:#334155}'
+    + '.afx-table td.afx-empty{text-align:center;color:#475569;padding:22px}'
+    + '.afx-wrap .adm-note{color:#475569;max-width:760px}'
     + '.afx-new{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;font-weight:700;vertical-align:1px}';
   document.head.appendChild(s);
 })();
