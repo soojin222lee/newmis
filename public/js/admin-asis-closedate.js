@@ -18,6 +18,8 @@
 //   · 시간: 지금처럼 날짜만 넣고 00:00 으로 보임 — 실제 데이터에 시간이 있는지 보고 정하기로 함(2026.12.02 남주)
 // ════════════════════════════════════════════════════════════════
 
+// [2026.12.07] UX 점검 — 표 · 기준 줄 · 표 위 줄 최대 너비 960px(날짜 칸이 375px씩 퍼져 있었음) · 수정 중 줄마다 붙던 '지울 수 없음' 없앰(지울 수 있는 줄에만 [삭제]) ·
+//   건수 · 마감일 · 안내 글자 진하게(대비 4.5:1 이상)
 var ACX_ED = null;   // 수정 중: { data: { ym: { s, c } }, add: { ym: 1 }, err: { 'ym.s' | 'ym.c': 메시지 } }
 
 function acxToday() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
@@ -102,6 +104,7 @@ function acxHtml() {
   var ysel = '<div class="aas-searchbox"><div class="aas-sf"><label>적용연도</label><select class="adm-filter"' + (ed ? ' disabled title="수정 중에는 연도를 바꿀 수 없습니다"' : '') + ' onchange="acxYear(this.value)">'
     + ys.map(function (y) { return '<option' + (y === admCloseYear ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></div><span class="adm-muted apr-hint">고르면 바로 바뀝니다.</span></div>';
   var keys = acxKeys(d).filter(function (k) { return k.slice(0, 4) === admCloseYear; }).reverse();
+  var delCol = ed && keys.some(function (k) { return ACX_ED.add[k] || !acxPast(k, ADM_CLOSEDATE); });   // [2026.12.07] 지울 수 있는 줄이 하나도 없으면 [삭제] 칸 자체를 안 보임
   var bar = ed
     ? '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>날짜를 고친 뒤 [저장]을 누르세요. 지난 달 줄은 지울 수 없습니다.</span><span class="aas-sp"></span>'
       + '<span class="adm-muted">바뀐 것 <b>' + acxDirty() + '</b>건</span><button class="adm-btn" onclick="acxEdAdd()">＋ 결산월 추가</button>'
@@ -123,14 +126,14 @@ function acxHtml() {
     var canDel = isNew || !acxPast(k, ADM_CLOSEDATE);
     return '<tr' + (isNew ? ' class="aco-new"' : '') + '><td style="text-align:center"><b>' + acxYmText(k) + '</b></td>' + cell('s') + cell('c')
       + '<td style="text-align:center">' + (isNew ? '<span class="adm-pill gray">저장 전</span>' : st(k)) + '</td>'
-      + (ed ? '<td style="text-align:center">' + (canDel ? '<button class="adm-btn sm del" onclick="acxEdDel(\'' + k + '\')">삭제</button>'
-        : '<span class="adm-muted acx-lock" title="마감일이 지난 달은 실적 / 계획 구분 · 결산월의 근거라 지울 수 없습니다(고치기만 가능)">지울 수 없음</span>') + '</td>' : '') + '</tr>';
-  }).join('') : '<tr><td colspan="' + (ed ? 5 : 4) + '" class="aas-empty">' + admEsc(admCloseYear) + '년 회계결산일자가 없습니다.' + (ed ? ' [＋ 결산월 추가]로 넣으세요.' : ' [수정] → [＋ 결산월 추가]로 넣으세요.') + '</td></tr>';
-  return ysel + acxBasis(d) + bar
+      + (delCol ? '<td style="text-align:center">' + (canDel ? '<button class="adm-btn sm del" onclick="acxEdDel(\'' + k + '\')">삭제</button>'
+        : '') + '</td>' : '') + '</tr>';
+  }).join('') : '<tr><td colspan="' + (delCol ? 5 : 4) + '" class="aas-empty">' + admEsc(admCloseYear) + '년 회계결산일자가 없습니다.' + (ed ? ' [＋ 결산월 추가]로 넣으세요.' : ' [수정] → [＋ 결산월 추가]로 넣으세요.') + '</td></tr>';
+  return '<div class="acx-wrap">' + ysel + acxBasis(d) + bar
     + '<table class="adm-table aas-table acx-table' + (ed ? ' ed' : '') + '"><thead><tr><th style="text-align:center">적용 연월</th><th class="num">회계 결산 일시' + (ed ? ' <span class="req">*</span>' : '') + '</th>'
-    + '<th class="num">회계 마감 일시' + (ed ? ' <span class="req">*</span>' : '') + '</th><th style="text-align:center">상태</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<th class="num">회계 마감 일시' + (ed ? ' <span class="req">*</span>' : '') + '</th><th style="text-align:center">상태</th>' + (delCol ? '<th></th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table>'
     + '<div class="adm-note">※ 회계팀 공지에 따라 운영자가 매달 넣습니다. <b>마감일이 지난 가장 최근 달</b>이 마감월이 되어, 수행원가 화면의 실적 / 계획 월 구분 기준이 됩니다.<br>'
-    + '※ [＋ 결산월 추가]는 마지막 적용연월의 다음 달을 넣습니다. 마감일이 지난 달은 지울 수 없고 고치기만 할 수 있습니다. 시간은 실제 데이터를 보고 정합니다(지금은 날짜만).</div>';
+    + '※ [＋ 결산월 추가]는 마지막 적용연월의 다음 달을 넣습니다. 마감일이 지난 달은 지울 수 없고 고치기만 할 수 있습니다. 시간은 실제 데이터를 보고 정합니다(지금은 날짜만).</div></div>';
 }
 
 // ── 등록: 'closedate' 키를 이 화면으로 ──
@@ -150,7 +153,8 @@ function acxHtml() {
     + '.acx-basis.ed{border-style:dashed}.acx-basis i{font-style:normal;color:#93c5fd;font-weight:800}.acx-basis .adm-muted{font-weight:500}'
     + '.acx-title{margin:0}.acx-table td{vertical-align:middle}.acx-table.ed td{padding-top:7px;padding-bottom:7px}'
     + '.acx-table.ed input{width:160px;margin-left:auto;display:block}.acx-table th:nth-child(4){width:130px}.acx-table.ed th:nth-child(5){width:110px}'
-    + '.acx-lock{font-size:12px;cursor:help}'
+    + '.acx-wrap .acx-table,.acx-wrap .acx-basis,.acx-wrap>.adm-toolbar{max-width:960px}'   // [2026.12.07 UX 점검]
+    + '.acx-wrap .adm-muted{color:#475569;font-size:12.5px}.acx-wrap .acx-basis .adm-muted{color:#334155}.acx-wrap .adm-note{color:#475569}'
     + '.apr-hint{align-self:center;font-size:12.5px}.adm-pill.apr-on{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}'
     + '.apr-chg,.acx-table td.apr-chg{background:#fef9c3!important}.aco-in.apr-bad{border-color:#dc2626}.apr-err{color:#dc2626;font-size:11.5px;font-weight:700;margin-top:3px;text-align:right}'
     + '.aco-in{padding:5px 8px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:13px;box-sizing:border-box;font-family:inherit}.aco-new td{background:#f0f9ff}'

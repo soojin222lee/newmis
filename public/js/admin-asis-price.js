@@ -37,6 +37,7 @@ var APR_GRADES = ['P10', 'P9', 'P8', 'P7', 'P6', 'P5', 'P4', 'P3', 'P2', 'P1', '
 var APR_RATE = 7;                           // 인상률 기본값(현업 확인: 7%)
 var APR = { years: [] };                    // [{ year, from, to, confirmed, cdate, cby, rows: [{ grade, direct, indirect, ib, pay }] }]
 var APR_SEL = null;                         // 고른 연도
+// [2026.12.07] UX 점검 — 급여단가를 다른 금액과 같은 글자로(예전 11.5px 회색 — 따로 뜻 없음) · 건수 · 확정한 사람 · 안내 글자 진하게 · 수정 중 안내 문장 줄임(버튼이 한 줄에)
 var APR_ED = null;                          // 수정 중: { from, to, rows, err: { 'P8.direct': 메시지, from: 메시지 } }
 var APR_NEW = null;                         // 다음 연도 등록 팝업 값
 
@@ -384,7 +385,7 @@ function aprHtml() {
     + '</div>';
 
   var bar = ed
-    ? '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>직접비 · 간접비 · IB 를 고치거나 엑셀로 올리고, 단가 구분(확정단가 / 임시단가)을 골라 [저장]을 누르세요. 확정단가로 저장하면 확정일자가 오늘로 바뀝니다.</span><span class="aas-sp"></span>'
+    ? '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>직접비 · 간접비 · IB 와 단가 구분을 고친 뒤 [저장]하세요. 확정단가로 저장하면 확정일자가 오늘이 됩니다.</span><span class="aas-sp"></span>'
       + '<span class="adm-muted">바뀐 것 <b id="apr-ed-cnt">' + aprDirty() + '</b>건</span>'
       + '<button class="adm-btn" onclick="aprXlsDown(' + t.year + ', APR_ED.rows)">엑셀 내려받기</button>'
       + (APR_ED.confirmed ? '<label class="adm-btn apr-file">엑셀 올리기<input type="file" accept=".xlsx,.xls,.csv" onchange="aprEdUpload(this)"></label>'
@@ -398,7 +399,7 @@ function aprHtml() {
   var rows = (ed ? APR_ED.rows : t.rows).map(function (r, i) {
     var o = ed ? aprEdOrig(r) : r;
     var cell = function (k) {
-      if (!ed || k === 'pay') return '<td class="num' + (k === 'pay' ? ' adm-muted' : '') + '">' + aprFmt(r[k]) + '</td>';
+      if (!ed || k === 'pay') return '<td class="num">' + aprFmt(r[k]) + '</td>';
       var m = E[i + '.' + k];
       return '<td class="num' + (r[k] !== o[k] ? ' apr-chg' : '') + '"><input class="aco-in num' + (m ? ' apr-bad' : '') + '" inputmode="numeric" value="' + (r[k] == null ? '' : aprFmt(r[k])) + '"'
         + ' oninput="aprEdSet(' + i + ',\'' + k + '\',this)" onblur="aprEdBlur(this)">' + (m ? '<div class="apr-err">' + m + '</div>' : '') + '</td>';
@@ -413,10 +414,10 @@ function aprHtml() {
     + '<th class="num">IB(인센티브)' + (ed ? ' <span class="req">*</span>' : '') + '</th><th class="num" title="고칠 수 없음(AS-IS 와 같음)">급여단가</th><th class="num" title="인건비 기준, 앞 연도 같은 구분과 비교">전년 대비</th>'
     + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 
-  return ysel + head + bar + table
+  return '<div class="apr-wrap">' + ysel + head + bar + table
     + '<div class="adm-note">※ 인건비를 계산할 때 그 날짜가 든 <b>적용기간</b>의 단가표에서, 사람의 <b>PR등급</b>(없으면 총경력 연차 코드)에 맞는 구분 줄을 꺼내 씁니다. 직접비 → 투입계획 금액, 간접비 → 실행예산 인건비.<br>'
     + '※ 엑셀: [엑셀 내려받기]한 파일에서 금액만 고쳐 [수정] 중 [엑셀 올리기]로 올립니다. 칸(구분 · 직접비 · 간접비 · IB(인센티브))이나 구분 목록이 지금 단가표와 다르면 받지 않습니다(구분은 추가 · 삭제 안 됨).<br>'
-    + '※ 인건비(월단가) = 직접비 + 간접비(자동). 급여단가는 고칠 수 없습니다. 적용기간은 연도끼리 겹칠 수 없습니다.</div>';
+    + '※ 인건비(월단가) = 직접비 + 간접비(자동). 급여단가는 고칠 수 없습니다. 적용기간은 연도끼리 겹칠 수 없습니다.</div></div>';
 }
 
 // ── 등록: 'price' 키를 이 화면으로 ──
@@ -432,6 +433,7 @@ function aprHtml() {
   if (document.getElementById('apr-style')) return;
   var st = document.createElement('style'); st.id = 'apr-style';
   st.textContent = ''
+    + '.apr-wrap .adm-muted{color:#475569;font-size:12.5px}.apr-wrap .adm-note{color:#475569}'   // [2026.12.07 UX 점검] .apr-wrap 안에서만
     + '.apr-hint{align-self:center;font-size:12.5px}.adm-pill.apr-on{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}'
     + '.apr-head{align-items:flex-start}.apr-period{display:flex;align-items:flex-start;gap:8px}.apr-period>span{padding-top:6px;color:#64748b}.apr-period input{width:150px}'
     + '.apr-table td{vertical-align:middle}.apr-table.ed td{vertical-align:middle;padding-top:7px;padding-bottom:7px}'

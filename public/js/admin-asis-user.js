@@ -9,6 +9,7 @@
 //   · [사용자 등록] = 시스템운영자 · 시스템관리자 · 임시사용자 계정만(일반사용자는 HR 연동으로 생김). Login ID 중복검사 · 비밀번호
 // [2026.12.01] 목록 [수정] 모드 없앰 → 사용자 유형도 상세 [수정]에서(고치는 곳 하나) · 등록의 구성원 검색 뺌
 // [2026.12.01] 다시 정리 — 사용자 유형 구분 뺌(HR / 임시사용자만) · 고치는 건 임시사용자만 · 상세 · 등록 팝업 없앰, 목록 [수정]에서 그 자리 입력(아래 ausHtml 머리 주석)
+// [2026.12.07] 수정 모드 선택 입력칸(직위 · 직책 · 연락처) 안의 '선택' 글자 없앰(드롭다운처럼 읽힘 — 공통코드와 같게)
 // [2026.12.07] 삭제 = 지우지 않고 '삭제됨'으로 남김 · 비활성 · 삭제된 사용자는 기본 숨김, [비활성 · 삭제된 사용자 보기]로 봄 · 수정 모드에서 [되살리기](조직도와 같은 방식)
 // [2026.12.07] UX 점검 — 페이지 나누기(20 · 50 · 100) · 사번 13px · 조직 트리 인원수 · 건수 · 안내 진하게 · 비활성 줄을 흐리게 하지 않음(이름 옆 '비활성'만)
 // 목업에서 더한 것: 왼쪽 조직 트리(구성원 조회에서 옮김) · 직위 · 직책 · 역할(사용자 역할) · 출처 · 상태 칸
@@ -250,7 +251,7 @@ function ausEdRowHtml(r, n) {
   return '<tr class="aus-edrow' + (r._new ? ' aus-new' : '') + (r._del ? ' aus-del' : '') + '">'
     + '<td class="num adm-muted">' + (n == null ? '-' : n + 1) + '</td>'
     + (r._new ? cell('emp', '예: T0020') : '<td class="adm-code">' + ausE(r.emp) + '</td>')
-    + cell('name', '필수') + cell('dept', '예: (외부) 협력사 파견') + cell('pos', '선택') + cell('duty', '선택') + cell('email', '필수') + cell('phone', '선택')
+    + cell('name', '필수') + cell('dept', '예: (외부) 협력사 파견') + cell('pos', '') + cell('duty', '') + cell('email', '필수') + cell('phone', '')
     + '<td><span class="aus-src own">직접 등록</span></td>'
     + '<td><select class="aus-in" onchange="ausEdSet(' + q + ",'status'" + ',this.value)"' + (r._del ? ' disabled' : '') + '>' + ['활성', '비활성'].map(function (s) { return '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td>'
     + (r._new ? cell('pw', '영문 · 숫자 · 특수문자 8자 이상', 'password')

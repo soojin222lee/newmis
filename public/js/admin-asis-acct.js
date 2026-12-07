@@ -7,6 +7,7 @@
 //   · 조회 조건에 CI 고르기(전체 · 매출 · 인건비 · 외주비 · 재료비 · 경비 · A/S비) — 계정코드 · 계정명 칸은 admin-asis-search.js 그대로
 //   · 페이지 나누기(기본 20건씩 — AS-IS 스크롤 1회분과 같은 크기, 10 · 15 · 20 · 50 · 100개씩 보기 드롭다운). AS-IS 건수 '총 0 건' · 끝없는 스크롤 버그는 따르지 않음
 //   · 목업 데이터를 ERP 계정처럼 늘림(페이지가 보이도록) — 처음 10건(AAS.acct)은 그대로
+//  [2026.12.07] UX 점검 — 계정코드 13px · 진하게(예전 11px 회색), 건수 · 안내 글자 진하게(대비 4.5:1 이상)
 // ════════════════════════════════════════════════════════════════
 
 var AAC_CI = ['매출', '인건비', '외주비', '재료비', '경비', 'A/S비'];
@@ -69,13 +70,13 @@ function aacHtml() {
       + '<td>' + aasE(r.mid || '-') + '</td><td>' + (r.ci ? '<span class="adm-tag">' + aasE(r.ci) + '</span>' : '<span class="adm-muted">-</span>') + '</td></tr>';
   }).join('') : aasEmpty(5);
   var range = rows.length ? ' <span class="adm-muted">· ' + (start + 1) + '–' + (start + part.length) + '번째</span>' : '';
-  return aasSearchHtml('acct')
+  return '<div class="aac-wrap">' + aasSearchHtml('acct')
     + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건</span>' + range + '</span><span class="aas-sp"></span>'
       + '<label class="aac-size"><select onchange="aacSize(this.value)">' + AAC_SIZES.map(function (n) { return '<option value="' + n + '"' + (n === AAC_SIZE ? ' selected' : '') + '>' + n + '개씩 보기</option>'; }).join('') + '</select></label></div>'
     + '<table class="adm-table aas-table aac-table"><colgroup><col style="width:64px"><col style="width:22%"><col><col style="width:22%"><col style="width:18%"></colgroup>'
     + '<thead><tr><th class="num">No</th><th>계정코드</th><th>계정명</th><th>중계정명</th><th>CI명</th></tr></thead><tbody>' + body + '</tbody></table>'
     + aacPager(AAC_PAGE, last)
-    + '<div class="adm-note">' + AAS_SC.acct.note + '</div>';
+    + '<div class="adm-note">' + AAS_SC.acct.note + '</div></div>';
 }
 (function aacRegister() {
   if (typeof AAS_RENDER === 'undefined') return;
@@ -87,6 +88,7 @@ function aacHtml() {
   var st = document.createElement('style'); st.id = 'aac-style';
   st.textContent = ''
     + '.aac-table{table-layout:fixed}'
+    + '.aac-wrap .adm-muted{color:#475569;font-size:12.5px}.aac-wrap .adm-code{font-size:13px;color:#334155}.aac-wrap .adm-note{color:#475569}'   // [2026.12.07 UX 점검] .aac-wrap 안에서만
     + '.aac-pager{display:flex;justify-content:center;gap:4px;margin:14px 0 4px}'
     + '.aac-pg{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:8px;font-family:inherit;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer}'
     + '.aac-pg:hover:not(:disabled){background:#f1f5f9}.aac-pg.on{background:var(--sk-blue,#2563eb);border-color:var(--sk-blue,#2563eb);color:#fff}'

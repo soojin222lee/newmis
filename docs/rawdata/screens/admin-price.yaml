@@ -10,6 +10,8 @@
 # [2026.12.03 남주] 현업: 확정은 AS-IS 처럼 — [확정] 버튼 없앰. [수정] 중 '단가 구분'(확정단가 / 임시단가)을 골라 [저장]하면 반영. 확정단가로 저장할 때마다 확정일자 = 저장한 날,
 #   확정자 칸 없이 확정일자 옆에 저장한 사람 '이름(사번)'(AS-IS: confirmDate 오늘 · audit.modifiedBy). 엑셀 올리기는 단가 구분이 확정단가일 때만. 엑셀 내려받기 · 올리기는 그대로
 
+# [2026.12.07 남주] UX 점검 — 급여단가를 다른 금액과 같은 글자로(예전 11.5px 회색, 따로 뜻 없음) · 건수 · 확정한 사람 · 안내 글자 진하게 ·
+#   수정 중 안내 문장 줄임 → '직접비 · 간접비 · IB 와 단가 구분을 고친 뒤 [저장]하세요. 확정단가로 저장하면 확정일자가 오늘이 됩니다.'(1440px 에서 버튼이 한 줄에)
 screen:
   id: s-admin-price
   name: P단가
@@ -49,7 +51,7 @@ elements:
   - { id: txt-price-head, label: "단가표 머리 (연도 · 확정/임시 · 적용 중 · 적용기간 · 확정일자 + 이름(사번))", type: text, crud: R, area: "단가표 위", event: none,
       front: { handler: "aprHtml", file: "admin-asis-price.js:aprHtml", logic: "확정은 초록, 임시는 주황 표시. 오늘이 든 단가표에 '적용 중'. 확정일자 옆에 확정단가로 저장한 사람 '이름(사번)'(AS-IS 처럼 따로 확정자 칸 없음, 마지막으로 확정단가 저장한 사람)" }, backend: null, result: "단가표 정보" }
   - { id: grid-price, label: "단가표 (구분 · 인건비(월단가) · 직접비 · 간접비 · IB(인센티브) · 급여단가 · 전년 대비)", type: grid, crud: R, area: "가운데", event: none,
-      front: { handler: "aprHtml", file: "admin-asis-price.js:aprHtml", logic: "P10 → P0 순. 인건비 = 직접비 + 간접비(자동). 전년 대비 = 앞 연도 같은 구분의 인건비와 비교(오르면 주황, 내리면 파랑)" }, backend: null, result: "구분별 단가" }
+      front: { handler: "aprHtml", file: "admin-asis-price.js:aprHtml", logic: "P10 → P0 순. 인건비 = 직접비 + 간접비(자동). 전년 대비 = 앞 연도 같은 구분의 인건비와 비교(오르면 주황, 내리면 파랑). 급여단가도 다른 금액과 같은 글자(12/07)" }, backend: null, result: "구분별 단가" }
   - { id: btn-price-xls-down, label: "엑셀 내려받기 (보기 · 수정 중 — 양식 겸용)", type: button, crud: R, area: "단가표 위 툴바", event: onclick,
       front: { handler: "aprXlsDown(연도, 줄)", file: "admin-asis-price.js:aprXlsDown", logic: "표준노무비_연도.xlsx — 칸: 구분 · 직접비 · 간접비 · IB(인센티브) · 급여단가 · 인건비(참고). 이 파일에서 금액만 고쳐 다시 올림(양식). SheetJS(CDN)를 쓸 때 불러옴" }, backend: null, result: 엑셀 파일 }
   - { id: btn-price-xls-up, label: "엑셀 올리기 (수정 중 — 파일 고르기)", type: button, crud: U, area: "수정 중 툴바", event: onchange,

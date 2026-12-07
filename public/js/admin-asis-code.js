@@ -12,6 +12,8 @@
 //   · 식별자: 새 항목은 항목명에서 자동(AS-IS 규칙: 특수문자 → _, 값 = 목록식별자.이름), 저장 뒤에는 고칠 수 없음
 //   · 지우기: 저장된 항목은 지우지 않고 '사용'을 끔(다른 화면이 쓰는 코드라). 저장 전 새 항목만 [삭제]
 //   · 조회: 검색칸 하나(항목명 · 식별자 · AS-IS 코드 · 설명) + 사용여부. [엑셀]
+//  [2026.12.07] UX 점검 — 건수 · 목록 개수 · 안내 글자 진하게(대비 4.5:1 이상) · AS-IS 코드 13px · 수정 모드 식별자 한 줄(다른 입력칸 너비를 줄임) ·
+//    선택 입력칸 안의 '선택' 글자 없앰(드롭다운처럼 읽힘 — 필수 칸은 칸 이름의 * 로 구분) · 사용 안 함 목록 · 값 글자도 대비 기준 이상
 // ════════════════════════════════════════════════════════════════
 
 var ACO_KEY = 'aco-v1';
@@ -179,9 +181,9 @@ function acoHtml() {
 
   var cur = v.list.find(function (x) { return x.g.id === ACO_SEL; });
   var main = cur ? acoGroupHtml(cur, ed, E) : '<div class="aco-none">' + (v.on ? '조건에 맞는 목록이 없습니다.' : '목록이 없습니다.' + (ed ? ' 왼쪽 [＋ 목록 추가]로 만드세요.' : '')) + '</div>';
-  return search + bar + '<div class="aas-split aco-split">' + sideHtml + '<div class="aas-main">' + main + '</div></div>'
+  return '<div class="aco-wrap">' + search + bar + '<div class="aas-split aco-split">' + sideHtml + '<div class="aas-main">' + main + '</div></div>'
     + '<div class="adm-note">※ 왼쪽 <b>목록</b>(예: 국가_코드)을 고르면 오른쪽에 그 목록의 <b>값</b>이 나옵니다. 다른 화면은 <b>식별자</b>로 목록을 불러 고르기 칸에 씁니다 — 그래서 식별자는 항목명에서 자동으로 만들고 저장 뒤에는 바꿀 수 없습니다.<br>'
-    + '※ 다른 화면이 쓰는 코드라 저장된 목록 · 값은 지우지 않고 <b>사용</b>을 끕니다(사용 안 함이면 고르기 칸에 안 나옴 — 제 해석). [삭제]는 저장 전 새 항목만 있습니다.</div>';
+    + '※ 다른 화면이 쓰는 코드라 저장된 목록 · 값은 지우지 않고 <b>사용</b>을 끕니다(사용 안 함이면 고르기 칸에 안 나옴 — 제 해석). [삭제]는 저장 전 새 항목만 있습니다.</div></div>';
 }
 function acoGroupHtml(cur, ed, E) {
   var g = cur.g, ge = E['g' + g.id] || {};
@@ -201,7 +203,7 @@ function acoGroupHtml(cur, ed, E) {
     + (ed ? gf('항목명 <span class="req">*</span>', inp('g', g, 'title', '예: 국가 코드', 'aco-gtitle'), 'title')
       : '<div class="aco-gtitle-v">' + acoE(g.title) + ' ' + pill(g) + '</div>')
     + gf('식별자', idCell('g', g))
-    + gf('설명', ed ? inp('g', g, 'note', '선택', '', '240px') : '<span>' + acoE(g.note || '-') + '</span>', 'note')
+    + gf('설명', ed ? inp('g', g, 'note', '', '', '240px') : '<span>' + acoE(g.note || '-') + '</span>', 'note')
     + gf('정렬순서', ed ? inp('g', g, 'sort', '', 'num', '64px') : '<span>' + acoE(g.sort) + '</span>', 'sort')
     + (ed ? gf('사용', chk('g', g), 'used') : '')
     + gf('ID', '<span class="adm-muted">' + (g._new ? '저장하면 생김' : g.id) + '</span>')
@@ -214,8 +216,8 @@ function acoGroupHtml(cur, ed, E) {
     if (!ed) return '<tr class="' + (x.used ? '' : 'aas-ended') + '"><td class="num adm-muted">' + x.id + '</td><td><b>' + acoE(x.title) + '</b></td><td>' + idCell('i', x) + '</td>'
       + '<td class="adm-code">' + acoE(x.code || '-') + '</td><td class="num">' + acoE(x.sort) + '</td><td>' + pill(x) + '</td><td class="adm-muted">' + acoE(x.note || '-') + '</td></tr>';
     return '<tr class="' + (x._new ? 'aco-new' : '') + (x.used ? '' : ' aco-offrow') + '"><td class="num adm-muted">' + (x._new ? '-' : x.id) + '</td>'
-      + td('title', inp('i', x, 'title', '필수')) + '<td>' + idCell('i', x) + '</td>' + td('code', inp('i', x, 'code', '선택')) + td('sort', inp('i', x, 'sort', '', 'num'))
-      + td('used', chk('i', x)) + td('note', inp('i', x, 'note', '선택'))
+      + td('title', inp('i', x, 'title', '필수')) + '<td>' + idCell('i', x) + '</td>' + td('code', inp('i', x, 'code', '')) + td('sort', inp('i', x, 'sort', '', 'num'))
+      + td('used', chk('i', x)) + td('note', inp('i', x, 'note', ''))
       + '<td class="aco-act">' + (x._new ? '<button class="adm-btn sm del" onclick="acoEdDel(\'i\',' + x.id + ')">삭제</button>' : '') + '</td></tr>';
   }).join('') : '<tr><td colspan="' + ec + '" class="aas-empty">' + (ed ? '값이 없습니다. [＋ 값 추가]로 넣으세요.' : '값이 없습니다.') + '</td></tr>';
   var tbar = '<div class="aco-tbar"><b>값</b> <span class="adm-muted">' + items.length + '개</span><span class="aas-sp"></span>'
@@ -257,6 +259,11 @@ function acoGroupHtml(cur, ed, E) {
     + '.aco-err{color:#dc2626;font-size:11.5px;font-weight:700;margin-top:3px}'
     + '.aco-table.ed th:nth-child(1){width:52px}.aco-table.ed th:nth-child(5){width:84px}.aco-table.ed th:nth-child(6){width:76px}.aco-table.ed th:nth-child(8){width:70px}'
     + '.aco-use{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;padding-top:5px}'
-    + '.aco-chg,.aco-table td.aco-chg{background:#fef9c3!important}.aco-new td{background:#f0f9ff}.aco-offrow td{color:#94a3b8}';
+    + '.aco-chg,.aco-table td.aco-chg{background:#fef9c3!important}.aco-new td{background:#f0f9ff}.aco-offrow td{color:#94a3b8}'
+    // [2026.12.07 UX 점검] 글자 대비 — 공유 .adm-muted · .adm-code · .adm-note 는 고치지 않고 .aco-wrap 안에서만
+    + '.aco-wrap .adm-muted{color:#475569;font-size:12.5px}.aco-wrap .adm-code{font-size:13px;color:#334155}.aco-wrap .adm-note{color:#475569}'
+    + '.aco-wrap .aas-ended td,.aco-wrap .aco-offrow td,.aco-wrap .aco-off .aco-gname{color:#64748b}.aco-wrap .aco-gside em{color:#64748b;font-size:11.5px}.aco-wrap .aco-empty-s,.aco-wrap .aco-none{color:#475569}'
+    // 수정 모드: 식별자는 한 줄(고칠 수 없는 값이라 잘리면 안 됨) — 항목명 · AS-IS 코드 · 정렬순서 · 사용 · 설명 칸을 줄임
+    + '.aco-table.ed .aco-ident{white-space:nowrap}.aco-table.ed th:nth-child(2){width:120px}.aco-table.ed th:nth-child(4){width:96px}.aco-table.ed th:nth-child(5){width:72px}.aco-table.ed th:nth-child(6){width:68px}.aco-table.ed th:nth-child(7){width:130px}.aco-table.ed th:nth-child(8){width:60px}';
   document.head.appendChild(st);
 })();
