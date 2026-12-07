@@ -5,6 +5,10 @@
 # [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹'(권한 관리 탭 이름 변경과 맞춤). 데이터 · 코드 이름은 그대로
 # [2026.12.01 남주] 고르기 팝업을 AS-IS 대로 — 유형 상세: 조직 검색(조직명 검색 + 트리) · 권한 그룹 트리 / 결재자 지정: 조직 구성원 · 그룹 사용자 · 구성원 검색(이름/사번 + 조직 트리 + 상세). 두 번 누르면 바로 선택, [지정 해제]
 
+# [2026.12.07 남주] UX 점검 — 결재자 순서 표 칸 너비 줄임(1280px 에서 기본 결재선은 다 들어감, 결재자를 추가한 결재선은 약 80px 옆으로 밀어 봄 — 삭제 칸은 오른쪽 고정) ·
+#   연회색 글자 진하게 · 미리보기 빠지는 결재자를 흐리게 하지 않고 점선 + '빠짐' 글자 ·
+#   결재라인 탭 닫기 · 모든 탭 닫기 · 브라우저 닫기 / 새로고침 때 확인(다른 메뉴 · 탭으로 옮겨 가는 건 고친 내용이 남아 있어 묻지 않음) ·
+#   결재선 생성 팝업 칸 이름 옆 설명 뺌 · 결재자 지정 팝업 사번 13px · 전결기준 설명 줄임 · 칸 제목 '담당조직'은 두 줄('담당 / 조직')
 screen:
   id: s-admin-apvline
   name: 결재라인 관리
@@ -23,7 +27,7 @@ screen:
   asis_diff: >
     AS-IS 구조(왼쪽 서비스 · 결재선 목록 / 오른쪽 미리보기 · 결재선 정의 · 전결기준) 그대로.
     결재자유형 '사용자그룹'은 뺌(2차에서 사용자 그룹 안 씀). 줄 끌어 순서 바꾸기는 ▲▼ 버튼으로. 목록 줄의 ⋮ 메뉴(정보변경 · 삭제하기)는 제목 줄 [정보 수정] · 수정 팝업 안 [삭제]로. 저장 버튼은 두 표 공통 하나(제목 줄).
-    미리보기는 목업이 그림(고른 전결기준에서 생략되는 결재자 회색, 전결권자 빨간 테두리) — AS-IS 는 BizBaseApproval 컴포넌트.
+    미리보기는 목업이 그림(고른 전결기준에서 생략되는 결재자는 점선 + '빠짐', 최종 승인자 빨간 테두리) — AS-IS 는 BizBaseApproval 컴포넌트.
   before_mockup: "예전 목업(수진): 업무구분 탭(실행예산 · 사내 · W/G) + 적용 조건(글자) · 결재선(글자 'A → B') 한 줄씩. 그 예시를 결재선 3개 + 전결기준 줄로 옮김"
 
 elements:
@@ -53,6 +57,12 @@ elements:
       front: { handler: "aavSave()", file: "admin-asis-apv.js:aavSave", logic: "저장 버튼은 이것 하나. 변경이 없으면 흐리게 막힘. 검사: 유형 상세 필수 · 결재자 이름 필수(AS-IS approverTitle Required — 걸린 줄을 빨갛게) · 전결기준 구분 빈칸 · 중복 '전결기준 구분은 중복될 수 없습니다.' 통과하면 작업본을 원본에 반영해 localStorage(budgetai.admin.asisapv.v1) — '저장했습니다.'" }, backend: null, result: 저장 }
   - { id: btn-apv-revert, label: "되돌리기", type: button, crud: N, area: 제목 줄 오른쪽, event: onclick,
       front: { handler: "aavRevert()", file: "admin-asis-apv.js:aavRevert", logic: "저장 안 한 변경이 있을 때만. 작업본을 버리고 마지막 저장 상태로" }, backend: null, result: "저장 전 상태로" }
+  - { id: btn-apv-close-save, label: "저장하고 닫기 (탭 닫기 확인창)", type: button, crud: U, area: "확인창 — 저장 안 한 변경이 있는데 결재라인 탭 · 모든 탭을 닫을 때", event: onclick,
+      front: { handler: "aavCloseNow(how, id, true)", file: "admin-asis-apv.js:aavCloseNow", logic: "저장(aavSave) 뒤 탭을 닫음. 저장 검사에 걸리면 닫지 않음. admin.js 의 adminCloseTab · adminClearTabs 를 데코레이터로 감싸 물음. 브라우저 탭 닫기 · 새로고침은 브라우저 기본 확인창(beforeunload)" }, backend: null, result: "저장 + 탭 닫힘" }
+  - { id: btn-apv-close-discard, label: "저장 안 하고 닫기 (탭 닫기 확인창)", type: button, crud: N, area: "확인창", event: onclick,
+      front: { handler: "aavCloseNow(how, id, false)", file: "admin-asis-apv.js:aavCloseNow", logic: "작업본을 버리고(aavDiscard) 탭을 닫음" }, backend: null, result: "탭 닫힘" }
+  - { id: btn-apv-close-cancel, label: "취소 (탭 닫기 확인창)", type: button, crud: N, area: "확인창", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin-asis-apv.js:aavAskClose", logic: "닫지 않고 그대로" }, backend: null, result: "확인창 닫힘" }
   - { id: txt-apv-dirty, label: "저장 안 한 변경 있음 / 변경 없음", type: text, crud: N, area: 제목 줄 오른쪽, event: none,
       front: { handler: "aavHtml · aavDirtyDom", file: "admin-asis-apv.js:aavDirtyDom", logic: "고치는 즉시 표시. 글자 입력칸은 다시 그리지 않고 표시만 바꿈(입력 직후 [저장] 클릭이 사라지지 않게)" }, backend: null, result: 상태 표시 }
   - { id: sel-apv-reg-name, label: "전결기준 (미리보기용 선택)", type: select, crud: R, area: 미리보기 상자 오른쪽 위, event: onchange,
@@ -149,6 +159,7 @@ requirements:
   - { id: FR-APV-06, text: "관리자는 전결기준(구분 이름별로 결재가 끝나는 전결권자 또는 기안전결)을 추가 · 수정 · 삭제할 수 있어야 하며, '기본'은 삭제할 수 없고 구분 이름은 중복될 수 없어야 한다" }
   - { id: FR-APV-07, text: "관리자는 전결기준을 골라 실제 결재 순서(생략되는 결재자 · 전결권자)를 미리보기로 확인할 수 있어야 한다" }
   - { id: FR-APV-08, text: "결재자 순서와 전결기준은 제목 줄 [저장] 하나로 함께 확정되어야 하며, 저장 안 한 변경이 있으면 표시되고 다른 결재선 · 서비스로 넘어갈 때 확인해야 한다" }
+  - { id: FR-APV-12, text: "저장 안 한 변경이 있는데 결재라인 탭이나 브라우저를 닫으면 확인을 받아야 한다" }
   - { id: FR-APV-09, text: "결재자 이름이 빈 결재자가 있으면 저장되지 않고 그 줄이 표시되어야 한다" }
   - { id: FR-APV-10, text: "결재자 유형상세가 '기안자의 조직'이어도 관리자는 결재자를 구성원 전체에서 지정할 수 있어야 한다" }
   - { id: FR-APV-11, text: "관리자는 유형 상세와 결재자를 AS-IS 처럼 팝업에서 찾아 골라야 한다(조직은 조직 트리 검색, 권한 그룹은 그룹 트리, 결재자는 조직 구성원 · 그룹 사용자 · 이름/사번 구성원 검색)" }

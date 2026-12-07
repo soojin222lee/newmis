@@ -8,6 +8,9 @@
 //   · 새 결재선은 기본 결재자(기안 → 팀리더 → 본부장 → 부문장 → 총괄 → 대표이사)와 '기본' 전결기준을 갖고 시작
 //     (components/biz/classes/Approval.ts:getDefaultApprovalLine · getDefaultArbitraryDecisionRegulation)
 // admin-approval.js(수진)의 'apvline' 화면(업무구분 탭 + 적용 조건 · 결재선 글자 입력)은 고치지 않고, 이 파일이 'apvline' 키를 덮는다.
+// [2026.12.07] UX 점검 — 결재자 순서 표 칸 너비를 줄여 1280px 에도 들어가게 · 연회색 글자 진하게(대비 4.5:1 이상) · 미리보기에서 빠지는 결재자도 읽히게('빠짐' 글자 + 점선) ·
+//   결재라인 탭을 닫거나 브라우저를 닫을 때 확인(다른 메뉴로 옮겨 가는 건 고친 내용이 남아 있어 묻지 않음) ·
+//   결재선 생성 팝업 칸 이름 옆 설명 뺌 · 결재자 지정 팝업 사번 13px · 전결기준 설명 줄임
 // 목업에서 바꾼 것: 결재자유형 '사용자그룹' 제외(2차에서 사용자 그룹 안 씀) · 줄 끌기 대신 ▲▼ · 정보변경/삭제하기는 제목 줄 [정보 수정] · 팝업 안 [삭제]
 
 // ── 목업 데이터 ──
@@ -96,11 +99,11 @@ function aavPreview(l) {
     var fin = !self && top >= 0 && s.adt === AAV_ADT[top];
     var who = s.approver || (s.aType === '개인' ? '' : s.aType === '권한 그룹' ? s.detail + ' 권한 사용자' : (s.detail === '기안자의 조직' ? '기안자 조직' : s.detail) + (s.aType === '조직_직책자' ? '의 직책자' : ' 구성원'));
     html.push((i && !s.par ? '<span class="aav-arr">→</span>' : i ? '<span class="aav-arr" title="동시에 결재">∥</span>' : '')
-      + '<span class="aav-chip' + (skip ? ' skip' : '') + (fin ? ' stop' : '') + '"' + (skip ? ' title="이 전결기준에서는 빠짐"' : '') + '><b>' + (fin ? '승인' : aavE(s.type)) + '</b> ' + aavE(s.alias || s.title || '(이름 없음)') + (who ? '<i>' + aavE(who) + '</i>' : '') + '</span>');
+      + '<span class="aav-chip' + (skip ? ' skip' : '') + (fin ? ' stop' : '') + '"' + (skip ? ' title="이 전결기준에서는 빠짐"' : '') + '><b>' + (fin ? '승인' : aavE(s.type)) + (skip ? ' <em class="aav-skip-t">빠짐</em>' : '') + '</b> ' + aavE(s.alias || s.title || '(이름 없음)') + (who ? '<i>' + aavE(who) + '</i>' : '') + '</span>');
   });
   return '<div class="aav-prev">' + html.join('') + '</div>'
     + '<div class="aav-prev-n">' + (self ? '기안전결 — 기안만으로 끝납니다. ' : top < 0 ? '켠 전결권자가 없어 팀리더~대표이사는 모두 빠집니다. ' : '')
-    + '회색 점선은 이 기준에서 빠지는 결재자, 빨간 테두리는 최종 승인자(켠 전결권자 중 가장 높은 사람), ∥ 는 바로 앞 사람과 동시에 결재</div>';
+    + '점선 · \'빠짐\'은 이 기준에서 빠지는 결재자, 빨간 테두리는 최종 승인자(켠 전결권자 중 가장 높은 사람), ∥ 는 바로 앞 사람과 동시에 결재</div>';
 }
 
 var AAV_SEL_IC = 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M2.5 4.5 6 8l3.5-3.5%22 fill=%22none%22 stroke=%22%23475569%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E")';
@@ -116,7 +119,7 @@ function aavHtml() {
     }).join('') : '<div class="aav-empty0">결재선이 존재하지 않습니다.</div>')
     + '<div class="aas-side-btns"><button class="adm-btn pri" style="flex:1" onclick="aavLineForm(null)">＋ 결재선 생성</button></div></div>';
 
-  if (!l) return '<div class="aas-split">' + left + '<div class="aas-main aar-empty">왼쪽에서 결재선을 고르거나 [＋ 결재선 생성]으로 만드세요.</div></div>' + aavNote();
+  if (!l) return '<div class="aav-wrap"><div class="aas-split">' + left + '<div class="aas-main aar-empty">왼쪽에서 결재선을 고르거나 [＋ 결재선 생성]으로 만드세요.</div></div>' + aavNote() + '</div>';
 
   // 제목 줄: 결재선 정보 + [정보 수정] · 저장(한 곳)
   var head = '<div class="aav-head"><div class="aav-head-l"><div class="aav-title-row"><b class="aav-title">' + aavE(l.svc) + ' &gt; ' + aavE(l.title) + '</b>'
@@ -166,7 +169,7 @@ function aavHtml() {
     + '<div class="aas-scroll"><table class="adm-table aas-table aav-table aav-steps"><thead><tr>'
     + th('순서', '', 1) + th('구분') + th('결재자 이름 · 별칭', '결재자 이름: 미리보기에 보이는 이름 (AS-IS: 결재선명) / 별칭: 기본 결재자(팀리더 등)를 다른 이름으로 보일 때 (AS-IS: 결재선명별칭)')
     + th('결재자', '정해진 사람. 비우면 기안할 때 정함') + th('결재자 유형') + th('유형 상세', '권한 그룹이면 어느 그룹, 조직이면 어느 조직 (AS-IS: 결재자유형상세)')
-    + th('병렬', '바로 위 결재자와 동시에 결재', 1) + th('담당조직', '권한 그룹 결재자를 기안 조직 담당자로 찾음', 1) + th('필수', '기안자가 결재선을 바꿀 때 지우거나 옮길 수 없는 결재자', 1) + '<th></th>'
+    + th('병렬', '바로 위 결재자와 동시에 결재', 1) + th('담당<br>조직', '권한 그룹 결재자를 기안 조직 담당자로 찾음', 1) + th('필수', '기안자가 결재선을 바꿀 때 지우거나 옮길 수 없는 결재자', 1) + '<th></th>'
     + '</tr></thead><tbody>' + steps + '</tbody></table></div>';
 
   // 전결기준
@@ -180,12 +183,12 @@ function aavHtml() {
       + '<td class="aav-c"><button class="aav-sw' + (r.used ? ' on' : '') + '"' + (base ? ' disabled title="\'기본\'은 끌 수 없습니다"' : '') + ' onclick="event.stopPropagation();aavSetReg(' + i + ',\'used\',' + !r.used + ')"><span></span></button></td>'
       + '<td class="aav-c">' + (base ? '' : '<button class="adm-btn sm del" onclick="event.stopPropagation();aavDelReg(' + i + ')">삭제</button>') + '</td></tr>';
   }).join('');
-  var regBox = '<div class="adm-toolbar aas-bar aav-mt"><b class="aar-h0">전결기준</b><span class="adm-muted aav-sub">켠 전결권자만 결재하고, 그중 가장 높은 사람이 최종 승인 · 줄을 누르면 위 미리보기에 그 기준이 보입니다</span><span class="aas-sp"></span>'
+  var regBox = '<div class="adm-toolbar aas-bar aav-mt"><b class="aar-h0">전결기준</b><span class="adm-muted aav-sub">켠 사람 중 가장 높은 사람이 최종 승인 · 줄을 누르면 미리보기</span><span class="aas-sp"></span>'
     + '<button class="adm-btn sm" onclick="aavAddReg()">＋ 전결기준 추가</button></div>'
     + '<table class="adm-table aas-table aav-table"><thead><tr><th>구분</th>' + AAV_ADT.map(function (t) { return '<th class="aav-c">' + t + '</th>'; }).join('')
     + th('기안전결', '켜면 기안만으로 결재가 끝남', 1) + '<th class="aav-c">사용</th><th></th></tr></thead><tbody>' + regs + '</tbody></table>';
 
-  return '<div class="aas-split">' + left + '<div class="aas-main">' + head + prev + stepBox + regBox + '</div></div>' + aavNote();
+  return '<div class="aav-wrap"><div class="aas-split">' + left + '<div class="aas-main">' + head + prev + stepBox + regBox + '</div></div>' + aavNote() + '</div>';
 }
 function aavNote() {
   return '<div class="adm-note">※ 결재선 = 업무(관련 업무)마다 누가 어떤 순서로 결재하는지입니다. 새 결재선은 기본 결재자(기안 → 팀리더 → 본부장 → 부문장 → 총괄 → 대표이사, 기안자 조직의 직책자)로 시작하고, [＋ 결재자 추가]한 줄은 기본 결재자 앞(기안 다음)에 들어갑니다.<br>'
@@ -227,9 +230,9 @@ function aavLineForm(id) {
     : '<select id="aav-f-svc" onchange="aavFClr()"><option value="">서비스를 선택 하세요.</option>' + AAV_SVC.map(function (s) { return '<option' + (r.svc === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>';
   admModal('<div class="adm-modal aav-modal"><div class="adm-modal-head"><b>결재선 ' + (l ? '정보 수정' : '생성') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="adm-form aav-form"><div class="adm-field full"><label>서비스' + (l ? '' : '<span class="req">*</span>') + '</label>' + svcField + '</div>'
-    + '<div class="adm-field full"><label>결재선 코드<span class="req">*</span> <span class="aav-lh">업무 화면이 이 결재선을 찾을 때 쓰는 값 · 겹치면 안 됨</span></label><input id="aav-f-name" value="' + aavE(r.name) + '" placeholder="예: BUDGET_EXEC" oninput="aavFClr()">'
+    + '<div class="adm-field full"><label>결재선 코드<span class="req">*</span></label><input id="aav-f-name" value="' + aavE(r.name) + '" placeholder="예: BUDGET_EXEC" oninput="aavFClr()">'
     + (l ? '<div class="aav-warn">바꾸면 이 결재선을 쓰는 업무 화면과 연결이 끊길 수 있습니다.</div>' : '') + '</div>'
-    + '<div class="adm-field full"><label>표시 제목<span class="req">*</span> <span class="aav-lh">목록 · 미리보기에 보이는 이름</span></label><input id="aav-f-title" value="' + aavE(r.title) + '" placeholder="예: 실행예산 결재" oninput="aavFClr()"></div>'
+    + '<div class="adm-field full"><label>표시 제목<span class="req">*</span></label><input id="aav-f-title" value="' + aavE(r.title) + '" placeholder="예: 실행예산 결재" oninput="aavFClr()"></div>'
     + '<div class="adm-field full"><label>관련 업무<span class="req">*</span></label><select id="aav-f-act" onchange="aavFClr()"><option value="">관련 업무를 선택 하세요.</option>'
     + AAV_ACT.map(function (a) { return '<option' + (r.activity === a ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></div></div>'
     + '<div class="adm-modal-foot aav-foot">' + (l ? '<button class="adm-btn del" onclick="aavAskDelLine(' + l.id + ')">삭제</button>' : '') + '<span class="aas-sp"></span>'
@@ -482,6 +485,35 @@ function aavSave() {
   admSectionBody = function (key) { return key === 'apvline' ? aavHtml() : before(key); };
 })();
 
+// [2026.12.07] 저장 안 한 변경 확인 — 고친 내용은 aavWork(메모리)에 있어 다른 메뉴 · 탭으로 옮겨 가도 남음(묻지 않음).
+//   사라지는 경우만 물음: 결재라인 탭 닫기 · 모든 탭 닫기(admin.js adminCloseTab · adminClearTabs 를 데코레이터로 감쌈) · 브라우저 탭 닫기 / 새로고침(beforeunload)
+function aavDiscard() { aavWork = null; aavDirty = false; aavErrRow = null; }
+function aavAskClose(how, id) {
+  admModal('<div class="adm-modal" style="width:460px"><div class="adm-modal-head"><b>저장하지 않은 변경</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-confirm">결재라인 「' + aavE(aavWork ? aavWork.title : '') + '」에 저장하지 않은 변경이 있습니다.<br><span class="adm-muted">저장하지 않고 닫으면 고친 내용이 사라집니다.</span></div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button>'
+    + '<button class="adm-btn" onclick="aavCloseNow(\'' + how + '\',' + id + ',false)">저장 안 하고 닫기</button>'
+    + '<button class="adm-btn pri" onclick="aavCloseNow(\'' + how + '\',' + id + ',true)">저장하고 닫기</button></div></div>');
+}
+function aavCloseNow(how, id, save) {
+  admCloseModal();
+  if (save && !aavSave()) return;
+  aavDiscard();
+  if (how === 'all') aavClearTabsBefore(); else aavCloseTabBefore(id);
+}
+var aavCloseTabBefore = typeof adminCloseTab === 'function' ? adminCloseTab : function () {};
+var aavClearTabsBefore = typeof adminClearTabs === 'function' ? adminClearTabs : function () {};
+if (typeof adminCloseTab === 'function') adminCloseTab = function (id) {
+  var t = (typeof adminTabs !== 'undefined' ? adminTabs : []).find(function (x) { return x.id === id; });
+  if (t && t.key === 'apvline' && aavDirty && adminTabs.length > 1) { aavAskClose('one', id); return; }
+  aavCloseTabBefore(id);
+};
+if (typeof adminClearTabs === 'function') adminClearTabs = function () {
+  if (aavDirty && (typeof adminTabs !== 'undefined' ? adminTabs : []).some(function (x) { return x.key === 'apvline'; })) { aavAskClose('all', 0); return; }
+  aavClearTabsBefore();
+};
+window.addEventListener('beforeunload', function (e) { if (aavDirty) { e.preventDefault(); e.returnValue = ''; } });
+
 (function aavStyle() {
   if (document.getElementById('aav-style')) return;
   var st = document.createElement('style'); st.id = 'aav-style';
@@ -555,6 +587,16 @@ function aavSave() {
     + '.aav-warn{font-size:12.5px;color:#b45309;font-weight:600;margin-top:5px}'
     + '.aav-form select{-webkit-appearance:none;-moz-appearance:none;appearance:none;height:37px;padding-right:34px;cursor:pointer;background:#fff ' + AAV_SEL_IC + ' no-repeat right 12px center/12px 12px}'
     + '.aav-ferr{color:#c40025;font-size:12.5px;font-weight:700;margin-top:5px}'
-    + '.adm-form .aav-fbad{border-color:#c40025!important;box-shadow:0 0 0 2px #fdecec}';
+    + '.adm-form .aav-fbad{border-color:#c40025!important;box-shadow:0 0 0 2px #fdecec}'
+    // [2026.12.07 UX 점검] 1. 결재자 순서 표 — 칸 안 여백 · 입력칸 너비를 줄여 1280px 에도 들어가게
+    + '.aav-steps td,.aav-steps th{padding-left:4px!important;padding-right:4px!important}.aav-no{min-width:0}.aav-steps .aav-mv{width:18px;height:20px}.aav-steps .aav-mvs{margin-left:4px}.aav-steps th{line-height:1.3}'
+    + '.aav-steps .aav-in-name{width:96px}.aav-steps .aav-in.aav-in-alias{width:68px}.aav-steps .aav-namec{min-width:0}'
+    + '.aav-steps .aav-pickbtn,.aav-steps .aav-select{padding-left:7px;padding-right:22px;background-position:right 7px center}.aav-steps .aav-pickbtn{min-width:0}'
+    // 2. 연회색 글자 진하게 — 공유 .adm-muted 는 고치지 않고 .aav-wrap 안에서만
+    + '.aav-wrap .adm-muted{color:#64748b}.aav-wrap .aav-saved,.aav-wrap .aav-sub{color:#475569}.aav-arr{color:#64748b}.aav-empty0{color:#64748b}.aav-off td{color:#64748b}.aav-legend,.aav-prev-n{color:#475569}'
+    + '.aav-pop .adm-code{font-size:13px;color:#334155}'   // 7. 결재자 지정 팝업 사번
+    // 3. 빠지는 결재자 — 흐리게(opacity) 하지 않고 점선 · 옅은 바탕 + '빠짐' 글자(색만으로 구분하지 않음)
+    + '.aav-chip.skip{opacity:1;border-style:dashed;border-color:#94a3b8;background:#f1f5f9;color:#475569}.aav-chip.skip b,.aav-chip.skip i{color:#64748b}'
+    + '.aav-skip-t{font-style:normal;font-size:11px;font-weight:800;color:#475569;background:#e2e8f0;border-radius:4px;padding:0 4px;margin-left:2px}';
   document.head.appendChild(st);
 })();
