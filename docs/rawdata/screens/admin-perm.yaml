@@ -5,6 +5,8 @@
 # [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹', 권한 관리 메뉴의 탭 [사용자 역할] → [권한 그룹] · [권한 관리] → [허용 설정] (탭 순서: 권한 그룹 → 허용 설정 → IP접근제어). 데이터 · 코드 이름(Role · identity · aarRole*)은 그대로
 
 # [2026.12.01 오후 남주] 현업: 서비스가 하나로 통일됨 → 서비스 구분 조회 · 표 칸 뺌(메뉴 · 화면 · 프로그램 모두). 화면 대상 칸은 라우팅경로 · 파일 경로
+# [2026.12.07 남주] UX 점검 반영 — 글자 대비(인원수 · 그룹 코드 13px · 미사용 그룹 · 꺼진 대상 · 탭 허용 수) · 왼쪽 표 '사용' 칸 뺌(미사용만 이름 옆 배지, 권한 그룹 탭과 같게) ·
+#   화면 탭 경로 칸은 '/' 뒤에서 줄바꿈(1280px 에서 표가 밀리던 것) · 제목 '「PM」의' · 표 아래 ※ 안내 모두 뺌(결정) · 저장 안 한 체크는 탭 · 브라우저 닫을 때 확인(admin-asis-role.js aarAskClose)
 
 screen:
   id: s-admin-perm
@@ -31,8 +33,8 @@ screen:
 
 
 elements:
-  - { id: grid-perm-role, label: "권한 그룹 목록 (그룹명 · 그룹 코드 · 사용, 트리)", type: grid, crud: R, area: "왼쪽", event: none,
-      front: { handler: "aarTreeTable", file: "admin-asis-role.js:aarTreeTable", logic: "권한 그룹 트리. 그룹명 옆에 소속 사용자 수. 미사용 권한 그룹은 회색" }, backend: null, result: "권한 그룹 트리" }
+  - { id: grid-perm-role, label: "권한 그룹 목록 (그룹명 · 그룹 코드, 트리)", type: grid, crud: R, area: "왼쪽", event: none,
+      front: { handler: "aarTreeTable", file: "admin-asis-role.js:aarTreeTable", logic: "권한 그룹 트리. 그룹명 옆에 소속 사용자 수. 사용 칸은 없고 미사용 권한 그룹만 이름 옆에 '미사용' 배지(권한 그룹 탭과 같음)" }, backend: null, result: "권한 그룹 트리" }
   - { id: row-perm-role, label: "권한 그룹 줄 클릭 (선택)", type: grid-row, crud: R, area: "왼쪽", event: onclick,
       front: { handler: "aarPermPick(id)", file: "admin-asis-role.js:aarPermPick", logic: "오른쪽에 그 권한 그룹의 권한. 저장하지 않은 변경이 있으면 '저장하지 않은 변경' 확인 창. 고르기 전에는 '선택된 권한 그룹이 없습니다.'" }, backend: null, result: "권한 표 / 확인 창" }
   - { id: pop-perm-unsaved, label: "저장하지 않은 변경 확인 창", type: modal, crud: N, area: "팝업", event: onclick,
@@ -92,3 +94,4 @@ requirements:
   - { id: FR-PRM-09, text: "관리자는 팝업에서 권한 그룹 · 대상을 골라 권한을 엑셀로 내려받을 수 있어야 한다" }
   - { id: FR-PRM-10, text: "화면 대상은 메뉴 · 화면 관리의 화면 목록과 같아야 한다" }
   - { id: FR-PRM-11, text: "관리자는 대상마다 그 대상을 쓸 수 있는 권한 그룹을 한 번에 볼 수 있어야 한다" }
+  - { id: FR-PRM-12, text: "저장하지 않은 체크가 있는데 권한 관리 탭이나 브라우저를 닫으면 확인을 받아야 한다(저장하고 닫기 / 저장 안 하고 닫기 / 취소)" }

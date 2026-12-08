@@ -14,6 +14,8 @@
 //   · AS-IS 는 [저장] · 사용자 추가 버튼을 'IP접근제어에 등록된 IP' 에서만 보여 준다 → 목업은 안내 문구로만 표시
 //   · [2026.12.01] 권한 관리 화면 UI/UX 개편(A~G + 메뉴 상위 · 하위 연동) — 아래 ① 권한 관리 머리 주석 참고
 //   · [2026.12.01] 사용자 역할 화면 UI/UX 개편(저장 한 곳 · 역할 수정 모드 없앰 · 버튼 줄임 · AS-IS 대표 · 사용 · 하위 역할 포함 · 사용자 조회) — ② 머리 주석 참고
+//   · [2026.12.07] UX 점검: 글자 대비(인원수 · 그룹 코드 · 미사용 그룹 · 꺼진 대상 · 팝업 사번) · 허용 설정 왼쪽 표 사용 칸 뺌(미사용만 이름 옆) · 화면 탭 경로 칸 줄바꿈 ·
+//     안내의 AS-IS 비교 문장 뺌 · 저장 안 한 변경(권한 그룹 · 허용 설정 · IP 수정 중)은 탭 닫기 · 모든 탭 닫기 · 브라우저 닫기 때 확인(aarAskClose)
 
 // ── 목업 데이터 ──
 var AAR_SVC = ['기반관리 서비스', '수주형 서비스', '플랫폼 서비스', '추정 서비스', '투자 서비스', '데이터 인사이트', 'UI 가이드'];
@@ -105,11 +107,10 @@ function aarTreeTable(sel, pick, edit, hits) {
     var r = x.r, n = (AAR.roleUsers && AAR.roleUsers[r.id] || []).length;
     var hit = hits && hits[r.id];
     return '<tr class="' + (sel === r.id ? 'aas-on' : '') + (r.used ? '' : ' aas-ended') + (hit ? ' aar-hitrow' : '') + '" onclick="' + pick + '(' + r.id + ')" style="cursor:pointer">'
-      + '<td><span style="padding-left:' + (x.lv * 18) + 'px">' + (aarKids(r.id).length ? '▾ ' : '') + '<b>' + aarE(r.name) + '</b></span>' + (n ? ' <span class="adm-muted">' + n + '명</span>' : '') + (hit ? ' <span class="aar-hit">● ' + aarE(hit.join(', ')) + '</span>' : '') + '</td>'
-      + '<td class="adm-code">' + aarE(r.identity) + '</td>'
-      + '<td style="text-align:center">' + (r.used ? '<span class="adm-pill green">사용</span>' : '<span class="adm-pill gray">미사용</span>') + '</td></tr>';
+      + '<td><span style="padding-left:' + (x.lv * 18) + 'px">' + (aarKids(r.id).length ? '▾ ' : '') + '<b>' + aarE(r.name) + '</b></span>' + (n ? ' <span class="adm-muted">' + n + '명</span>' : '') + (r.used ? '' : ' <span class="adm-pill gray">미사용</span>') + (hit ? ' <span class="aar-hit">● ' + aarE(hit.join(', ')) + '</span>' : '') + '</td>'
+      + '<td class="adm-code">' + aarE(r.identity) + '</td></tr>';
   }).join('');
-  return '<table class="adm-table aas-table"><thead><tr><th>그룹명</th><th>그룹 코드</th><th style="text-align:center">사용</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  return '<table class="adm-table aas-table"><thead><tr><th>그룹명</th><th style="width:130px">그룹 코드</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
 // ════ ① 권한 관리 ════
@@ -295,7 +296,7 @@ function aarPermHtml() {
     return '<div class="aas-split aar-split">' + left + '<div class="aas-main aar-empty">왼쪽 권한 그룹 목록에서 권한 그룹을 고르세요.<br><span class="adm-muted">선택된 권한 그룹이 없습니다.</span></div></div>' + aarPermNote();
   }
   var ro = !role.used;
-  var head = '<div class="aar-phead"><b>「' + aarE(role.name) + '」 의 허용 설정</b> <span class="adm-code">' + aarE(role.identity) + '</span>'
+  var head = '<div class="aar-phead"><b>「' + aarE(role.name) + '」의 허용 설정</b> <span class="adm-code">' + aarE(role.identity) + '</span>'
     + (ro ? ' <span class="adm-pill gray">미사용</span>' : '') + '<span class="aas-sp"></span>'
     + '<button class="adm-btn" onclick="aarExcelOpen()">⬇ 엑셀 다운로드</button></div>';
   var tabs = '<div class="aar-ptabs">' + AAR_ATTRS.map(function (a) {
@@ -321,7 +322,7 @@ function aarPermHtml() {
       + ' <button class="aar-who" onclick="aarWhoOpen(\'' + id + '\')" title="이 대상을 쓸 수 있는 그룹 보기">그룹 보기</button>';
     return '<tr class="' + (chg[x.id] ? 'aar-chg' : '') + (st === 'off' ? ' aar-off' : '') + '"><td class="aar-cbcol">' + aarCb(st, 'aarPermFlip(\'' + id + '\')', ro) + '</td>'
       + '<td>' + name + '</td>'
-      + (x.cols || []).map(function (c) { return '<td class="adm-code">' + aarE(c) + '</td>'; }).join('') + '</tr>';
+      + (x.cols || []).map(function (c) { return '<td class="adm-code">' + aarE(c).split('/').join('/<wbr>') + '</td>'; }).join('') + '</tr>';
   }).join('') : '<tr><td colspan="9" class="aas-empty">조건에 맞는 대상이 없습니다.</td></tr>';
   var table = '<table class="adm-table aas-table aar-ptable"><thead><tr><th class="aar-cbcol" title="보이는 대상 모두 허용 / 모두 해제">' + aarCb(allSt, 'aarPermAllSet()', ro || !t.length) + '</th>'
     + hs.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
@@ -332,10 +333,9 @@ function aarPermHtml() {
       + '<button class="adm-btn"' + (n ? '' : ' disabled') + ' onclick="aarPermRevert()">되돌리기</button><button class="adm-btn pri"' + (n ? '' : ' disabled') + ' onclick="aarPermSave()">저장</button></div>';
   return '<div class="aas-split aar-split">' + left + '<div class="aas-main">' + head + tabs + desc + box + table + bar + '</div></div>' + aarPermNote();
 }
+// [2026.12.07] 표 아래 ※ 안내 뺌(결정) — 동작 설명은 md · YAML 에 있음
 function aarPermNote() {
-  return '<div class="adm-note">※ 체크는 바로 저장되지 않습니다. 바뀐 줄에 ● 표시가 붙고, 아래 [저장]을 눌러야 반영됩니다. 저장하지 않고 다른 권한 그룹을 고르면 저장할지 물어봅니다.<br>'
-    + '※ 메뉴는 상위 · 하위가 함께 움직입니다(상위를 끄면 하위도 꺼지고, 하위를 켜면 상위도 켜짐). 하위 일부만 켜진 상위는 ▣ 로 표시합니다. 줄에 마우스를 올리면 나오는 [그룹 보기]로 그 대상을 쓸 수 있는 권한 그룹을 한 번에 봅니다. 화면 목록은 [메뉴 · 화면 관리 > 화면]과 같습니다.<br>'
-    + '※ AS-IS 는 [저장]을 IP접근제어에 등록된 IP에서만 보여 줍니다. AS-IS 의 \'탭\' 설정 대상은 탭 관리를 옮기지 않아 제외했습니다. 권한 그룹 자체(추가 · 사용 여부)와 그룹별 사용자는 [권한 그룹] 탭에서 관리합니다.</div>';
+  return '';
 }
 function aasConfirmAar(title, msg, ok, call) {
   admModal('<div class="adm-modal" style="width:440px"><div class="adm-modal-head"><b>' + title + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
@@ -479,18 +479,14 @@ function aarRoleHtml() {
     }).join('') : '<tr><td colspan="11" class="aas-empty">' + (aarUQ.who || aarUQ.org ? '조건에 맞는 사용자가 없습니다.' : !role.used ? '미사용 권한 그룹입니다. 사용 중인 권한 그룹에만 사용자를 넣을 수 있습니다.' : '이 권한 그룹에 사용자가 없습니다. [＋ 사용자 추가]로 넣으세요.') + '</td></tr>';
     var table = '<table class="adm-table aas-table aar-utable"><thead><tr>'
       + (ro ? '' : '<th style="width:34px;text-align:center"><input type="checkbox"' + (allOn ? ' checked' : '') + ' onclick="aarUserPickAll(this.checked)" title="보이는 사용자 모두 선택"></th>')
-      + '<th class="num">No.</th><th class="aar-cbcol" title="대표 그룹 (AS-IS 와 같은 칸 — 뜻은 현업 확인 필요)">대표</th>' + (ro ? '<th>권한 그룹</th>' : '')
+      + '<th class="num">No.</th><th class="aar-cbcol" title="대표 그룹">대표</th>' + (ro ? '<th>권한 그룹</th>' : '')
       + '<th>사용자 유형</th><th>사번</th><th>이름</th><th>조직</th><th>담당 조직</th><th class="aar-cbcol">사용</th></tr></thead><tbody>' + rows + '</tbody></table>';
     right = '<div class="aas-main">' + head + box + info + table + '</div>';
   }
   var bar = '<div class="aar-pbar' + (chg.n ? ' dirty' : '') + '"><span>' + (chg.n ? '저장하지 않은 변경 <b>' + chg.n + '건</b> <span class="adm-muted">(권한 그룹 · 사용자 합계)</span>' : '<span class="adm-muted">바뀐 것 없음</span>') + '</span><span class="aas-sp"></span>'
     + '<button class="adm-btn"' + (chg.n ? '' : ' disabled') + ' onclick="aarRoleRevert()">되돌리기</button><button class="adm-btn pri"' + (chg.n ? '' : ' disabled') + ' onclick="aarRoleSaveAll()">저장</button></div>';
-  return '<div class="aas-split aar-split">' + left + right + '</div>' + bar
-    + '<div class="adm-note">※ 권한 그룹 등록 · 수정, 사용자 추가 · 제외 · 대표 · 사용 · 담당 조직은 바로 저장되지 않습니다. 바뀐 줄에 ● 표시가 붙고, 아래 [저장]을 눌러야 반영됩니다(여러 권한 그룹을 고친 뒤 한 번에 저장).<br>'
-    + '※ 권한 그룹은 트리로 관리합니다. 줄에 마우스를 올리면 나오는 [수정]으로 그룹명 · 그룹 코드(중복 불가) · 사용 여부를 고칩니다. 저장한 권한 그룹은 지울 수 없고 미사용으로 정리합니다(AS-IS 와 같음). 저장 전 새 그룹만 [수정] 팝업에서 지울 수 있습니다. 사용자가 있는 권한 그룹은 끌 수 없습니다.<br>'
-    + '※ [＋ 사용자 추가] — HR 구성원(직책자만 보기 가능) 또는 시스템 계정(HR 에 없이 직접 등록한 사용자 · 관리자 계정 포함)에서 고릅니다. 담당 조직은 담당 조직 칸을 눌러 여러 개 지정합니다.<br>'
-    + '※ 대표 · 사용은 AS-IS 사용자목록에 있는 칸입니다(대표의 정확한 뜻은 현업 확인 필요). [하위 그룹 포함]을 켜면 하위 그룹 사람까지 함께 보며, 이때는 보기만 됩니다.<br>'
-    + '※ 권한 그룹 목록 위 칸에 이름 · 사번을 넣고 조회하면, 그 사람이 들어 있는 권한 그룹이 표시됩니다.</div>';
+  // [2026.12.07] 표 아래 ※ 안내 뺌(결정) — 동작 설명은 md · YAML 에 있음
+  return '<div class="aas-split aar-split">' + left + right + '</div>' + bar;
 }
 function aarRoleForm(mode, id) {
   var r = mode === 'edit' ? aarRole(id) : null;
@@ -672,8 +668,58 @@ function aarFindUser(q) {
   var p = ADMIN_SECTIONS.find(function (x) { return x.key === 'perm'; });
   if (p) { p.desc = '권한 그룹을 고르고 메뉴 · 화면 · 프로그램마다 허용여부를 정합니다.'; p.src = '관리자 직접 설정 (AS-IS 권한 관리 — 역할 × 대상 허용여부)'; }
   var before = admSectionBody;
-  admSectionBody = function (key) { return key === 'perm' ? aarPermHtml() : key === 'role' ? aarRoleHtml() : before(key); };
+  admSectionBody = function (key) { return key === 'perm' ? '<div class="aar-wrap">' + aarPermHtml() + '</div>' : key === 'role' ? '<div class="aar-wrap">' + aarRoleHtml() + '</div>' : before(key); };
 })();
+
+// [2026.12.07] 저장 안 한 변경 확인 — 권한 그룹 탭(여러 그룹 모아 저장) · 허용 설정 체크 · IP접근제어 수정 중.
+//   고친 내용은 메모리에 있어 다른 메뉴 · 탭으로 옮겨 가도 남음(묻지 않음). 사라지는 경우만 물음:
+//   권한 관리 탭 닫기 · 모든 탭 닫기(admin.js adminCloseTab · adminClearTabs 를 데코레이터로 감쌈) · 브라우저 탭 닫기 / 새로고침(beforeunload)
+//   결재라인(admin-asis-apv.js aavAskClose)과 같은 방식. IP 수정 상태(AIP_ED)는 뒤에 로드되는 admin-asis-ip.js 것이라 부를 때 확인
+var AAR_TAB_KEYS = ['perm', 'role', 'ip'];
+function aarDirtyList() {
+  var out = [];
+  if (AAR_SNAP) { var n = aarRoleChg().n; if (n) out.push(['role', '권한 그룹', n]); }
+  if (aarPermDraft && aarPermRole != null) { var p = aarPermDirtyN(); if (p) out.push(['perm', '허용 설정 「' + aarE((aarRole(aarPermRole) || {}).name || '') + '」', p]); }
+  if (typeof AIP_ED !== 'undefined' && AIP_ED && typeof aipEdDirty === 'function') { var i = aipEdDirty(); if (i) out.push(['ip', 'IP접근제어', i]); }
+  return out;
+}
+function aarAskClose(how, id) {
+  var list = aarDirtyList();
+  admModal('<div class="adm-modal" style="width:480px"><div class="adm-modal-head"><b>저장하지 않은 변경</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-confirm">권한 관리에 저장하지 않은 변경이 있습니다.<ul class="aar-dirty-l">' + list.map(function (x) { return '<li>' + x[1] + ' — <b>' + x[2] + '건</b></li>'; }).join('') + '</ul>'
+    + '<span class="aar-dirty-n">저장하지 않고 닫으면 고친 내용이 사라집니다.</span></div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button>'
+    + '<button class="adm-btn" onclick="aarCloseNow(\'' + how + '\',' + id + ',false)">저장 안 하고 닫기</button>'
+    + '<button class="adm-btn pri" onclick="aarCloseNow(\'' + how + '\',' + id + ',true)">저장하고 닫기</button></div></div>');
+}
+function aarCloseNow(how, id, save) {
+  admCloseModal();
+  var list = aarDirtyList().map(function (x) { return x[0]; });
+  if (save) {
+    // IP 는 검사(필수 · 형식 · 중복)에 걸리면 저장되지 않음 → 닫지 않고 빨간 칸을 보여 줌
+    if (list.indexOf('ip') >= 0) { aipEdSave(); if (AIP_ED) return; }
+    if (list.indexOf('role') >= 0) { aarSnapTake(); aarPersist(); aarSyncRoleNames(); }
+    if (list.indexOf('perm') >= 0 && aarPermEditable()) aarPermSaveDo();
+    admToast('권한 관리 변경을 저장했습니다.');
+  }
+  if (list.indexOf('role') >= 0 && !save) { var s = aarClone(AAR_SNAP); AAR.roles = s.roles; AAR.roleUsers = s.roleUsers; if (aarRoleSel != null && !aarRole(aarRoleSel)) aarRoleSel = null; aarUserChk = {}; }
+  if (list.indexOf('perm') >= 0) aarPermLoadDraft();
+  if (typeof AIP_ED !== 'undefined') AIP_ED = null;
+  if (how === 'all') aarClearTabsBefore(); else aarCloseTabBefore(id);
+}
+var aarCloseTabBefore = typeof adminCloseTab === 'function' ? adminCloseTab : function () {};
+var aarClearTabsBefore = typeof adminClearTabs === 'function' ? adminClearTabs : function () {};
+function aarTabOpen() { return (typeof adminTabs !== 'undefined' ? adminTabs : []).some(function (x) { return AAR_TAB_KEYS.indexOf(x.key) >= 0; }); }
+if (typeof adminCloseTab === 'function') adminCloseTab = function (id) {
+  var t = (typeof adminTabs !== 'undefined' ? adminTabs : []).find(function (x) { return x.id === id; });
+  if (t && AAR_TAB_KEYS.indexOf(t.key) >= 0 && adminTabs.length > 1 && aarDirtyList().length) { aarAskClose('one', id); return; }
+  aarCloseTabBefore(id);
+};
+if (typeof adminClearTabs === 'function') adminClearTabs = function () {
+  if (aarTabOpen() && aarDirtyList().length) { aarAskClose('all', 0); return; }
+  aarClearTabsBefore();
+};
+window.addEventListener('beforeunload', function (e) { if (aarDirtyList().length) { e.preventDefault(); e.returnValue = ''; } });
 
 (function aarStyle() {
   if (document.getElementById('aar-style')) return;
@@ -706,6 +752,13 @@ function aarFindUser(q) {
     + '.aar-ubox{padding:10px 12px;margin-bottom:10px}.aar-ubox .adm-search{width:170px}.aar-sub{font-size:13px;white-space:nowrap;margin-right:4px}.aar-add-tabs{padding:6px 18px 0;margin:0}'
     + '.aar-new-note{grid-column:1/-1;font-size:12.5px;color:#64748b;background:#f8fafc;border-radius:8px;padding:8px 10px}.aar-del{margin-right:auto;color:#dc2626;border-color:#fecaca}.aar-del:hover{background:#fef2f2}'
     + '.aar-xl-pop{padding:12px 20px 4px}.aar-xl-lbl{font-size:12.5px;font-weight:800;color:#475569;margin:8px 0 6px}.aar-xl-roles{max-height:240px}.aar-xl-attrs{display:flex;gap:16px;font-size:13.5px}.aar-xl-note{font-size:12.5px;margin:12px 0 4px}'
-    + '.aar-add-guide{padding:0 18px 4px;font-size:12.5px;color:#64748b}.aar-leader-chk{white-space:nowrap;font-size:13px}';
+    + '.aar-wrap .adm-muted{color:#475569;font-size:12.5px}.aar-wrap .adm-code{font-size:13px;color:#334155}.aar-wrap .adm-note{color:#475569}.aar-wrap .adm-pill{font-size:12px}.aar-wrap .adm-pill.gray{color:#475569}'
+    + '.aar-wrap .aas-table tr.aas-ended td,.aar-wrap .aar-ptable tr.aar-off td:not(.aar-cbcol),.aar-wrap .aar-utable tr.aar-off td:not(.aar-cbcol):not(:first-child){color:#64748b}'
+    + '.asite-content .aar-wrap .aar-utable th,.asite-content .aar-wrap .aar-utable td{padding-left:8px;padding-right:8px}'
+    + '.aar-wrap .aar-ptab-n{color:#64748b}.aar-wrap .aar-ptab.on .aar-ptab-n{color:#1d4ed8}.aar-wrap .aar-ptable th:nth-child(2){width:auto}'
+    + '.aar-split .aas-main .aar-ptable td.adm-code{font-size:12.5px;letter-spacing:0;white-space:normal;overflow-wrap:anywhere}'
+    + '.aar-who-row.aar-off td:first-child{color:#64748b}.aar-who-pop .adm-code,#aar-add-list .adm-code{font-size:13px;color:#334155}.aar-who-pop .adm-muted,.aar-xl-pop .adm-muted,#aar-add-list .adm-muted,#aar-add-n{color:#475569;font-size:12.5px}'
+    + '#aar-add-list .aar-dup{opacity:1}#aar-add-list .aar-dup b,#aar-add-list .aar-dup .adm-code,#aar-add-list .aar-dup .adm-muted{color:#64748b}'
+    + '.aar-dirty-l{margin:8px 0 6px;padding-left:18px;line-height:1.8}.aar-dirty-n{color:#475569;font-size:13px}.aar-add-guide{padding:0 18px 4px;font-size:12.5px;color:#475569}.aar-leader-chk{white-space:nowrap;font-size:13px}';
   document.head.appendChild(st);
 })();

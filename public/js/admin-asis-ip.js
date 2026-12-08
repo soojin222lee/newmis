@@ -13,6 +13,7 @@
 //   · 줄마다 [수정][삭제] · 하는 일 없는 [저장] 없앰 → 목록 [수정]을 누르면 그 자리에서 입력칸, [저장]으로 한 번에(사용자 탭과 같은 방식, AS-IS setEditFlag 도 같은 방식)
 //   · 운영모드 줄: 지금 상태(평상시 / 운영모드 중 · 전환 시각 · 전환자) + 전환 확인창에 영향 요약(사용 중인 IP 수 · 서비스모드 ON 화면 수). 두 번 확인은 AS-IS 그대로
 //   · [2026.12.01] 운영모드 해제 추가(AS-IS 에 없음) — 운영모드 중이면 [운영모드 해제] → 확인 → 평상시. 상태는 localStorage 에 남김(새로고침해도 유지)
+//   · [2026.12.07] UX 점검: 글자 대비(날짜 · 이름 · 건수 진하게, IP 13px) · 조회 칸 이름 띄어쓰기 · 최대 너비 1000px · 안내의 AS-IS 비교 문장 뺌 · 저장 안 한 수정은 탭 닫기 때 확인(admin-asis-role.js aarAskClose)
 //   · [2026.12.01] IP 소유자 사번: 직접 입력 → 칸(또는 돋보기)을 누르면 구성원 검색 팝업(이름/사번 + 조직 트리, 결재라인 결재자 지정과 같은 모양)에서 고름
 
 var AIP_ME = '13016';   // 목업 로그인 사용자 — 등록자 사번으로 자동 입력
@@ -72,8 +73,7 @@ function aipHtml() {
     + '<div class="adm-toolbar aas-bar"><span>검색결과 <b>' + list.length + '건</b> <span class="adm-muted">/ 총 ' + all.length + '건</span></span><span class="aas-sp"></span>'
     + '<button class="adm-btn pri" onclick="aipEditStart()">수정</button></div>'
     + '<table class="adm-table aas-table"><thead><tr><th class="num">No</th><th>등록일</th><th>수정일</th><th>IP 주소</th><th>IP 소유자 사번</th><th>등록자 사번</th><th style="text-align:center">사용여부</th></tr></thead><tbody>' + body + '</tbody></table>'
-    + '<div class="adm-note">' + (AIP_MODE_HIDE ? '' : '※ 운영모드(긴급) 전환 시 사용 중인 등록 IP에서만 접속할 수 있습니다. ') + '[수정]을 누르면 그 자리에서 IP 를 추가 · 고치고 [저장]으로 한 번에 반영합니다.<br>'
-    + '※ 등록한 IP 는 지우지 않고 사용여부를 꺼서 정리합니다(AS-IS 와 같음). 등록자는 로그인한 사람으로 자동 입력됩니다.</div>';
+    + (AIP_MODE_HIDE ? '' : '<div class="adm-note">※ 운영모드(긴급) 전환 시 사용 중인 등록 IP에서만 접속할 수 있습니다.</div>');   // [2026.12.07] 표 아래 ※ 안내 뺌(결정)
 }
 
 // ── 수정 모드 ──
@@ -172,13 +172,11 @@ function aipEditHtml() {
       + '<td style="text-align:center"><input type="checkbox"' + (r.used ? ' checked' : '') + ' onclick="aipEdUsed(\'' + r._key + '\',this.checked)" title="끄면 미사용 — 운영모드에서 이 IP 로 접속할 수 없음"></td>'
       + '<td>' + (r._new ? '<button class="adm-btn sm" onclick="aipEdDrop(\'' + r._key + '\')">삭제</button>' : '') + '</td></tr>';
   }).join('') || '<tr><td colspan="8" class="aas-empty">등록된 IP 가 없습니다. [＋ 행 추가]로 넣으세요.</td></tr>';
-  return '<div class="aus-edbar"><b>수정 중</b> <span>IP 주소 · IP 소유자 사번(눌러서 검색) · 사용여부를 고칩니다. 등록자는 로그인한 사람으로 자동 입력됩니다.</span><span class="aas-sp"></span>'
+  return '<div class="aus-edbar"><b>수정 중</b> <span>IP 주소 · IP 소유자 사번 · 사용여부를 고칩니다.</span><span class="aas-sp"></span>'
     + '<span class="adm-muted">바뀐 것 <b id="aip-ed-cnt">' + aipEdDirty() + '</b>건</span>'
-    + '<label class="adm-btn aip-up">엑셀 업로드<input type="file" accept=".xlsx,.xls" onchange="aipUpload(this)"></label>'
+    + '<label class="adm-btn aip-up" title="엑셀 칸: 사번 · 성명 · IP — 이미 있는 IP · 소유자는 빨간 줄로 표시">엑셀 업로드<input type="file" accept=".xlsx,.xls" onchange="aipUpload(this)"></label>'
     + '<button class="adm-btn" onclick="aipEdAdd()">＋ 행 추가</button><button class="adm-btn" onclick="aipEdCancel()">취소</button><button class="adm-btn pri" onclick="aipEdSave()">저장</button></div>'
-    + '<table class="adm-table aas-table aip-edtable"><thead><tr><th class="num">No</th><th>등록일</th><th>수정일</th><th>IP 주소 <span class="req">*</span></th><th>IP 소유자 사번 <span class="req">*</span></th><th>등록자 사번</th><th style="text-align:center">사용여부</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>'
-    + '<div class="adm-note">※ 저장된 IP 는 지우지 않고 사용여부를 끕니다(AS-IS 와 같음). 아직 저장하지 않은 새 줄만 [삭제]로 없앨 수 있습니다.<br>'
-    + '※ 엑셀 업로드 칸: <b>사번 · 성명 · IP</b>(AS-IS 양식). 이미 있는 IP · 소유자는 빨간 줄로 표시되고, 고치거나 삭제해야 저장됩니다.</div>';
+    + '<table class="adm-table aas-table aip-edtable"><thead><tr><th class="num">No</th><th>등록일</th><th>수정일</th><th>IP 주소 <span class="req">*</span></th><th>IP 소유자 사번 <span class="req">*</span></th><th>등록자 사번</th><th style="text-align:center">사용여부</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';   // [2026.12.07] 표 아래 ※ 안내 뺌(결정)
 }
 
 // ── IP 소유자 고르기 — 구성원 검색 팝업(결재라인 결재자 지정 BizBaseMemberSearchPopup 과 같은 모양, 스타일은 admin-asis-apv.js 의 aav-pop-*) ──
@@ -236,7 +234,9 @@ function aipMemRender() {
 
 (function aipInstall() {
   if (typeof AAS_RENDER === 'undefined') return;
-  AAS_RENDER.ip = aipHtml;
+  // [2026.12.07] 화면 안에서만 스타일을 덮도록 래퍼(.aip-wrap) · 조회 칸 이름을 표 제목과 같은 띄어쓰기로(admin-asis.js 는 고치지 않음)
+  AAS_RENDER.ip = function () { return '<div class="aip-wrap">' + aipHtml() + '</div>'; };
+  if (typeof AAS_SC !== 'undefined' && AAS_SC.ip && AAS_SC.ip.search) { var L = { ip: 'IP 주소', owner: 'IP 소유자 사번', by: '등록자 사번' }; AAS_SC.ip.search.forEach(function (x) { if (L[x.k]) x.label = L[x.k]; }); }
   // 운영모드 숨김 중에는 메뉴 소개 문구에서도 운영모드 말을 뺌(admin-asis.js · admin-menu-group.js 는 고치지 않음)
   if (AIP_MODE_HIDE && typeof ADMIN_SECTIONS !== 'undefined') {
     var ip = ADMIN_SECTIONS.find(function (x) { return x.key === 'ip'; }); if (ip) ip.desc = '접속을 허용할 IP 를 등록하고 관리합니다.';
@@ -258,6 +258,8 @@ function aipMemRender() {
     + '.aip-owner{display:flex;align-items:center;gap:8px}.aip-pick{position:relative;width:130px}.aip-edtable .aip-pick .aip-pick-in{max-width:none;width:130px;padding-right:30px;cursor:pointer;background:#fff}.aip-pick-b{position:absolute;right:3px;top:50%;transform:translateY(-50%);border:0;background:none;color:#64748b;cursor:pointer;padding:3px;display:flex}.aip-pick-b:hover{color:#1d4ed8}.aip-name{font-size:12.5px;white-space:nowrap}'
     + '.aip-edtable tr.aip-new td{background:#f0f9ff}.aip-edtable tr.aip-bad td{background:#fef2f2!important;color:#b91c1c}.aip-edtable tr.aip-unused td{color:#94a3b8}'
     + '.aip-newtag{font-size:12px;font-weight:700;color:#0369a1}.aip-up{position:relative;overflow:hidden;cursor:pointer}.aip-up input{position:absolute;inset:0;opacity:0;cursor:pointer}'
+    + '.aip-wrap{max-width:1000px}.aip-wrap .adm-muted{color:#475569;font-size:12.5px}.aip-wrap .adm-code{font-size:13px;color:#334155}.aip-wrap .adm-note{color:#475569}.aip-wrap .adm-pill{font-size:12px}.aip-wrap .adm-pill.gray{color:#475569}'
+    + '.aip-wrap .aas-table tr.aas-ended td,.aip-wrap .aip-edtable tr.aip-unused td{color:#64748b}.aip-wrap .aip-name{font-size:12.5px}.aip-wrap .aus-edbar b,.aip-wrap .aus-edbar .adm-muted{white-space:nowrap}'
     + '.aus-edbar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:13.5px;color:#92400e}.aus-edbar b{color:#78350f}';
   document.head.appendChild(s);
 })();

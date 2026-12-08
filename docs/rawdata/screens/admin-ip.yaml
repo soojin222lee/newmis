@@ -3,6 +3,8 @@
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
 # [2026.12.01 남주] AS-IS 맞춤(사용여부 칸 · 등록자 자동 · 엑셀 칸 사번 · 성명 · IP · 중복 검사) + 목록 [수정]에서 그 자리 고침 · 운영모드 상태 표시 · 전환 영향 요약 (public/js/admin-asis-ip.js)
 # [2026.12.07 남주] 운영모드 줄(상태 · [운영모드 전환] · [운영모드 해제]) 잠깐 숨김 — admin-asis-ip.js AIP_MODE_HIDE = true. 표 아래 안내 · 탭 설명 · 권한 관리 묶음 설명에서도 운영모드 말을 뺌(aipHtml · aipInstall). 아래 운영모드 요소 · FR-IPC-07 은 다시 켤 때를 위해 남겨 둠
+# [2026.12.07 남주] UX 점검 반영 — 글자 대비(날짜 · 이름 · 건수 진하게, IP 13px) · 조회 칸 이름을 표 제목과 같게(IP 주소 · IP 소유자 사번 · 등록자 사번) · 화면 최대 너비 1000px ·
+#   '수정 중' 줄 안내 줄임 · 표 아래 ※ 안내 모두 뺌(결정 — 엑셀 칸 사번 · 성명 · IP 는 [엑셀 업로드] 마우스 설명으로) · 수정 중 탭 · 브라우저 닫을 때 확인(admin-asis-role.js aarAskClose)
 
 screen:
   id: s-admin-ip
@@ -38,11 +40,11 @@ elements:
       front: { handler: "aipModeDo()", file: "admin-asis-ip.js:aipModeDo", logic: "목업 스텁, 동작 없음 — 상태만 운영모드 중으로. AS-IS 는 /sse/publish 로 Run Emergency Mode 발행" }, backend: null, result: "운영모드 중 표시" }
   - { id: btn-ip-mode-cancel, label: "취소 (확인창)", type: button, crud: N, area: "확인창 아래", event: "onclick",
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "전환하지 않고 닫기" }, backend: null, result: "그대로" }
-  - { id: inp-ip-ip, label: "IP주소", type: input, crud: R, area: "조회 조건", event: "onclick",
+  - { id: inp-ip-ip, label: "IP 주소", type: input, crud: R, area: "조회 조건", event: "onclick",
       front: { handler: "aasSetDraft('ip','ip',값) · Enter=aasSearch('ip')", file: "admin-asis.js:aasSetDraft", logic: "값이 들어간 줄만(부분 일치). [조회]/Enter 로 적용" }, backend: null, result: "조회 조건" }
-  - { id: inp-ip-owner, label: "IP소유자사번", type: input, crud: R, area: "조회 조건", event: "onclick",
+  - { id: inp-ip-owner, label: "IP 소유자 사번", type: input, crud: R, area: "조회 조건", event: "onclick",
       front: { handler: "aasSetDraft('ip','owner',값) · Enter=aasSearch('ip')", file: "admin-asis.js:aasSetDraft", logic: "값이 들어간 줄만(부분 일치)" }, backend: null, result: "조회 조건" }
-  - { id: inp-ip-by, label: "등록자사번", type: input, crud: R, area: "조회 조건", event: "onclick",
+  - { id: inp-ip-by, label: "등록자 사번", type: input, crud: R, area: "조회 조건", event: "onclick",
       front: { handler: "aasSetDraft('ip','by',값) · Enter=aasSearch('ip')", file: "admin-asis.js:aasSetDraft", logic: "값이 들어간 줄만(부분 일치)" }, backend: null, result: "조회 조건" }
   - { id: btn-ip-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: "onclick",
       front: { handler: "aasReset('ip')", file: "admin-asis.js:aasReset", logic: "조회 조건을 비움" }, backend: null, result: "전체 목록" }
@@ -53,7 +55,7 @@ elements:
   - { id: btn-ip-edit, label: "수정", type: button, crud: N, area: "표 위", event: "onclick",
       front: { handler: "aipEditStart()", file: "admin-asis-ip.js:aipEditStart", logic: "수정 모드 — 그 자리에서 입력칸으로. 위에 '수정 중' 줄 · 바뀐 건수 · [엑셀 업로드] · [＋ 행 추가] · [취소] · [저장]" }, backend: null, result: "수정 모드" }
   - { id: btn-ip-upload, label: "엑셀 업로드 (수정 모드)", type: button, crud: C, area: "'수정 중' 줄", event: "onchange",
-      front: { handler: "aipUpload(파일칸)", file: "admin-asis-ip.js:aipUpload", logic: "AS-IS 엑셀 칸 사번 · 성명 · IP. 고른 파일의 줄을 새 줄로 넣고 바로 검사 — 이미 있는 IP · 소유자는 빨간 줄 + '유효하지 않은 데이터가 존재합니다.'. 목업 스텁: 파일을 읽지 않고 예시 3줄" }, backend: null, result: "새 줄" }
+      front: { handler: "aipUpload(파일칸)", file: "admin-asis-ip.js:aipUpload", logic: "마우스를 올리면 '엑셀 칸: 사번 · 성명 · IP' 설명. AS-IS 엑셀 칸 사번 · 성명 · IP. 고른 파일의 줄을 새 줄로 넣고 바로 검사 — 이미 있는 IP · 소유자는 빨간 줄 + '유효하지 않은 데이터가 존재합니다.'. 목업 스텁: 파일을 읽지 않고 예시 3줄" }, backend: null, result: "새 줄" }
   - { id: btn-ip-add, label: "＋ 행 추가 (수정 모드)", type: button, crud: C, area: "'수정 중' 줄", event: "onclick",
       front: { handler: "aipEdAdd()", file: "admin-asis-ip.js:aipEdAdd", logic: "맨 위에 빈 줄(등록자 = 로그인한 사람, 사용 켬)" }, backend: null, result: "빈 줄" }
   - { id: inp-ip-ed-ip, label: "IP 주소 (필수)", type: input, crud: U, area: "수정 표", event: "oninput",
@@ -92,3 +94,4 @@ requirements:
   - { id: FR-IPC-08, text: "화면에 지금 운영모드 상태(평상시 / 운영모드 중 · 전환 시각 · 전환자)가 보여야 한다" }
   - { id: FR-IPC-09, text: "관리자는 운영모드 중에 확인을 거쳐 운영모드를 해제하고 평상시로 돌아갈 수 있어야 한다" }
   - { id: FR-IPC-10, text: "관리자는 IP 소유자를 구성원 검색 팝업(이름/사번 · 조직)에서 골라 넣을 수 있어야 한다" }
+  - { id: FR-IPC-11, text: "수정 중에 저장하지 않고 권한 관리 탭이나 브라우저를 닫으면 확인을 받아야 한다" }

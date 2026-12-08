@@ -4,6 +4,9 @@
 # [2026.12.01 남주] UI/UX 개편 — 저장 한 곳(되돌리기/저장 줄) · 역할 수정 모드 없앰(＋ 역할 등록 · 줄 [수정]) · 버튼 줄임(엑셀 ▾ · ＋ 사용자 추가 · 역할에서 제외) · AS-IS 빠진 대표 · 사용 칸 · 하위 역할 포함 · 사용자목록 조회
 # [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹', 권한 관리 메뉴의 탭 [사용자 역할] → [권한 그룹] · [권한 관리] → [허용 설정] (탭 순서: 권한 그룹 → 허용 설정 → IP접근제어). 데이터 · 코드 이름(Role · identity · aarRole*)은 그대로
 # [2026.12.01 남주] 화면 말 '식별값' → '그룹 코드'(AS-IS 칸 이름은 식별값, 값은 identity)
+# [2026.12.07 남주] UX 점검 반영 — 글자 대비(인원수 · 그룹 코드 13px · 미사용 그룹 · 꺼진 사용자 · 사용자 추가 팝업 사번 · 이미 있음) · 표 아래 ※ 안내 모두 뺌(결정, 처음엔 AS-IS 비교 문장 뺌만 했다가 전부 뺌) ·
+#   저장 안 한 변경(권한 그룹 · 허용 설정 · IP 수정 중)은 권한 관리 탭 닫기 · 모든 탭 닫기 · 브라우저 닫기 때 확인(aarAskClose — admin.js adminCloseTab · adminClearTabs 데코레이터) ·
+#   줄 [수정]은 그대로 마우스를 올릴 때만 보임(항상 보이면 버튼이 너무 많아짐 — 결정)
 
 screen:
   id: s-admin-role
@@ -125,6 +128,15 @@ elements:
   - { id: btn-role-save, label: "저장", type: button, crud: U, area: "아래 저장 줄", event: onclick,
       front: { handler: "aarRoleSaveAll()", file: "admin-asis-role.js:aarRoleSaveAll", logic: "권한 그룹 · 사용자 변경을 한 번에 저장(localStorage budgetai.admin.asisrole.v1) — '권한 그룹 · 사용자 변경 N건을 저장했습니다.' 새 그룹 이름은 사용자 관리 권한 그룹 선택지에도 더함" }, backend: null, result: "토스트" }
 
+  - { id: pop-perm-close, label: "저장하지 않은 변경 확인 팝업 (권한 관리 탭 닫기)", type: popup, crud: N, area: "팝업", event: none,
+      front: { handler: "aarAskClose(how, id)", file: "admin-asis-role.js:aarAskClose", logic: "권한 관리 탭 닫기 · 모든 탭 닫기 때 저장 안 한 변경이 있으면 열림. 권한 그룹 · 허용 설정 「그룹」 · IP접근제어별 건수를 보여 줌(aarDirtyList). 다른 메뉴 · 탭으로 옮겨 가는 건 변경이 남아 있어 묻지 않음. 브라우저 닫기 / 새로고침은 브라우저 기본 확인(beforeunload)" }, backend: null, result: "확인 팝업" }
+  - { id: btn-perm-close-save, label: "저장하고 닫기", type: button, crud: U, area: "확인 팝업", event: onclick,
+      front: { handler: "aarCloseNow(how, id, true)", file: "admin-asis-role.js:aarCloseNow", logic: "IP 수정 중이면 먼저 검사(필수 · 형식 · 중복) — 걸리면 닫지 않고 빨간 칸을 보여 줌. 통과하면 권한 그룹 · 허용 설정 · IP 를 저장하고 탭을 닫음" }, backend: null, result: "저장 후 탭 닫힘" }
+  - { id: btn-perm-close-discard, label: "저장 안 하고 닫기", type: button, crud: N, area: "확인 팝업", event: onclick,
+      front: { handler: "aarCloseNow(how, id, false)", file: "admin-asis-role.js:aarCloseNow", logic: "고친 내용을 버리고(마지막 저장값으로) 탭을 닫음" }, backend: null, result: "탭 닫힘" }
+  - { id: btn-perm-close-cancel, label: "취소", type: button, crud: N, area: "확인 팝업", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "팝업만 닫고 계속 고침" }, backend: null, result: "팝업 닫힘" }
+
 requirements:
   - { id: FR-ROL-01, text: "관리자는 권한 그룹을 트리로 보고, 권한 그룹을 골라 그 권한 그룹의 사용자목록을 볼 수 있어야 한다" }
   - { id: FR-ROL-02, text: "관리자는 [＋ 권한 그룹 등록]으로 상위 그룹을 골라 권한 그룹을 등록하고, 권한 그룹 줄의 [수정]으로 그룹명 · 그룹 코드 · 사용 여부를 고칠 수 있어야 한다(그룹 코드 중복 불가)" }
@@ -136,3 +148,4 @@ requirements:
   - { id: FR-ROL-08, text: "관리자는 [하위 그룹 포함]을 켜서 하위 그룹 사용자까지 함께 볼 수 있어야 하고, 이때는 보기만 되어야 한다" }
   - { id: FR-ROL-09, text: "관리자는 사용자목록을 이름 · 사번과 조직으로 조회할 수 있어야 한다" }
   - { id: FR-ROL-10, text: "관리자는 이름 · 사번으로 그 사람이 든 권한 그룹을 찾을 수 있어야 한다" }
+  - { id: FR-ROL-11, text: "저장하지 않은 변경이 있는데 권한 관리 탭이나 브라우저를 닫으면 확인을 받아야 한다(저장하고 닫기 / 저장 안 하고 닫기 / 취소)" }
