@@ -3,6 +3,8 @@
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
 # [2026.12.01 남주] UI/UX 개선 — 전용 화면(aasPageHtml)으로 옮김. 라우팅경로 자동 · 칸 이름 AS-IS · [수정] → 표에서 바로(저장은 바뀐 게 있을 때만) · 서비스 구분 여러 개 · 이름 변경/삭제 때 연결 함께 정리
 # [2026.12.01 오후 남주] 현업: 서비스가 하나로 통일됨 → 서비스구분 · 서비스경로 칸 뺌, 라우팅경로 하나(화면 주소)로 · 파일 경로 칸 더함
+# [2026.12.07 남주] UX 점검 — 조회 '서비스 모드' → '운영 모드'(표 칸과 통일) · OFF 표시 글자 대비 · 표 아래 운영모드(긴급) 문장 · 탭 설명에서 긴급 말 뺌(IP접근제어 운영모드 잠깐 숨김과 맞춤)
+# [2026.12.07 남주] 연결된 메뉴 칸 — 메뉴 이름을 누르면 [메뉴] 탭에서 그 메뉴를 엶(aasPgGoMenu) · 메뉴가 없으면 '메뉴 없음'(상세 화면 /:id 는 '- (상세 화면)') · [메뉴] 탭 상세의 [화면] 탭에서 보기 → 그 줄 강조(aasPgFocus) · 새 화면은 라우팅경로를 넣으면 파일 경로 자동 채움
 
 screen:
   id: s-admin-page
@@ -34,7 +36,7 @@ screen:
     - "페이지 이동(페이징)은 목업 건수가 적어 뺌"
 
 elements:
-  - { id: sel-page-mode, label: "서비스 모드 (전체 · ON · OFF)", type: select, crud: R, area: 조회 조건, event: onchange,
+  - { id: sel-page-mode, label: "운영 모드 (전체 · ON · OFF — AS-IS 이름 서비스 모드, 12/07 표 칸 이름과 통일)", type: select, crud: R, area: 조회 조건, event: onchange,
       front: { handler: "aasPgSet('mode',값)", file: "admin-asis.js:aasPgSet", logic: "값이 같은 줄만(전체=조건 없음). AS-IS 조회 칸 이름 그대로" }, backend: null, result: 조회 조건 입력값 }
   - { id: inp-page-name, label: "화면이름", type: input, crud: R, area: 조회 조건, event: oninput,
       front: { handler: "aasPgSet('name',값) · Enter=aasPgSearch()", file: "admin-asis.js:aasPgSet", logic: "값이 들어간 줄만(부분 일치)" }, backend: null, result: 조회 조건 입력값 }
@@ -47,7 +49,9 @@ elements:
   - { id: btn-page-search, label: "조회", type: button, crud: R, area: 조회 조건, event: onclick,
       front: { handler: "aasPgSearch()", file: "admin-asis.js:aasPgSearch", logic: "입력한 조건을 적용(aasPgQ)해 표를 다시 그림" }, backend: null, result: "검색결과 N건 / 총 M건" }
   - { id: grid-page, label: "목록 표 (No · 화면이름 · 라우팅경로 · 파일 경로 · 운영 모드 · 연결된 메뉴)", type: grid, crud: R, area: 본문 표, event: onclick,
-      front: { handler: "aasPageHtml", file: "admin-asis.js:aasPageHtml", logic: "등록 순서. 운영 모드 ON 파랑 · OFF 회색(메뉴 탭과 같은 색). 연결된 메뉴 = 이 화면을 [페이지]로 고른 메뉴 이름(aasPgUses). 파일 경로 칸 이름 옆 ? 설명" }, backend: null, result: 목록 }
+      front: { handler: "aasPageHtml", file: "admin-asis.js:aasPageHtml", logic: "등록 순서. 운영 모드 ON 파랑 · OFF 회색(메뉴 탭과 같은 색). 연결된 메뉴 = 이 화면을 [페이지]로 고른 메뉴 이름(aasPgUses · aasPgUsedHtml). 메뉴가 없으면 '메뉴 없음'(주황), 주소 끝이 /:id 인 상세 화면은 '- (상세 화면)'. [메뉴] 탭에서 넘어오면 그 줄 파랑 강조(AAS_PG_FOCUS). 파일 경로 칸 이름 옆 ? 설명" }, backend: null, result: 목록 }
+  - { id: btn-page-menu-link, label: "연결된 메뉴 이름 (보기 모드 — [메뉴] 탭에서 열기)", type: button, crud: N, area: 본문 표 연결된 메뉴 칸, event: onclick,
+      front: { handler: "aasPgGoMenu(메뉴 id)", file: "admin-asis.js:aasPgGoMenu", logic: "[메뉴] 탭으로 옮기고 그 메뉴를 골라 오른쪽 상세를 엶. 접힌 상위는 펼치고, 조회 조건에 걸리면 풀어 줌. 수정 모드에서는 글자로만" }, backend: null, result: "[메뉴] 탭 이동" }
   - { id: btn-page-edit, label: "수정 (수정 모드 시작)", type: button, crud: N, area: 표 위 툴바, event: onclick,
       front: { handler: "aasPgStart()", file: "admin-asis.js:aasPgStart", logic: "AS-IS [수정]과 같음. 작업본(aasPgEdit)을 만들어 표의 칸을 입력칸으로 바꿈. 보기 모드엔 이 버튼 하나" }, backend: null, result: 수정 모드 }
   - { id: txt-page-dirty, label: "저장 안 한 변경 N건 / 변경 없음", type: text, crud: N, area: 표 위 툴바, event: none,
@@ -57,7 +61,7 @@ elements:
   - { id: inp-page-e-name, label: "화면이름 (수정 모드 칸)", type: input, crud: U, area: 본문 표, event: oninput,
       front: { handler: "aasPgCell(줄,'name',값)", file: "admin-asis.js:aasPgCell", logic: "고친 칸은 노란 배경. 필수 · 겹치면 안 됨" }, backend: null, result: 작업본 갱신 }
   - { id: inp-page-e-route, label: "라우팅경로 (수정 모드 칸 — 화면 주소, 예: /budget/BudgetStatus)", type: input, crud: U, area: 본문 표, event: oninput,
-      front: { handler: "aasPgCell(줄,'route',값)", file: "admin-asis.js:aasPgCell", logic: "필수 · '/' 로 시작 · 겹치면 안 됨. 상세 화면은 끝에 /:id" }, backend: null, result: 작업본 갱신 }
+      front: { handler: "aasPgCell(줄,'route',값)", file: "admin-asis.js:aasPgCell", logic: "새 화면은 넣으면 파일 경로를 규칙(views + 주소 + .vue, 끝의 /:id 는 뺌)으로 미리 채움 — 파일 경로가 비어 있거나 자동으로 채운 값 그대로일 때만(12/07). 필수 · '/' 로 시작 · 겹치면 안 됨. 상세 화면은 끝에 /:id" }, backend: null, result: 작업본 갱신 }
   - { id: inp-page-e-file, label: "파일 경로 (수정 모드 칸 — 화면 파일, 예: views/budget/BudgetStatus.vue)", type: input, crud: U, area: 본문 표, event: oninput,
       front: { handler: "aasPgCell(줄,'file',값)", file: "admin-asis.js:aasPgCell", logic: "필수 · .vue 로 끝나야 함. 현업 설명: 등록하면 백엔드가 이 파일과 이어 바로 띄움(확정 아님, 개발 확인 필요)" }, backend: null, result: 작업본 갱신 }
   - { id: sel-page-e-mode, label: "운영 모드 (수정 모드 칸 — ON · OFF)", type: select, crud: U, area: 본문 표, event: onchange,
@@ -71,7 +75,7 @@ elements:
   - { id: btn-page-save, label: "저장 (수정 모드 — 바뀐 게 있을 때만 켜짐)", type: button, crud: U, area: 표 위 툴바, event: onclick,
       front: { handler: "aasPgSave() → aasPgSaveGo()", file: "admin-asis.js:aasPgSave", logic: "검사(aasPgCheck): 틀린 칸 빨간 테두리 + 칸 아래 안내('화면이름을 입력해 주세요.' · '화면이름이 겹칩니다.' · '라우팅경로를 입력해 주세요.' · '/ 로 시작해야 합니다.' · '라우팅경로가 겹칩니다.' · '파일 경로를 입력해 주세요.' · '.vue 파일 경로로 적어 주세요.'), 토스트 '빨간 칸 N곳을 확인해 주세요.' 지울 화면을 쓰는 곳이 있으면 확인창(화면별로 메뉴 · 메일링리스트 · 화면 권한). 저장하면 지운 화면의 연결은 비우고 이름 바꾼 화면의 연결은 새 이름으로(aasPgRelink) — localStorage(budgetai.admin.asis.v1), '저장했습니다. (변경 N건)'" }, backend: null, result: 보기 모드 + 목록 갱신 }
 requirements:
-  - { id: FR-PAG-01, text: "관리자는 서비스 모드 · 화면이름 · 라우팅경로 · 파일 경로로 화면을 조회할 수 있어야 한다" }
+  - { id: FR-PAG-01, text: "관리자는 운영 모드 · 화면이름 · 라우팅경로 · 파일 경로로 화면을 조회할 수 있어야 한다" }
   - { id: FR-PAG-02, text: "관리자는 화면이름 · 라우팅경로 · 파일 경로 · 운영 모드를 넣어 화면을 등록할 수 있어야 한다" }
   - { id: FR-PAG-03, text: "서비스가 하나로 통일되어 화면에는 서비스 구분이 없어야 하며, 라우팅경로는 화면 주소 하나로 적어야 한다" }
   - { id: FR-PAG-04, text: "관리자는 [수정]을 눌러 표에서 바로 화면을 추가 · 수정 · 삭제할 수 있어야 하며, [저장]은 바뀐 게 있을 때만 눌 수 있어야 한다" }
@@ -79,4 +83,5 @@ requirements:
   - { id: FR-PAG-06, text: "운영 모드(ON/OFF)로 운영모드(긴급) 중에도 열리는 화면을 지정할 수 있어야 한다" }
   - { id: FR-PAG-07, text: "관리자는 이 화면을 쓰는 메뉴를 표에서, 지울 화면을 쓰는 메뉴 · 메일링리스트 · 화면 권한을 저장 전 확인창에서 볼 수 있어야 한다" }
   - { id: FR-PAG-08, text: "화면이름을 바꾸면 그 화면을 쓰는 곳도 새 이름으로 바뀌고, 삭제하면 확인 후 그 연결이 비워져야 한다" }
-  - { id: FR-PAG-09, text: "관리자는 화면마다 띄울 화면 파일 경로(.vue)를 등록할 수 있어야 한다" }
+  - { id: FR-PAG-09, text: "관리자는 화면마다 띄울 화면 파일 경로(.vue)를 등록할 수 있어야 하며, 새 화면은 라우팅경로를 넣으면 파일 경로가 미리 채워져야 한다" }
+  - { id: FR-PAG-10, text: "메뉴에 연결되지 않은 화면(상세 화면 제외)은 '메뉴 없음'으로 표시되어야 하며, 관리자는 연결된 메뉴 이름을 눌러 [메뉴] 탭에서 그 메뉴를 열 수 있어야 한다" }

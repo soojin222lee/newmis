@@ -83,8 +83,8 @@ function amnSyncPerm() {
 //   · 줄 고르고 위 버튼([하위메뉴 추가] · [메뉴 삭제]) → 수정 중 줄마다 [＋ 하위] · 줄 끝 [삭제](저장 전엔 되살리기)
 //   · 입력 검사: 틀린 칸 빨간 테두리 + 칸 아래 안내(예전엔 토스트 하나)
 //   · 상위가 미사용이면 하위는 '숨김'으로 표시(하위 자기 값은 그대로) · 접기 버튼은 SG&A 조직 트리와 같은 꺾쇠
-var amnQ = { type: '', mode: '' };
-var amnDraft = { type: '', mode: '' };   // [2026.11.30] 고른 값은 [조회]를 눌러야 적용(관리자 검색 영역 통일)
+var amnQ = { type: '', mode: '', q: '' };
+var amnDraft = { type: '', mode: '', q: '' };   // [2026.11.30] 고른 값은 [조회]를 눌러야 적용(관리자 검색 영역 통일)
 var amnEdit = null;        // 수정 모드면 고치는 중인 복사본(지울 줄은 del: true)
 var amnErrs = {};          // 'id:칸' → 안내 문구
 var amnFold = {};          // 접힌 메뉴 id
@@ -93,7 +93,7 @@ var AMN_FIELDS = ['type', 'icon', 'order', 'name', 'title', 'note', 'page', 'use
 
 function amnList() { return amnEdit || AMN.menus; }
 function amnKids(list, up) { return list.filter(function (m) { return m.up === up; }).sort(function (a, b) { return (Number(a.order) || 0) - (Number(b.order) || 0); }); }
-function amnHit(m) { return (!amnQ.type || m.type === amnQ.type) && (!amnQ.mode || m.mode === amnQ.mode); }
+function amnHit(m) { var w = String(amnQ.q || '').trim().toLowerCase(); return (!amnQ.type || m.type === amnQ.type) && (!amnQ.mode || m.mode === amnQ.mode) && (!w || [m.name, m.title, m.page].some(function (v) { return String(v || '').toLowerCase().indexOf(w) >= 0; })); }
 // 트리 순서로 펼친 줄. 조건에 맞는 메뉴와 그 상위만 보임(새 줄은 늘 보임)
 function amnRows() {
   var list = amnList(), out = [];
@@ -159,11 +159,11 @@ function amnHtml() {
     return '<div class="aas-sf"><label>' + label + '</label><select class="adm-filter" onchange="amnSetQ(\'' + k + '\',this.value)"><option value="">전체</option>'
       + opts.map(function (o) { return '<option' + (amnDraft[k] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>';
   };
-  var search = '<div class="aas-searchbox">' + q('type', '메뉴 구분', AMN_TYPES) + q('mode', '서비스 모드', ['ON', 'OFF'])
+  var search = '<div class="aas-searchbox">' + q('type', '메뉴 구분', AMN_TYPES) + q('mode', '운영 모드', ['ON', 'OFF'])
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="amnReset()">초기화</button><button class="adm-btn pri" onclick="amnSearch()">조회</button></div></div>';
 
   var n = amnDirtyN();
-  var bar = '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + amnCount() + '</b> 건</span><span class="aas-sp"></span>'
+  var bar = '<div class="adm-toolbar aas-bar">' + amnViewSw() + '<span class="aas-cnt">검색결과 <b>' + amnCount() + '</b> 건</span><span class="aas-sp"></span>'
     + (ed ? '<span id="amn-dirty" class="' + (n ? 'amn-dirty' : 'adm-muted amn-saved') + '">' + (n ? '저장 안 한 변경 ' + n + '건' : '변경 없음') + '</span>'
       + '<button class="adm-btn sm" onclick="amnAddTop()">＋ 최상위 메뉴 추가</button><button class="adm-btn sm" onclick="amnCancel()">취소</button>'
       + '<button id="amn-save" class="adm-btn sm pri" onclick="amnSave()"' + (n ? '' : ' disabled') + '>저장</button>'
@@ -217,13 +217,203 @@ function amnHtml() {
     + '<div class="aas-scroll amn-scroll"><table class="adm-table aas-table amn-table' + (ed ? ' amn-editmode' : '') + '"><thead><tr><th class="num">No.</th><th>메뉴명</th><th>메뉴 구분</th><th>' + (ed ? '메뉴<br>아이콘' : '메뉴아이콘') + '</th><th class="amn-c">' + (ed ? '정렬<br>순서' : '정렬 순서') + '</th><th>타이틀</th><th>비고</th><th>페이지</th><th class="amn-c">' + (ed ? '사용<br>여부' : '사용 여부') + '</th><th class="amn-c">' + (ed ? '운영<br>모드' : '운영 모드') + '</th>' + (ed ? '<th class="amn-c">삭제</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
     + '<div class="adm-note">※ 메뉴는 트리입니다. 같은 상위 안에서는 정렬 순서대로 나옵니다. 페이지는 [화면] 탭에 등록한 화면에서 고릅니다. 서비스는 하나로 통일되어 서비스 구분이 없습니다.<br>'
     + '※ 누가 이 메뉴를 보는지는 [권한 관리 > 메뉴 권한]에서 정합니다. 여기서 추가 · 이름 변경 · 삭제한 메뉴는 메뉴 권한의 메뉴 트리에도 바로 반영됩니다.<br>'
-    + '※ 사용 여부를 끄면 그 메뉴와 하위 메뉴가 모두 보이지 않습니다(하위는 \'숨김\'으로 표시). 운영 모드 ON = IP접근제어의 운영모드(긴급)로 바꿨을 때도 열리는 메뉴.</div>';
+    + '※ 사용 여부를 끄면 그 메뉴와 하위 메뉴가 모두 보이지 않습니다(하위는 \'숨김\'으로 표시).</div>';
 }
+
+// ════ [2026.12.07 남주] 트리 + 오른쪽 상세 화면 (ui-ux-pro-max 점검: 관리자 화면 = 왼쪽 트리 + 오른쪽 상세 패널) ════
+// 되돌리기: AMN_LAYOUT = 'table' 로 바꾸면 위의 예전 표 화면(amnHtml)이 그대로 나옴. 저장 · 검사 · 권한 연동 로직은 두 화면이 같이 씀.
+//   · 왼쪽: 메뉴 트리(아이콘 · 이름 · 미사용 / 숨김 / 삭제 예정 표시). 최상위는 굵게 + 하위 개수
+//   · 오른쪽: 고른 메뉴의 기본 정보 · 노출 · 연결(페이지의 라우팅경로 · 파일 경로, 하위 메뉴, 보는 권한 그룹)
+//   · 수정은 공통코드와 같음 — [수정] → 왼쪽에서 메뉴를 바꿔 가며 고친 뒤 [저장] 한 번. 바뀐 메뉴는 노란 점, 틀린 메뉴는 빨간 점
+var AMN_LAYOUT_KEY = 'budgetai.admin.menulayout.v1';
+var AMN_LAYOUT = (function () { try { return localStorage.getItem(AMN_LAYOUT_KEY) === 'table' ? 'table' : 'tree'; } catch (e) { return 'tree'; } })();
+// [2026.12.07] 트리 / 표 전환 — 현업이 둘 다 써 보고 고르게. 고른 보기는 localStorage 에 남음. 수정 중에 바꿔도 고치던 내용은 그대로(두 화면이 같은 작업본 amnEdit)
+function amnViewSw() {
+  return '<span class="amnt-sw" role="group" aria-label="보기 방식"><button class="' + (AMN_LAYOUT === 'tree' ? 'on' : '') + '" onclick="amnLayout(\'tree\')">트리로 보기</button>'
+    + '<button class="' + (AMN_LAYOUT === 'table' ? 'on' : '') + '" onclick="amnLayout(\'table\')">표로 보기</button></span>';
+}
+function amnLayout(v) { AMN_LAYOUT = v; amnErrs = amnErrs || {}; try { localStorage.setItem(AMN_LAYOUT_KEY, v); } catch (e) {} asiteRender(); }
+// [2026.12.07] ▲▼ — 같은 상위 안에서 한 칸 옮기고 정렬 순서를 1, 2, 3 … 으로 다시 매김(수정 중에만)
+function amnMove(id, dir) {
+  var m = amnFind(id); if (!m || !amnEdit) return;
+  var sib = amnKids(amnEdit, m.up), i = sib.indexOf(m), j = i + dir;
+  if (j < 0 || j >= sib.length) return;
+  sib.splice(i, 1); sib.splice(j, 0, m);
+  sib.forEach(function (x, n) { if (String(x.order) !== String(n + 1)) x.order = n + 1; delete amnErrs[x.id + ':order']; });
+  AMN_SEL = id; asiteRender();
+}
+var AMN_SEL = null;   // 고른 메뉴 id
+
+function amnPath(m) {   // 상위 이름들 (최상위 > ... > 바로 위)
+  var out = [], list = amnList(), up = m.up, guard = 0;
+  while (up && guard++ < 50) { var p = list.find(function (x) { return x.id === up; }); if (!p) break; out.unshift(p); up = p.up; }
+  return out;
+}
+function amnRoleNames(id) {   // 이 메뉴를 허용한 권한 그룹(권한 관리 > 허용 설정)
+  if (typeof AAR === 'undefined' || !AAR.perm) return [];
+  return Object.keys(AAR.perm).filter(function (rid) { var p = AAR.perm[rid]; return p && p.menus && p.menus[id]; })
+    .map(function (rid) { var r = (AAR.roles || []).find(function (x) { return String(x.id) === String(rid); }); return r ? r.name : rid; });
+}
+function amnErrOf(id) { return Object.keys(amnErrs).some(function (k) { return k.split(':')[0] === id; }); }
+function amnPick(id) { AMN_SEL = id; asiteRender(); }
+function amnMoveBtns(m) {
+  var sib = amnKids(amnEdit, m.up), i = sib.indexOf(m);
+  var b = function (dir, ch, off, t) { return '<span class="amnt-mv' + (off ? ' off' : '') + '"' + (off ? '' : ' onclick="event.stopPropagation();amnMove(\'' + m.id + '\',' + dir + ')"') + ' title="' + t + '">' + ch + '</span>'; };
+  return '<span class="amnt-mvs">' + b(-1, '▲', i <= 0, '위로') + b(1, '▼', i >= sib.length - 1, '아래로') + '</span>';
+}
+
+function amnTreeHtml() {
+  var ed = !!amnEdit, d = amnDraft;
+  var rows = amnRows();
+  var vis = function (id) { return rows.some(function (x) { return x.m.id === id; }); };
+  if (!vis(AMN_SEL)) {   // 접힌 상위 아래면 가장 가까운 보이는 상위로, 조회 조건에서 빠졌으면 첫 메뉴로
+    var c = AMN_SEL && amnFind(AMN_SEL), up = c && c.up;
+    while (up && !vis(up)) { var p = amnFind(up); up = p && p.up; }
+    AMN_SEL = up || (rows.length ? rows[0].m.id : null);
+  }
+
+  var q = function (k, label, opts) {
+    return '<div class="aas-sf"><label>' + label + '</label><select class="adm-filter" onchange="amnSetQ(\'' + k + '\',this.value)"><option value="">전체</option>'
+      + opts.map(function (o) { return '<option' + (d[k] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>';
+  };
+  var search = '<div class="aas-searchbox"><div class="aas-sf"><label>메뉴명</label><input class="adm-search amnt-q" placeholder="메뉴명 · 타이틀 · 페이지" value="' + amnE(d.q) + '" oninput="amnSetQ(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')amnSearch()"></div>'
+    + q('type', '메뉴 구분', AMN_TYPES) + q('mode', '운영 모드', ['ON', 'OFF'])
+    + '<div class="aas-sbtns"><button class="adm-btn" onclick="amnReset()">초기화</button><button class="adm-btn pri" onclick="amnSearch()">조회</button></div></div>';
+
+  var n = amnDirtyN();
+  var bar = ed
+    ? '<div class="adm-toolbar aas-bar amnt-edbar">' + amnViewSw() + '<b>수정 중</b><span>메뉴를 바꿔 가며 고친 뒤 [저장] · 순서는 ▲▼</span><span class="aas-sp"></span>'
+      + '<span id="amn-dirty" class="' + (n ? 'amn-dirty' : 'adm-muted amn-saved') + '">' + (n ? '저장 안 한 변경 ' + n + '건' : '변경 없음') + '</span>'
+      + '<button class="adm-btn" onclick="amnCancel()">취소</button><button id="amn-save" class="adm-btn pri" onclick="amnSave()"' + (n ? '' : ' disabled') + '>저장</button></div>'
+    : '<div class="adm-toolbar aas-bar">' + amnViewSw() + '<span class="aas-cnt">메뉴 <b>' + amnCount() + '</b>개' + (amnQ.type || amnQ.mode || amnQ.q ? ' <span class="adm-muted">(조회 조건 적용)</span>' : '') + '</span><span class="aas-sp"></span>'
+      + '<button class="adm-btn" onclick="amnExcel()">엑셀</button><button class="adm-btn pri" onclick="amnStartEdit()">수정</button></div>';
+
+  // ── 왼쪽 트리 ──
+  var items = rows.map(function (x) {
+    var m = x.m, id = m.id, hidBy = amnHiddenBy(m), open = !amnFold[id];
+    var fold = x.kids ? '<span class="amnt-tog" onclick="event.stopPropagation();amnToggleFold(\'' + id + '\')" title="' + (open ? '접기' : '펼치기') + '"><span class="aorg-chev' + (open ? ' on' : '') + '"></span></span>' : '<span class="amnt-tog amnt-tog-x"></span>';
+    var tag = m.del ? '<em class="amnt-tag del">삭제 예정</em>' : m.isNew ? '<em class="amnt-tag new">새 메뉴</em>' : !m.used ? '<em class="amnt-tag">미사용</em>' : hidBy ? '<em class="amnt-tag" title="상위 메뉴「' + amnE(hidBy.name) + '」가 미사용이라 보이지 않습니다">숨김</em>' : '';
+    var dot = ed && amnErrOf(id) ? '<i class="amnt-dot red" title="고칠 칸이 있음"></i>' : ed && amnRowDirty(m) ? '<i class="amnt-dot" title="바뀐 것 있음"></i>' : '';
+    return '<button class="amnt-i lv' + Math.min(x.lv, 2) + (id === AMN_SEL ? ' on' : '') + (m.del ? ' del' : '') + (!m.used || hidBy ? ' off' : '') + '" style="padding-left:' + (8 + x.lv * 18) + 'px" onclick="amnPick(\'' + id + '\')">'
+      + fold + (m.icon ? amnIconImg(m.icon, 16) : (x.lv ? '' : '<span class="amnt-ic0"></span>'))
+      + '<span class="amnt-nm" id="amnt-ti-' + id + '">' + amnE(m.name || '(새 메뉴)') + '</span>'
+      + (x.lv === 0 && x.kids ? '<span class="amnt-cnt">' + x.kids + '</span>' : '')
+      + '<span class="amnt-sd">' + dot + tag + (ed && !m.del ? amnMoveBtns(m) : '') + '</span></button>';
+  }).join('') || '<div class="amnt-empty-s">조건에 맞는 메뉴가 없습니다.</div>';
+  var side = '<div class="aas-side amnt-side"><div class="amnt-side-h"><b>메뉴 트리</b><span class="aas-sp"></span>'
+    + '<button class="amnt-lnk" onclick="amnFoldAll(true)">모두 접기</button><button class="amnt-lnk" onclick="amnFoldAll(false)">모두 펼침</button></div>'
+    + '<div class="amnt-list">' + items + '</div>'
+    + (ed ? '<div class="amnt-side-add"><button class="adm-btn sm" onclick="amnAddTop()">＋ 최상위 메뉴 추가</button></div>' : '') + '</div>';
+
+  var cur = AMN_SEL ? amnFind(AMN_SEL) : null;
+  var main = cur ? amnDetailHtml(cur, ed) : '<div class="amnt-none">' + (rows.length ? '왼쪽에서 메뉴를 고르세요.' : '조건에 맞는 메뉴가 없습니다.') + '</div>';
+  return '<div class="amnt-wrap">' + search + bar + '<div class="aas-split amnt-split">' + side + '<div class="aas-main amnt-main">' + main + '</div></div>'
+    + '<div class="adm-note">※ 왼쪽 트리에서 메뉴를 고르면 오른쪽에 그 메뉴의 정보가 나옵니다. 같은 상위 안에서는 정렬 순서대로 나옵니다.<br>'
+    + '※ 누가 이 메뉴를 보는지는 [권한 관리 > 허용 설정]에서 정합니다. 여기서 추가 · 이름 변경 · 삭제한 메뉴는 허용 설정의 메뉴 트리에도 바로 반영됩니다.<br>'
+    + '※ 사용 여부를 끄면 그 메뉴와 하위 메뉴가 모두 보이지 않습니다(하위는 \'숨김\'으로 표시).</div></div>';
+}
+
+function amnDetailHtml(m, ed) {
+  var id = m.id, hidBy = amnHiddenBy(m), path = amnPath(m), kids = amnKids(amnList(), id);
+  var pg = m.page ? amnPages().find(function (p) { return p.name === m.page; }) : null;
+  var roles = m.isNew ? [] : amnRoleNames(id);
+  var dash = '<span class="adm-muted">-</span>';
+  var f = function (k, label, view, edit, req, wide) {
+    var e = amnErrs[id + ':' + k], chg = ed && k && amnCellDirty(m, k);
+    return '<div class="amnt-f' + (wide ? ' wide' : '') + (chg ? ' amn-chg' : '') + '"><label>' + label + (ed && req ? ' <span class="req">*</span>' : '') + '</label>'
+      + '<div class="amnt-v">' + (ed && edit != null ? edit : view) + '</div>' + (e ? '<div class="asg-ferr">' + amnE(e) + '</div>' : '') + '</div>';
+  };
+  var inp = function (k, ph, w) {
+    return '<input id="amn-' + id + '-' + k + '" class="amn-in amnt-in' + (amnErrs[id + ':' + k] ? ' asg-bad' : '') + '"' + (w ? ' style="width:' + w + '"' : '') + ' value="' + amnE(m[k]) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + ' oninput="amnSetQuiet(\'' + id + '\',\'' + k + '\',this.value)">';
+  };
+  var lock = ed && m.del;   // 삭제 예정이면 보기만
+  var usedV = '<span class="adm-pill ' + (m.used ? 'green' : 'gray') + '">' + (m.used ? '사용' : '미사용') + '</span>' + (m.used && hidBy ? ' <span class="amnt-hid">숨김 · 상위「' + amnE(hidBy.name) + '」' + (hidBy.del ? ' 삭제 예정' : ' 미사용') + '</span>' : '');
+  var usedE = '<label class="amnt-tg"><input type="checkbox"' + (m.used ? ' checked' : '') + ' onclick="amnSet(\'' + id + '\',\'used\',this.checked)"> 사용</label>' + (m.used && hidBy ? ' <span class="amnt-hid">숨김 · 상위「' + amnE(hidBy.name) + '」' + (hidBy.del ? ' 삭제 예정' : ' 미사용') + '</span>' : '');
+  var modeV = '<span class="adm-pill ' + (m.mode === 'ON' ? 'blue' : 'gray') + '">' + amnE(m.mode) + '</span>';
+  var iconV = m.icon ? '<span class="amn-icv">' + amnIconImg(m.icon, 20) + '<span>' + amnE(m.icon.replace(/\.svg$/, '')) + '</span></span>' : dash;
+  var iconE = '<button class="amn-icbtn" onclick="amnIconPick(\'' + id + '\')">' + (m.icon ? amnIconImg(m.icon) + '<span>' + amnE(m.icon.replace(/\.svg$/, '')) + '</span>' : '<span class="amn-ic-none amn-ic-none-s"></span><span>고르기</span>') + '</button>';
+  var typeE = m.up ? '<span class="amn-inh">' + amnE(m.type) + ' <span class="adm-muted">(상위 메뉴를 따름)</span></span>' : amnSel2(id, m.type, AMN_TYPES, 'type');
+
+  var head = '<div class="amnt-head">'
+    + '<div class="amnt-crumb">' + (path.length ? path.map(function (p) { return '<button class="amnt-lnk" onclick="amnPick(\'' + p.id + '\')">' + amnE(p.name || '(새 메뉴)') + '</button>'; }).join('<span class="amnt-sep">›</span>') + '<span class="amnt-sep">›</span>' : '<span class="adm-muted">최상위 메뉴</span>') + '</div>'
+    + '<div class="amnt-title">' + (m.icon ? amnIconImg(m.icon, 22) : '') + '<b id="amnt-h-' + id + '">' + amnE(m.name || '(새 메뉴)') + '</b>' + (m.del ? '<em class="amnt-tag del">삭제 예정</em>' : m.isNew ? '<em class="amnt-tag new">새 메뉴</em>' : '') + '<span class="aas-sp"></span>'
+    + (ed ? (m.del ? '<button class="adm-btn sm" onclick="amnDel(\'' + id + '\',false)">되살리기</button>'
+        : '<button class="adm-btn sm" onclick="amnAddChild(\'' + id + '\')">＋ 하위 메뉴 추가</button><button class="adm-btn sm del" onclick="amnDel(\'' + id + '\',true)">삭제</button>') : '')
+    + '</div></div>';
+
+  var e2 = lock ? null : undefined;   // lock 이면 edit 칸 대신 보기
+  var sec1 = '<div class="amnt-sec"><div class="amnt-sec-h">기본 정보</div><div class="amnt-grid">'
+    + f('name', '메뉴명', amnE(m.name) || dash, lock ? null : inp('name', '메뉴명', '100%'), true)
+    + f('title', '타이틀', amnE(m.title) || dash, lock ? null : inp('title', '사용자 왼쪽 메뉴에 보일 이름', '100%'), true)
+    + f('type', '메뉴 구분', amnE(m.type), lock ? null : typeE, true)
+    + f('order', '정렬 순서', amnE(m.order), lock ? null : inp('order', '', '80px'), true)
+    + f('icon', '메뉴아이콘', iconV, lock ? null : iconE)
+    + f('note', '비고', amnE(m.note) || dash, lock ? null : inp('note', '', '100%'))
+    + '</div></div>';
+  var sec2 = '<div class="amnt-sec"><div class="amnt-sec-h">노출</div><div class="amnt-grid">'
+    + f('used', '사용 여부', usedV, lock ? null : usedE)
+    + f('mode', '운영 모드', modeV, lock ? null : amnSel2(id, m.mode, ['ON', 'OFF'], 'mode'))
+    + '</div></div>';
+  var pageV = m.page ? '<b>' + amnE(m.page) + '</b>' + (pg ? ' <button class="amnt-lnk" onclick="aasPgFocus(\'' + amnE(m.page).replace(/'/g, '&#39;') + '\')">[화면] 탭에서 보기 ›</button>' : '') : '<span class="adm-muted">연결 안 함 (하위 메뉴를 묶는 메뉴)</span>';
+  var pageInfo = pg ? '<div class="amnt-pg"><span>라우팅경로</span><code>' + amnE(pg.route || '-') + '</code><span>파일 경로</span><code>' + amnE(pg.file || '-') + '</code></div>' : '';
+  var kidsV = kids.length ? kids.map(function (k) { return '<button class="amnt-chip' + (k.del ? ' del' : '') + (!k.used ? ' off' : '') + '" onclick="amnPick(\'' + k.id + '\')">' + amnE(k.name || '(새 메뉴)') + '</button>'; }).join('') : dash;
+  var rolesV = m.isNew ? '<span class="adm-muted">저장한 뒤 [권한 관리 > 허용 설정]에서 정합니다.</span>'
+    : roles.length ? roles.map(function (r) { return '<span class="amnt-chip ro">' + amnE(r) + '</span>'; }).join('') + ' <span class="adm-muted">[권한 관리 > 허용 설정]에서 바꿉니다.</span>'
+    : '<span class="adm-muted">허용한 권한 그룹이 없습니다. [권한 관리 > 허용 설정]에서 정합니다.</span>';
+  var sec3 = '<div class="amnt-sec"><div class="amnt-sec-h">연결</div><div class="amnt-grid">'
+    + f('page', '페이지', pageV + pageInfo, lock ? null : amnPageSel(m) + pageInfo, false, true)
+    + f('', '하위 메뉴 <span class="adm-muted">' + kids.length + '</span>', '<div class="amnt-chips">' + kidsV + '</div>', null, false, true)
+    + f('', '보는 권한 그룹', '<div class="amnt-chips">' + rolesV + '</div>', null, false, true)
+    + '</div></div>';
+  return head + (lock ? '<div class="amnt-notice">저장하면 지워질 메뉴입니다. [되살리기]로 되돌릴 수 있습니다.</div>' : '') + sec1 + sec2 + sec3;
+}
+
+(function amntStyle() {
+  if (document.getElementById('amnt-style')) return;
+  var st = document.createElement('style'); st.id = 'amnt-style';
+  st.textContent = ''
+    + '.amnt-wrap .aas-sf .adm-search.amnt-q{width:260px;max-width:260px}'
+    + '.amnt-split{align-items:flex-start}'
+    + '.aas-split.amnt-split>.aas-side.amnt-side{flex:0 0 320px;padding:0;overflow:hidden}.amnt-side-h{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--sk-border,#e5e7eb);font-size:13.5px;color:#0f172a}'
+    + '.amnt-lnk{border:0;background:none;color:#1d4ed8;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 4px;border-radius:4px}.amnt-lnk:hover{background:#eff6ff}'
+    + '.amnt-list{max-height:620px;overflow:auto;padding:6px}'
+    + '.amnt-i{display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:6px 8px;border:0;border-radius:7px;background:none;font:inherit;font-size:13.5px;color:#1e293b;text-align:left;cursor:pointer}'
+    + '.amnt-i:hover{background:#f1f5f9}.amnt-i.on{background:#e8f0fe;color:#1e3a8a;box-shadow:inset 3px 0 0 #2563eb}'
+    + '.amnt-i.lv0{font-weight:800;font-size:14px;margin-top:4px}.amnt-i.lv0:first-child{margin-top:0}'
+    + '.amnt-i.off .amnt-nm{color:#64748b}.amnt-i.del .amnt-nm{color:#94a3b8;text-decoration:line-through}'
+    + '.amnt-tog{flex:none;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px}.amnt-tog:hover{background:#e2e8f0}.amnt-tog-x{visibility:hidden}'
+    + '.amnt-ic0{flex:none;width:16px}.amnt-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}'
+    + '.amnt-cnt{flex:none;font-size:11.5px;font-weight:700;color:#475569;background:#eef2f7;border-radius:999px;padding:0 7px;line-height:18px}'
+    + '.amnt-sd{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex:none}'
+    + '.amnt-tag{font-style:normal;font-size:11.5px;font-weight:700;color:#475569;background:#f1f5f9;border-radius:4px;padding:1px 6px;white-space:nowrap}.amnt-tag.new{color:#0369a1;background:#e0f2fe}.amnt-tag.del{color:#b91c1c;background:#fee2e2}'
+    + '.amnt-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b}.amnt-dot.red{background:#dc2626}'
+    + '.amnt-side-add{padding:8px;border-top:1px solid var(--sk-border,#e5e7eb)}.amnt-side-add .adm-btn{width:100%}.amnt-empty-s{padding:14px 10px;color:#475569;font-size:13px}'
+    + '.amnt-main{min-width:0}.amnt-none{padding:48px;text-align:center;color:#475569;border:1px dashed var(--sk-border,#e5e7eb);border-radius:12px}'
+    + '.amnt-head{padding:2px 2px 12px;border-bottom:1px solid var(--sk-border,#e5e7eb);margin-bottom:14px}.amnt-crumb{display:flex;align-items:center;gap:2px;font-size:12.5px;color:#475569;min-height:22px}.amnt-sep{color:#94a3b8;margin:0 2px}'
+    + '.amnt-title{display:flex;align-items:center;gap:8px;margin-top:4px}.amnt-title b{font-size:18px;color:#0f172a}'
+    + '.amnt-sec{margin-bottom:16px}.amnt-sec-h{font-size:13px;font-weight:800;color:#334155;margin-bottom:8px;padding-left:2px}'
+    + '.amnt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px;overflow:hidden}'
+    + '.amnt-f{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;column-gap:12px;padding:10px 14px;border-bottom:1px solid #eef1f5;min-height:44px;box-sizing:border-box}'
+    + '.amnt-f:nth-child(odd):not(.wide){border-right:1px solid #eef1f5}.amnt-f.wide{grid-column:1/-1}.amnt-grid>.amnt-f:last-child{border-bottom:0}'
+    + '.amnt-f>label{font-size:13px;font-weight:700;color:#475569}.amnt-f>label .req{color:#dc2626}.amnt-v{font-size:14px;color:#0f172a;min-width:0}.amnt-f .asg-ferr{grid-column:2;font-size:12px;margin-top:3px}'
+    + '.amnt-f.amn-chg{background:#fffbea}'
+    + '.amnt-wrap .amn-in{max-width:none}.amnt-in{height:32px;font-size:13.5px}.amnt-wrap select.amn-in{min-width:110px}.amnt-wrap select.amn-in-page{min-width:220px}'
+    + '.amnt-tg{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer}.amnt-hid{font-size:12.5px;font-weight:700;color:#64748b}'
+    + '.amnt-pg{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin-top:8px;font-size:12.5px;color:#475569}.amnt-pg code{font-size:12.5px;color:#334155}'
+    + '.amnt-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}'
+    + '.amnt-chip{border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;color:#1e293b;cursor:pointer}.amnt-chip:hover{border-color:#94a3b8;background:#f8fafc}.amnt-chip.off{color:#64748b}.amnt-chip.del{color:#94a3b8;text-decoration:line-through}.amnt-chip.ro{cursor:default;background:#f8fafc}'
+    + '.amnt-notice{margin:0 0 14px;padding:9px 12px;border-radius:8px;background:#fef2f2;color:#991b1b;font-size:13px}'
+    + '.amnt-edbar{gap:10px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13.5px;margin-bottom:10px}.amnt-edbar b{color:#78350f}'
+    + '.amnt-sw{display:inline-flex;border:1px solid var(--sk-border,#d6dbe4);border-radius:8px;overflow:hidden;margin-right:10px;flex:none;background:#fff}.amnt-sw button{border:0;background:#fff;font:inherit;font-size:13px;font-weight:600;color:#475569;padding:6px 12px;cursor:pointer}.amnt-sw button+button{border-left:1px solid var(--sk-border,#d6dbe4)}.amnt-sw button:hover{background:#f1f5f9}.amnt-sw button.on{background:#1e3a8a;color:#fff}'
+    + '.amnt-mvs{display:inline-flex;gap:2px}.amnt-mv{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid var(--sk-border,#d6dbe4);border-radius:5px;background:#fff;font-size:10px;color:#334155;cursor:pointer}.amnt-mv:hover{border-color:#64748b;background:#f1f5f9}.amnt-mv.off{color:#cbd5e1;cursor:default;background:#f8fafc}'
+    + '.amnt-wrap .adm-pill.gray{color:#475569;background:#eef2f7}.amnt-wrap .adm-muted{color:#475569}.amnt-wrap .adm-note{color:#475569}';
+  document.head.appendChild(st);
+})();
 
 // ── 조회 ──
 function amnSetQ(k, v) { amnDraft[k] = v; }     // [2026.11.30] AS-IS 는 고르면 바로 조회 → [조회]를 눌러야 적용으로 통일
 function amnSearch() { amnQ = JSON.parse(JSON.stringify(amnDraft)); asiteRender(); }
-function amnReset() { amnQ = { type: '', mode: '' }; amnDraft = { type: '', mode: '' }; asiteRender(); }
+function amnReset() { amnQ = { type: '', mode: '', q: '' }; amnDraft = { type: '', mode: '', q: '' }; asiteRender(); }
 function amnToggleFold(id) { amnFold[id] = !amnFold[id]; asiteRender(); }
 function amnFoldAll(on) { amnFold = {}; if (on) amnList().forEach(function (m) { if (amnKids(amnList(), m.id).length) amnFold[m.id] = true; }); asiteRender(); }
 function amnExcel() { amnToast('메뉴 목록을 엑셀로 내려받습니다. (목업 스텁)'); }
@@ -246,7 +436,8 @@ function amnDirtyDom() {
 function amnSetQuiet(id, k, v) {
   var m = amnFind(id); if (!m) return;
   m[k] = v;
-  var el = document.getElementById('amn-' + id + '-' + k), td = el ? el.closest('td') : null;
+  var el = document.getElementById('amn-' + id + '-' + k), td = el ? el.closest('td, .amnt-f') : null;
+  if (k === 'name') { var ti = document.getElementById('amnt-ti-' + id); if (ti) ti.textContent = v || '(새 메뉴)'; var hd = document.getElementById('amnt-h-' + id); if (hd) hd.textContent = v || '(새 메뉴)'; }
   if (amnErrs[id + ':' + k]) { delete amnErrs[id + ':' + k]; if (el) el.classList.remove('asg-bad'); var e = td && td.querySelector('.asg-ferr'); if (e) e.remove(); }
   if (td) td.classList.toggle('amn-chg', amnCellDirty(m, k));
   amnDirtyDom();
@@ -264,20 +455,20 @@ function amnFocusName(id) { var el = document.getElementById('amn-' + id + '-nam
 function amnAddTop() {
   var top = amnKids(amnEdit, '');
   var m = { id: amnNewId(), up: '', type: 'LNB', svc: amnSvcList()[0], icon: '', order: top.length ? Math.max.apply(null, top.map(function (s) { return Number(s.order) || 0; })) + 1 : 1, name: '', title: '', note: '', page: '', used: true, mode: 'ON', isNew: true };
-  amnEdit.push(m); asiteRender(); amnFocusName(m.id);
+  amnEdit.push(m); AMN_SEL = m.id; asiteRender(); amnFocusName(m.id);
 }
 // 줄마다 [＋ 하위] — 메뉴 구분 · 운영 모드는 상위 값으로(AS-IS onAddChildMenu), 정렬 순서는 형제 중 가장 큰 값 + 1
 function amnAddChild(pid) {
   var p = amnFind(pid); if (!p) return;
   var sib = amnKids(amnEdit, p.id);
   var m = { id: amnNewId(), up: p.id, type: p.type, svc: p.svc, icon: '', order: sib.length ? Math.max.apply(null, sib.map(function (s) { return Number(s.order) || 0; })) + 1 : 1, name: '', title: '', note: '', page: '', used: true, mode: p.mode, isNew: true };
-  amnEdit.push(m); amnFold[p.id] = false; asiteRender(); amnFocusName(m.id);
+  amnEdit.push(m); amnFold[p.id] = false; AMN_SEL = m.id; asiteRender(); amnFocusName(m.id);
 }
 function amnDel(id, on) {
   var m = amnFind(id); if (!m) return;
   if (on && amnKids(amnEdit, id).some(function (k) { return !k.del; })) { amnToast('하위 메뉴가 있는 메뉴는 하위 메뉴를 먼저 삭제하세요.'); return; }
   if (!on && m.up) { var p = amnFind(m.up); if (p && p.del) { amnToast('상위 메뉴를 먼저 되살려 주세요.'); return; } }
-  if (on && m.isNew) amnEdit = amnEdit.filter(function (x) { return x.id !== id; });   // 새 줄은 바로 빠짐
+  if (on && m.isNew) { amnEdit = amnEdit.filter(function (x) { return x.id !== id; }); if (AMN_SEL === id) AMN_SEL = m.up || null; }   // 새 줄은 바로 빠짐
   else m.del = on;
   Object.keys(amnErrs).forEach(function (k) { if (k.indexOf(id + ':') === 0) delete amnErrs[k]; });
   asiteRender();
@@ -291,6 +482,10 @@ function amnCheck() {
     if (!String(m.name).trim()) errs[m.id + ':name'] = '메뉴명을 입력해 주세요.';
     if (!String(m.title).trim()) errs[m.id + ':title'] = '타이틀을 입력해 주세요.';
   });
+  // [2026.12.07] 메뉴명은 겹칠 수 없음 — AS-IS DB MENU_NM unique(base-biz-system core/menu/model/Menu.java). 타이틀은 겹쳐도 됨
+  var seen = {};
+  amnEdit.filter(function (m) { return !m.del && String(m.name).trim(); }).forEach(function (m) { var k = String(m.name).trim(); (seen[k] = seen[k] || []).push(m); });
+  Object.keys(seen).forEach(function (k) { if (seen[k].length > 1) seen[k].forEach(function (m) { if (!errs[m.id + ':name']) errs[m.id + ':name'] = '이미 있는 메뉴명입니다. (타이틀은 같아도 됨)'; }); });
   return errs;
 }
 function amnSave() {
@@ -299,8 +494,9 @@ function amnSave() {
   var ne = Object.keys(amnErrs).length;
   if (ne) {
     Object.keys(amnErrs).forEach(function (k) { var id = k.split(':')[0], m = amnFind(id); for (var up = m && m.up; up; up = (amnFind(up) || {}).up) amnFold[up] = false; });   // 틀린 줄이 접혀 있으면 펼침
+    if (AMN_LAYOUT === 'tree' && !Object.keys(amnErrs).some(function (k) { return k.split(':')[0] === AMN_SEL; })) AMN_SEL = Object.keys(amnErrs)[0].split(':')[0];   // 트리 화면: 틀린 메뉴를 오른쪽에 엶
     asiteRender(); amnToast('빨간 칸 ' + ne + '곳을 확인해 주세요.');
-    var first = document.querySelector('.amn-table .asg-bad'); if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); first.focus({ preventScroll: true }); }
+    var first = document.querySelector('.amn-table .asg-bad, .amnt-wrap .asg-bad'); if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); first.focus({ preventScroll: true }); }
     return;
   }
   var n = amnDirtyN();
@@ -315,7 +511,7 @@ function amnSave() {
   var sec = ADMIN_SECTIONS.find(function (x) { return x.key === 'menu'; });
   if (sec) { sec.desc = '메뉴 트리(메뉴 구분 · 정렬 순서 · 페이지 · 사용 여부 · 운영 모드)를 관리합니다. 누가 보는지는 권한 관리에서 정합니다.'; sec.src = '관리자 직접 설정 (AS-IS 메뉴 관리)'; }
   var before = admSectionBody;
-  admSectionBody = function (key) { return key === 'menu' ? amnHtml() : before(key); };
+  admSectionBody = function (key) { return key === 'menu' ? (AMN_LAYOUT === 'tree' ? amnTreeHtml() : amnHtml()) : before(key); };
   // 처음 열 때 권한 관리 메뉴 트리와 맞춰 둠(저장값이 있으면 그 목록 기준)
   if (localStorage && (function () { try { return localStorage.getItem(AMN_KEY); } catch (e) { return null; } })()) amnSyncPerm();
 })();

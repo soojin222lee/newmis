@@ -1006,6 +1006,31 @@ function aasPgRowDirty(r) {
 function aasPgDirtyN() { return aasPgEdit ? aasPgEdit.filter(aasPgRowDirty).length : 0; }
 function aasPgCellDirty(r, f) { var p = aasPgOrig(r); return !p ? !r.del : String(r[f]) !== String(p[f]); }
 
+// [2026.12.07 UX 점검] 연결된 메뉴 칸 — 메뉴 이름을 누르면 [메뉴] 탭에서 그 메뉴를 엶 · 메뉴가 없으면 '메뉴 없음'(상세 화면 /:id 는 원래 메뉴 없이 목록에서 열어 '-')
+var AAS_PG_FOCUS = '';   // [메뉴] 탭에서 넘어온 화면이름 — 그 줄을 강조
+function aasPgUsedHtml(r, u, ed) {
+  if (u.menus.length) return u.menus.map(function (m) {
+    var nm = aasE(m.name || '이름 없음');
+    return ed || !m.id ? nm : '<button class="apg-mlink" onclick="aasPgGoMenu(\'' + aasE(m.id) + '\')" title="[메뉴] 탭에서 이 메뉴 열기">' + nm + '</button>';
+  }).join(ed ? ', ' : ' ');
+  if (/\/:id$/.test(String(r.route || '').trim())) return '<span class="adm-muted" title="상세 화면 — 메뉴 없이 목록 화면에서 엽니다">- (상세 화면)</span>';
+  return '<span class="apg-nomenu" title="이 화면을 페이지로 고른 메뉴가 없어 사용자가 들어갈 길이 없습니다">메뉴 없음</span>';
+}
+function aasPgGoMenu(id) {
+  if (typeof AMN_SEL === 'undefined' || typeof amgTab !== 'function') return;
+  var m = amnFind(id); if (!m) return;
+  AMN_SEL = id;
+  for (var up = m.up, g = 0; up && g < 50; g++) { amnFold[up] = false; up = (amnFind(up) || {}).up; }   // 접힌 상위는 펼침
+  if (!amnHit(m)) { amnQ = { type: '', mode: '', q: '' }; amnDraft = { type: '', mode: '', q: '' }; }  // 조회 조건에 걸리면 풀어 줌
+  amgTab('menu', 'menu');
+}
+function aasPgFocus(name) {
+  if (typeof amgTab !== 'function') return;
+  AAS_PG_FOCUS = name || '';
+  if (aasPgQ && !aasPgHit((AAS.page || []).find(function (p) { return p.name === name; }) || {})) { aasPgQ = null; aasPgDraft = { mode: '', name: '', route: '', file: '' }; }
+  amgTab('menu', 'page');
+  setTimeout(function () { var el = document.querySelector('.apg-focus'); if (el) el.scrollIntoView({ block: 'center' }); }, 30);
+}
 function aasPageHtml() {
   var d = aasPgDraft, ed = !!aasPgEdit;
   var src = ed ? aasPgEdit : AAS.page.map(function (p, i) { return Object.assign({ k: 'v' + i, o: i }, p); });
@@ -1016,7 +1041,7 @@ function aasPageHtml() {
     return '<div class="aas-sf"><label>' + label + '</label><input class="adm-search" value="' + aasE(d[k]) + '" oninput="aasPgSet(\'' + k + '\',this.value)" onkeydown="if(event.key===\'Enter\')aasPgSearch()"></div>';
   };
   var search = '<div class="aas-searchbox">'
-    + '<div class="aas-sf"><label>서비스 모드</label><select class="adm-filter" onchange="aasPgSet(\'mode\',this.value)"><option value="">전체</option>'
+    + '<div class="aas-sf"><label>운영 모드</label><select class="adm-filter" onchange="aasPgSet(\'mode\',this.value)"><option value="">전체</option>'
     + ['ON', 'OFF'].map(function (o) { return '<option' + (d.mode === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>'
     + txt('name', '화면이름') + txt('route', '라우팅경로') + txt('file', '파일 경로')
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="aasPgReset()">초기화</button><button class="adm-btn pri" onclick="aasPgSearch()">조회</button></div></div>';
@@ -1038,8 +1063,8 @@ function aasPageHtml() {
   };
   var body = rows.length ? rows.map(function (x, i) {
     var r = x.r, u = aasPgUses((aasPgOrig(r) || r).name);
-    var used = u.menus.length ? u.menus.map(function (m) { return aasE(m.name || '이름 없음'); }).join(', ') : '<span class="adm-muted">-</span>';
-    if (!ed) return '<tr><td class="num adm-muted">' + (i + 1) + '</td><td><b>' + aasE(r.name) + '</b></td>'
+    var used = aasPgUsedHtml(r, u, ed);
+    if (!ed) return '<tr' + (AAS_PG_FOCUS && r.name === AAS_PG_FOCUS ? ' class="apg-focus"' : '') + '><td class="num adm-muted">' + (i + 1) + '</td><td><b>' + aasE(r.name) + '</b></td>'
       + '<td><span class="adm-code">' + aasE(r.route) + '</span></td><td><span class="adm-code">' + aasE(r.file) + '</span></td>'
       + '<td class="asg-c"><span class="adm-pill ' + (r.mode === 'ON' ? 'blue' : 'gray') + '">' + aasE(r.mode) + '</span></td><td class="apg-used">' + used + '</td><td></td></tr>';
     if (r.del) return '<tr class="apg-del"><td class="num adm-muted">' + (i + 1) + '</td><td>' + aasE(r.name) + '</td><td>' + aasE(r.route) + '</td><td>' + aasE(r.file) + '</td><td class="asg-c">' + aasE(r.mode) + '</td>'
@@ -1057,16 +1082,17 @@ function aasPageHtml() {
     + '<table class="adm-table aas-table apg-table' + (ed ? ' apg-editing' : '') + '"><thead><tr><th class="num">No</th><th>화면이름</th><th>라우팅경로</th><th>파일 경로 <span class="apg-th-h" title="이 화면을 띄울 화면 파일(프론트 소스) 경로">?</span></th><th class="asg-c">운영 모드</th><th>연결된 메뉴</th><th class="asg-c" style="width:84px">' + (ed ? '삭제' : '') + '</th></tr></thead><tbody>' + body + '</tbody></table>'
     + '<div class="adm-note">※ [수정]을 누르면 표에서 바로 고칩니다. 바뀐 게 있을 때만 [저장]이 켜집니다.<br>'
     + '※ 라우팅경로 = 화면 주소(예: /budget/BudgetStatus, 상세 화면은 끝에 /:id). 파일 경로 = 그 주소에서 띄울 화면 파일(예: views/budget/BudgetStatus.vue). 서비스가 하나로 통일되어 서비스 구분은 없습니다.<br>'
-    + '※ 화면이름을 바꾸거나 지우면 그 화면을 쓰는 메뉴 [페이지] · 메일링리스트 [연결화면] · 화면 권한도 함께 바뀌거나 비워집니다. 운영 모드 ON = 운영모드(긴급) 중에도 열리는 화면.</div>';
+    + '※ 화면이름을 바꾸거나 지우면 그 화면을 쓰는 메뉴 [페이지] · 메일링리스트 [연결화면] · 화면 권한도 함께 바뀌거나 비워집니다.<br>'
+    + '※ <b>메뉴 없음</b> = 이 화면을 페이지로 고른 메뉴가 없어 사용자가 들어갈 길이 없습니다. 메뉴 이름을 누르면 [메뉴] 탭에서 그 메뉴가 열립니다. 새 화면은 라우팅경로를 넣으면 파일 경로가 미리 채워집니다.</div>';
 }
 
 // ── 조회 ──
 function aasPgSet(k, v) { aasPgDraft[k] = v; }
-function aasPgSearch() { aasPgQ = JSON.parse(JSON.stringify(aasPgDraft)); asiteRender(); }
-function aasPgReset() { aasPgDraft = { mode: '', name: '', route: '', file: '' }; aasPgQ = null; asiteRender(); }
+function aasPgSearch() { AAS_PG_FOCUS = ''; aasPgQ = JSON.parse(JSON.stringify(aasPgDraft)); asiteRender(); }
+function aasPgReset() { AAS_PG_FOCUS = ''; aasPgDraft = { mode: '', name: '', route: '', file: '' }; aasPgQ = null; asiteRender(); }
 
 // ── 수정 모드 ──
-function aasPgStart() { aasPgErrs = {}; aasPgEdit = AAS.page.map(function (p, i) { return Object.assign({ k: 'r' + i, o: i, del: false }, p); }); asiteRender(); }
+function aasPgStart() { AAS_PG_FOCUS = ''; aasPgErrs = {}; aasPgEdit = AAS.page.map(function (p, i) { return Object.assign({ k: 'r' + i, o: i, del: false }, p); }); asiteRender(); }
 function aasPgFind(k) { return aasPgEdit && aasPgEdit.find(function (r) { return r.k === k; }); }
 function aasPgDirtyDom() {   // 글자 입력은 다시 그리지 않고 [저장] · 변경 건수만 바꿈(입력 직후 [저장] 클릭이 사라지지 않게)
   var n = aasPgDirtyN(), b = document.getElementById('apg-save'), t = document.getElementById('apg-dirty');
@@ -1081,6 +1107,14 @@ function aasPgCell(k, f, v) {
   if (td && r.o >= 0) td.classList.toggle('apg-chg', aasPgCellDirty(r, f));
   if (f === 'mode') { asiteRender(); return; }
   if (input) { input.classList.remove('asg-bad'); var m = td && td.querySelector('.asg-ferr'); if (m) m.remove(); }
+  // [2026.12.07] 새 화면: 라우팅경로를 넣으면 파일 경로를 규칙(views + 주소 + .vue, 끝의 /:id 는 뺌)으로 미리 채움 — 비어 있거나 자동으로 채운 값 그대로일 때만
+  if (f === 'route' && r.o < 0 && (!r.file || r.file === r._autoFile)) {
+    var rt = String(v || '').trim(), auto = rt.charAt(0) === '/' && rt.length > 1 ? 'views' + rt.replace(/\/:id$/, '') + '.vue' : '';
+    r.file = auto; r._autoFile = auto;
+    var fi = document.getElementById('apg-' + k + '-file');
+    if (fi) { fi.value = auto; fi.classList.remove('asg-bad'); var fe = fi.closest('td') && fi.closest('td').querySelector('.asg-ferr'); if (fe) fe.remove(); }
+    delete aasPgErrs[k + ':file'];
+  }
   aasPgDirtyDom();
 }
 function aasPgAdd() {   // 새 줄 기본값: ON(AS-IS 와 같음)
@@ -1149,7 +1183,7 @@ function aasPgSaveGo() {
   if (document.getElementById('apg-style')) return;
   var st = document.createElement('style'); st.id = 'apg-style';
   st.textContent = ''
-    + '.apg-editing td{vertical-align:top}.apg-editing td>.adm-code,.apg-editing td>.apg-used{display:inline-block;padding-top:8px}'
+    + '.apg-table .adm-pill.gray{color:#475569;background:#eef2f7}.apg-mlink{border:0;background:none;padding:0 2px;margin-right:6px;font:inherit;color:#1d4ed8;text-decoration:underline;text-underline-offset:2px;cursor:pointer}.apg-mlink:hover{color:#1e3a8a}.apg-nomenu{display:inline-block;font-size:12.5px;font-weight:700;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;border-radius:5px;padding:1px 7px}.apg-table tr.apg-focus td{background:#eff6ff}.apg-table tr.apg-focus td:first-child{box-shadow:inset 3px 0 0 #2563eb}.apg-editing td{vertical-align:top}.apg-editing td>.adm-code,.apg-editing td>.apg-used{display:inline-block;padding-top:8px}'
     + '.apg-in{font:inherit;font-size:13px;height:32px;padding:0 8px;border:1px solid var(--sk-border,#d6dbe4);border-radius:6px;background:#fff;width:136px;box-sizing:border-box}.apg-in-w{width:200px}.apg-in-f{width:260px}.apg-in-s{width:70px}select.apg-in{-webkit-appearance:none;appearance:none;padding-right:26px;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M2.5 4.5 6 8l3.5-3.5%22 fill=%22none%22 stroke=%22%23475569%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") no-repeat right 8px center}select.apg-in:hover{border-color:#94a3b8}'
     + '.apg-in.asg-bad{border-color:#c40025!important;box-shadow:0 0 0 2px #fdecec}'
     + '.apg-table td.apg-chg{background:#fffbea!important}.apg-new td{background:#f3f8ff}'
@@ -1181,7 +1215,7 @@ var AAS_MENUS = [
   { key: 'client',  icon: '🏬', title: '고객사 조회',     group: 'master', desc: '고객사 기본정보 · 신용등급 · 여신금액을 조회합니다.', src: 'ERP 고객 마스터 연동 (조회 전용)' },
   { key: 'partner', icon: '🤝', title: '협력사 조회',     group: 'master', desc: '협력사 기본정보 · 업종 분류 · 신용등급을 조회합니다.', src: '구매 협력사 마스터 연동 (조회 전용)' },
   { key: 'ugroup',  icon: '👥', title: '사용자 그룹 관리', group: 'access', desc: '메일 수신 · 결재 협조 등에 쓰는 사용자 묶음(공용 · 개인 그룹)과 멤버를 관리합니다.', src: '관리자 · 사용자 직접 등록' },
-  { key: 'page',    icon: '🖥', title: '화면 관리',       group: 'access', desc: '화면과 라우팅경로 · 파일 경로, 운영모드(긴급) 중 열리는 화면(운영 모드)을 관리합니다.', src: '관리자 직접 등록 (메뉴 관리가 연결)' },
+  { key: 'page',    icon: '🖥', title: '화면 관리',       group: 'access', desc: '화면과 라우팅경로 · 파일 경로 · 운영 모드를 관리합니다. 메뉴의 [페이지]가 여기서 고릅니다.', src: '관리자 직접 등록 (메뉴 관리가 연결)' },
   { key: 'ip',      icon: '🛡', title: 'IP접근제어 관리', group: 'access', desc: '운영모드(긴급) 때 접속을 허용할 IP를 등록하고, 운영모드로 전환합니다.', src: '관리자 직접 등록 · 엑셀 업로드' },
   { key: 'board',   icon: '📋', title: '게시판 관리',     group: 'ops',    desc: '공지사항 · Q&A · 매뉴얼 게시판을 관리합니다. Q&A 는 답변을 등록합니다.', src: '운영자 작성 · 사용자 질문' },
   { key: 'file',    icon: '📎', title: '첨부파일 관리',   group: 'ops',    desc: '시스템에 올라온 첨부파일을 폴더별로 조회 · 업로드 · 다운로드합니다.', src: '시스템 파일 저장소' },
