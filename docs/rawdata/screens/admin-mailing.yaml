@@ -1,97 +1,173 @@
-# rawdata: 관리자 > 메일 관리 > [메일링리스트] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# rawdata: 관리자 > 메일 관리 > [메일] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
 # [2026.11.27 남주] AS-IS 「메일발송 관리」 탭을 옮김.
-# [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹', 권한 관리 메뉴의 탭 [사용자 역할] → [권한 그룹] · [권한 관리] → [허용 설정] (탭 순서: 권한 그룹 → 허용 설정 → IP접근제어). 데이터 · 코드 이름(Role · identity · aarRole*)은 그대로
-# [2026.12.02 남주] UI/UX 개편 — 구분(서비스) 없앰(서비스 통일) · 수신자 고르기 팝업(구성원 검색 여러 명 / 권한 그룹 트리 + 그룹 안 사람) ·
-#   권한 그룹은 권한 관리의 실제 목록(AAR.roles)을 id 로 이음 · 하는 일 없던 [저장] 없앰 · 제목 누르면 수정 · 템플릿은 제목으로 ·
-#   수신자 · 업무키 한 칸(1366 에 들어가게) · 업무키는 수신자를 비운 메일링에서만(AS-IS) · 저장 필수는 제목만, 템플릿 · 수신자는 [전송] 때 검사
-# [2026.12.02 남주] 메일링 코드 추가 — 업무 프로그램이 메일링을 찾는 고정 코드(필수 · 겹침 불가 · 저장 뒤 잠금). AS-IS 는 제목 앞부분으로 찾아 제목을 바꾸면 메일이 안 나감
+# [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹'. 데이터 · 코드 이름(Role · identity · aarRole*)은 그대로
+# [2026.12.02 남주] UI/UX 개편 — 구분(서비스) 없앰 · 수신자 고르기 팝업 · 권한 그룹 id 로 이음 · 업무키는 수신자를 비운 메일링에서만(AS-IS) · 저장 필수는 제목만
+# [2026.12.02 남주] 메일링 코드 추가 — 업무 프로그램이 메일링을 찾는 고정 코드(필수 · 겹침 불가 · 저장 뒤 잠금)
+# [2026.12.07 남주] 현업 요청으로 [메일링리스트] + [메일 템플릿] 두 탭 → [메일] 한 탭으로 재구성.
+#   왼쪽 메일 목록 · 오른쪽 상세 [메일 양식 | 발송 이력]. 메일을 많이 보내니 메일별로 양식과 보낸 기록을 한 자리에서 보게.
+#   템플릿은 여러 메일이 같이 쓰는 구조 유지(같이 쓰면 저장 전 확인 · [이 메일용 새 템플릿으로]). 사용여부 칸은 넣지 않음.
+#   예전 [메일 템플릿] 탭(admin-mailtpl.yaml)은 이 화면에 합쳐짐. 예전 화면 코드(amsMailingHtml · amsTplHtml)는 파일에 남아 있지만 쓰지 않음
+# [2026.12.07 남주 2차] 현업 피드백 — ① 템플릿이 너무 아래 → 오른쪽 탭을 [발송 설정 | 템플릿 | 발송 이력] 셋으로, [취소] · [저장]은 탭 줄 오른쪽
+#   ② 화면을 열면 편집기가 커서를 가져가 화면이 아래로 내려가던 것 고침 ③ 발송 이력은 양이 많아 7 · 30 · 90일 버튼 대신 발송일 기간 + 수신자 · 상태 [조회] + 20건씩 쪽 넘김
+#   ④ 잡다한 정보 뺌 — 탭 옆 건수 · 성공/실패 합계 · 목록의 '실패 N' · 메일링ID 칸 · 화면 아래 안내 글
+
+# [2026.12.08 남주] UX 점검 — 발송 이력: 재발송 칸을 상태 칸에 합침 · 칸 너비 고정(좁은 폭에서 [재발송] 잘림 고침, 넓은 폭에서 제목 넓게) · 발송일시는 분까지 · 조건 줄은 '발송일' 다음에서만 줄바꿈(수신자 · 상태 · [조회] 한 묶음) · 왼쪽 목록이 스크롤 때 위 탭 줄 밑으로 숨던 것 고침
 
 screen:
   id: s-admin-mailing
-  name: 메일링리스트
-  menu_path: "관리자 > 메일 관리 > [메일링리스트] 탭"
-  route: "/admin.html#mailing"
-  entry: "adminGo('mailing') → amgTab('mailing','mailing') → admSectionBody → amgBody → amsMailingHtml"
-  data_source: "관리자 직접 등록 (AS-IS 메일발송 관리)"
-  asis_source: "base-front src/views/admin/postbox/MailingList.vue · Mailing.ts · BizBaseMemberSearchPopup · BizBaseRoleSearchPopup · BizBaseRoleMultiSelectPopup"
+  name: 메일
+  menu_path: "관리자 > 메일 관리 > [메일] 탭"
+  route: "/admin.html#mailing (옛 키 #mailtpl 로 와도 이 탭으로 열림)"
+  entry: "adminGo('mailing') → amgTab('mailing','mailing') → admSectionBody → ambHtml → ambDetail → ambFormHtml | ambTplSec | ambHistHtml"
+  data_source: "관리자 직접 등록 (AS-IS 메일발송 관리 + 템플릿관리) · 발송 이력은 메일 발송 기록(AS-IS 발송이력 + 백엔드 변경)"
+  asis_source: "base-front src/views/admin/postbox/MailingList.vue · TemplateManagement.vue · SendHistory.vue · Mailing.ts · Template.ts · BizBaseMemberSearchPopup · BizBaseRoleSearchPopup · BizBaseRoleMultiSelectPopup"
+  reference: "현업 참고 화면 — 템플릿(메일): 왼쪽 메일목록(메일아이디 · 메일명) + 오른쪽 탭 [메일양식 | 메일전송이력]"
   source_files:
-    - public/js/admin-asis-mail.js    # 메일링리스트 · 메일 템플릿 렌더 · 핸들러 · 목업 데이터(AMS_DEF) · 전용 CSS(.ams-*)
-    - public/js/admin-menu-group.js   # '메일 관리' 묶음 탭(메일링리스트 · 메일 템플릿 · 발송 현황)
+    - public/js/admin-asis-mail.js    # [메일] 화면(amb*) · 메일링 · 템플릿 데이터(AMS) · 수신자 팝업(amsMp* · amsRp*) · 편집기(amsTplMount) · 발송 기록(AMH) · 전용 CSS(.amb-*)
+    - public/js/admin-menu-group.js   # '메일 관리' 묶음 탭([메일] · [발송 현황]) · mailtpl → mailing 별칭
     - public/js/admin-asis.js         # 구성원(AAS.member) · 조직(AAS.memberOrg) · 화면(AAS.page)
-    - public/js/admin-asis-role.js    # 권한 그룹(AAR.roles) · 그룹 사용자(AAR.roleUsers) · 트리(aarTree)
+    - public/js/admin-asis-role.js    # 권한 그룹(AAR.roles) · 그룹 사용자(AAR.roleUsers)
+  external_lib: "Toast UI Editor 3.2.2 (편집 · 미리보기 · 보기) — 좁은 칸이라 [편집하기 | 미리보기] 탭 모양(previewStyle 'tab'). 못 불러오면 일반 글 입력칸"
   purpose: >
-    어떤 업무 이벤트가 생기면 · 누구에게 · 어떤 템플릿으로 메일을 보낼지 정한다. 수동 발송 건은 [전송]으로 바로 보낸다.
+    메일을 골라 언제 · 누구에게 보내는지(발송 설정), 어떤 내용으로 보내는지(템플릿), 그 메일을 보낸 기록(발송 이력)을 한 화면의 세 탭에서 보고 고친다.
+    발송 설정과 템플릿(제목 · 내용)은 [저장] 한 번으로 함께 저장한다(고친 탭에는 주황 점).
   asis_diff: >
-    그리드 행추가 · 바로 입력 → 등록/수정 팝업. 구분(서비스) 칸은 서비스가 하나로 통일되어 뺌(연결 이벤트 · 연결화면의 서비스 묶음도 없음).
-    발송형식은 AS-IS 선택지(이벤트 수신 시 · 수동)만 — 코드에만 남은 '예약(발송주기 팝업)'은 선택지에 없어 뺌.
-    AS-IS '발송기능' 칸의 [전송]은 오른쪽 고정 '관리' 칸으로 옮김. AS-IS 수신자유형상세 · 수신자 · 업무키 세 칸은 표에서 '수신자 · 업무키' 한 칸
-    (업무키는 수신자가 빈 줄에서만 쓰므로 둘 중 하나만 보임). 수신자유형 '사용자 그룹'은 쓰지 않아 뺌(개인 · 권한 그룹).
+    AS-IS 는 메일발송 관리(그리드) · 템플릿관리(목록 → 편집) · 발송이력(전체 목록) 세 탭. 목업은 메일 하나를 고르면 그 메일의 양식 · 템플릿 · 보낸 기록이 한 자리에.
+    전체 메일의 발송 결과는 [발송 현황] 탭에 그대로 둠. 구분(서비스) 칸 없음 · 수신자유형 '사용자 그룹' 없음 · 발송형식은 이벤트 수신 시 · 수동만(2026.12.02 와 같음).
+    AS-IS 에 없는 것: 메일별 발송 이력 · 같이 쓰는 템플릿 안내 · 미리보기 · 테스트 발송 · 저장 안 한 변경 보호.
+    현업 참고 화면의 '사용여부' 칸은 넣지 않음(AS-IS Mailing 에 칸이 없음 — 결정 2026.12.07).
   backend_change: >
-    [백엔드 변경 필요 — 개발 협의 전] AS-IS 업무 코드는 메일링을 제목 앞부분으로 찾는다(MailAdapterLogic.processMailId(mailTitle…) →
-    mailingFeignClient.findByTitleStartsWith, 예: ExecutionBudgetLogic "무상AS 프로젝트 관련 변경사항 안내"). 관리자가 제목을 바꾸면 못 찾아
-    메일이 조용히 안 나간다. 메일링 ID 는 서버(개발 · 검증 · 운영)마다 달라질 수 있어 코드에 적기 어렵다 → 메일링 코드(code)로 찾게 바꾸자는 제안.
+    [백엔드 변경 필요 — 개발 협의 전]
+    ① 메일별 발송 이력: AS-IS 발송 기록 BZH_MAIL_SNDN_HST(base-biz-postbox History.java)에는 발송일시(SNDN_DT)와 JSON(SNDN_HST_JSN: 보낸 사람 · 받는 사람 · 제목 · 내용)뿐이라
+    어느 메일링으로 보냈는지 알 수 없음 → 메일링 id(또는 메일링 코드) 칸과 발송 결과(성공 / 실패) 칸을 더하고, 보낼 때 채워야 함. 조회 API 도 메일링 조건이 필요.
+    ② 메일링 코드: 업무 코드가 메일링을 제목 앞부분으로 찾음(MailAdapterLogic.processMailId → findByTitleStartsWith) → 코드로 찾게(2026.12.02 제안 그대로).
+    ③ 재발송 API(발송 현황과 같음). ④ 테스트 발송은 AS-IS 에 없음 — 넣으려면 '나에게 보내기' API 필요(목업 스텁).
   data_model: >
-    메일링 { id(ML-n) · code(메일링 코드) · title · event · rcvType(개인|권한 그룹) · rcvRole(권한 그룹 id, AAR.roles) · rcv(사번 쉼표 — 개인이면 받는 사람,
-    권한 그룹이면 그 그룹 안에서 고른 사람, 비우면 그룹 전체) · key(업무키) · tpl(템플릿 id) · page(화면 이름) · send }.
-    예전 저장분(svc · rcvDetail=권한 그룹 이름)은 amsFix 가 처음 그릴 때 id 로 바꾸고 svc 를 지움. 코드가 없으면 기본 데이터의 코드, 없으면 MAILING_번호.
+    메일링 { id(ML-n) · code(메일 코드) · title(메일명) · event · rcvType(개인|권한 그룹) · rcvRole(권한 그룹 id) · rcv(사번 쉼표) · key(업무키) · tpl(템플릿 id) · page(화면 이름) · send }.
+    템플릿 { id(T-n) · title(메일 제목) · body(마크다운) · html · date } — 여러 메일링이 같은 tpl 을 쓸 수 있음.
+    발송 기록 { id · dt · mailing(메일링 id) · title · rcv · status(성공|실패) · resentOf · resentTo } — 메일별 이력은 mailing 으로 거름.
+    작업본: AMS_FD(메일링, inline:true) · AMS_TD(템플릿) · AMB_ORIG(바뀜 판단). localStorage budgetai.admin.asismail.v1 · budgetai.admin.asismailhist.v1
 
 elements:
-  - { id: inp-mailing-title, label: "제목 · 메일링 코드", type: input, crud: R, area: "조회 조건", event: oninput,
-      front: { handler: "amsSet('mailing','title',값) · Enter=amsSearch('mailing')", file: "admin-asis-mail.js:amsSet", logic: "제목 또는 메일링 코드에 들어간 글자로 찾음. [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
-  - { id: sel-mailing-send-filter, label: "발송형식 (전체 · 이벤트 수신 시 · 수동)", type: select, crud: R, area: "조회 조건", event: onchange,
-      front: { handler: "amsSet('mailing','send',값)", file: "admin-asis-mail.js:amsSet", logic: "구분(서비스) 조회를 빼면서 넣음(목업 추가). [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
-  - { id: btn-mailing-reset, label: 초기화, type: button, crud: N, area: "조회 조건", event: onclick,
+  # ── 조회 조건 ──
+  - { id: inp-mail-title, label: "메일명 · 메일 코드 (조회 조건)", type: input, crud: R, area: "조회 조건", event: oninput,
+      front: { handler: "amsSet('mailing','title',값) · Enter=amsSearch('mailing')", file: "admin-asis-mail.js:amsSet", logic: "메일명 또는 메일 코드에 들어간 글자로 왼쪽 목록을 거름. [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
+  - { id: sel-mail-send-filter, label: "발송형식 (전체 · 이벤트 수신 시 · 수동)", type: select, crud: R, area: "조회 조건", event: onchange,
+      front: { handler: "amsSet('mailing','send',값)", file: "admin-asis-mail.js:amsSet", logic: "[조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
+  - { id: btn-mail-reset, label: 초기화, type: button, crud: N, area: "조회 조건", event: onclick,
       front: { handler: "amsReset('mailing')", file: "admin-asis-mail.js:amsReset", logic: "조건 비움" }, backend: null, result: 전체 목록 }
-  - { id: btn-mailing-search, label: 조회, type: button, crud: R, area: "조회 조건", event: onclick,
-      front: { handler: "amsSearch('mailing')", file: "admin-asis-mail.js:amsSearch", logic: "조건 적용 후 다시 그림" }, backend: null, result: "검색결과 N건 / 총 M건" }
-  - { id: grid-mailing, label: "메일링 표 (메일링ID · 제목 · 메일링 코드 · 연결 이벤트 · 수신자 · 업무키 · 템플릿 · 연결화면 · 발송형식 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
-      front: { handler: "amsMailingHtml · amsRcvCell", file: "admin-asis-mail.js:amsMailingHtml", logic: "수신자 · 업무키 칸: 개인 = '개인 이름, 이름 외 N명' / 권한 그룹 = 그룹 이름 배지 + '전체' 또는 고른 사람 / 수신자가 비면 '업무키 코드', 둘 다 비면 '미지정'(빨강). 템플릿은 제목(ID는 툴팁), 긴 제목 · 템플릿 · 연결화면은 말줄임 + 툴팁. 1366 화면에서 가로 스크롤 없음. 관리 칸은 오른쪽 고정" }, backend: null, result: 메일링 목록 }
-  - { id: link-mailing-title, label: "제목 (눌러서 수정 팝업 열기)", type: link, crud: N, area: 본문 표, event: onclick,
-      front: { handler: "amsMailingForm(idx)", file: "admin-asis-mail.js:amsMailingForm", logic: "[수정]과 같은 팝업을 엶" }, backend: null, result: 수정 팝업 }
-  - { id: btn-mailing-add, label: "＋ 메일링 등록 (팝업 열기)", type: button, crud: C, area: "표 위 툴바", event: onclick,
-      front: { handler: "amsMailingForm(null)", file: "admin-asis-mail.js:amsMailingForm", logic: "입력: 제목(필수) · 발송형식 · 연결 이벤트 · 템플릿(제목으로 고름) · 연결화면 · 받는 사람(수신자유형 · 수신자) · 업무키. 입력값은 AMS_FD 에 담겨 수신자 고르기 팝업을 다녀와도 남음" }, backend: null, result: 등록 팝업 }
-  - { id: inp-mailing-code, label: "메일링 코드 (필수 · 저장 뒤 잠금)", type: input, crud: C, area: "등록/수정 팝업", event: oninput,
-      front: { handler: "amsCodeIn(this)", file: "admin-asis-mail.js:amsCodeIn", logic: "영문 대문자 · 숫자 · _ 만(소문자는 대문자로, 띄어쓰기 · - 는 _ 로). 저장 검사(amsMailingSave): 비면 '메일링 코드를 입력해 주세요.' · 형식 · 겹치면 '이미 있는 메일링 코드입니다'. 수정 팝업에서는 막힘('저장된 코드는 고칠 수 없습니다'). 표에서는 제목 아래 작은 글씨" }, backend: "백엔드 변경 필요 — 업무 코드가 이 코드로 메일링을 찾게(backend_change)", result: 입력값 }
-  - { id: btn-mailing-rcvtype, label: "수신자유형 (개인 · 권한 그룹 버튼)", type: toggle, crud: N, area: "등록/수정 팝업", event: onclick,
-      front: { handler: "amsFdType(유형)", file: "admin-asis-mail.js:amsFdType", logic: "AS-IS onChangeReceiverType 처럼 바꾸면 고른 권한 그룹 · 수신자를 비움" }, backend: null, result: 수신자 고르기 칸 바뀜 }
-  - { id: btn-mailing-member-pop, label: "구성원 검색 (개인 수신자 고르기 팝업 열기)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
-      front: { handler: "amsMpOpen('all')", file: "admin-asis-mail.js:amsMpOpen", logic: "AS-IS BizBaseMemberSearchPopup(여러 명)처럼: 이름/사번 검색 · 왼쪽 조직 트리 · 체크로 여러 명 · 아래 '고른 사람 N명' 칩(✕로 빼기) · 머리 체크 = 보이는 사람 모두. IP 소유자 팝업과 같은 모양(aav-pop-*)" }, backend: null, result: 구성원 검색 팝업 }
-  - { id: btn-mailing-role-pop, label: "권한 그룹 고르기 (입력칸 · 돋보기 — 팝업 열기)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
-      front: { handler: "amsRpOpen() → amsRpPick(id) → amsRpOk()", file: "admin-asis-mail.js:amsRpOpen", logic: "AS-IS BizBaseRoleSearchPopup 처럼 권한 관리의 권한 그룹 트리(aarTree): 권한 그룹 · 그룹 코드 · 사용자 수 · 사용. 미사용은 못 고름. 두 번 누르면 바로 선택. 그룹을 바꾸면 그룹 안에서 고른 사람은 비움. 이름 대신 id 로 저장해 권한 그룹 이름을 바꿔도 연결 유지" }, backend: null, result: 권한 그룹 지정 }
-  - { id: btn-mailing-role-clear, label: "권한 그룹 비우기 (✕)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
-      front: { handler: "amsFdRoleClear()", file: "admin-asis-mail.js:amsFdRoleClear", logic: "권한 그룹 · 그룹 안 수신자를 비움(업무키를 쓰려면 비워야 함)" }, backend: null, result: 수신자 비움 }
-  - { id: btn-mailing-rolemember-pop, label: "그룹 안에서 고르기 (권한 그룹 사용자 고르기 팝업 열기)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
-      front: { handler: "amsMpOpen('role')", file: "admin-asis-mail.js:amsMpOpen", logic: "AS-IS BizBaseRoleMultiSelectPopup 처럼 고른 권한 그룹의 사용자(AAR.roleUsers) 중 여러 명. 고르지 않으면 그룹 전체에게 보냄. 권한 그룹을 고르기 전에는 막힘" }, backend: null, result: 그룹 안 수신자 지정 }
-  - { id: btn-mailing-chip-drop, label: "수신자 빼기 (칩 ✕)", type: button, crud: N, area: "등록/수정 팝업 · 고르기 팝업", event: onclick,
-      front: { handler: "amsFdDrop(사번) · amsMpToggle(사번)", file: "admin-asis-mail.js:amsFdDrop", logic: "고른 사람 한 명을 뺌" }, backend: null, result: 수신자 갱신 }
-  - { id: btn-mailing-pop-ok, label: "선택 (고르기 팝업)", type: button, crud: N, area: "고르기 팝업", event: onclick,
-      front: { handler: "amsMpOk() · amsRpOk()", file: "admin-asis-mail.js:amsMpOk", logic: "고른 값을 등록/수정 팝업에 넣고 그 팝업으로 돌아감. 권한 그룹은 아무것도 안 고르면 '선택된 항목이 없습니다.'" }, backend: null, result: 등록/수정 팝업 }
-  - { id: btn-mailing-pop-cancel, label: "취소 (고르기 팝업)", type: button, crud: N, area: "고르기 팝업", event: onclick,
-      front: { handler: "amsMpCancel() · amsRpCancel()", file: "admin-asis-mail.js:amsMpCancel", logic: "바꾸지 않고 등록/수정 팝업으로 돌아감" }, backend: null, result: 등록/수정 팝업 }
-  - { id: btn-mailing-member-search, label: "검색 (구성원 고르기 팝업)", type: button, crud: R, area: "고르기 팝업", event: onclick,
-      front: { handler: "amsMpSearch() · amsMpBy(이름|사번) · amsMpOrg(조직)", file: "admin-asis-mail.js:amsMpSearch", logic: "이름 또는 사번에 들어간 글자로 찾음. 조직 트리를 누르면 그 조직(하위 포함) 사람" }, backend: null, result: 구성원 목록 }
-  - { id: inp-mailing-key, label: "업무키 (수신자를 비운 메일링에서만)", type: input, crud: U, area: "등록/수정 팝업", event: oninput,
-      front: { handler: "amsFdSet('key',값)", file: "admin-asis-mail.js:amsFormRender", logic: "AS-IS MailingList.vue: 수신자유형상세 · 수신자가 모두 비었을 때만 입력. 수신자가 있으면 막히고 '수신자를 모두 비우면 입력할 수 있습니다.' 안내" }, backend: null, result: 입력값 }
-  - { id: btn-mailing-save, label: "메일링 등록 · 수정 (팝업)", type: button, crud: C, area: "등록/수정 팝업", event: onclick,
-      front: { handler: "amsMailingSave()", file: "admin-asis-mail.js:amsMailingSave", logic: "AS-IS 처럼 저장 필수는 제목만('제목을 입력해 주세요.'). 수신자유형 · 발송형식은 늘 값이 있음. 템플릿 · 수신자는 비워도 저장(업무키로 받는 메일링). 새 메일링ID 자동(ML-n). localStorage(budgetai.admin.asismail.v1)" }, backend: null, result: 목록 갱신 + 토스트 }
-  - { id: btn-mailing-cancel, label: "취소 (등록/수정 팝업)", type: button, crud: N, area: "등록/수정 팝업", event: onclick,
-      front: { handler: "amsFormClose()", file: "admin-asis-mail.js:amsFormClose", logic: "입력값을 버리고 닫음" }, backend: null, result: 팝업 닫힘 }
-  - { id: btn-mailing-edit, label: "수정 (행)", type: button, crud: U, area: "관리 칸", event: onclick,
-      front: { handler: "amsMailingForm(idx) → amsMailingSave()", file: "admin-asis-mail.js:amsMailingForm", logic: "같은 팝업에 값을 채워 엶" }, backend: null, result: 목록 갱신 }
-  - { id: btn-mailing-del, label: "삭제 (행)", type: button, crud: D, area: "관리 칸", event: onclick,
-      front: { handler: "amsAskDel('mailing',idx) → amsDel('mailing',idx)", file: "admin-asis-mail.js:amsAskDel", logic: "삭제 확인 후 지움" }, backend: null, result: 목록 갱신 }
-  - { id: btn-mailing-send, label: "전송 (수동 발송 행만)", type: button, crud: N, area: "관리 칸", event: onclick,
-      front: { handler: "amsSendAsk(idx) → 확인 [전송]", file: "admin-asis-mail.js:amsSendAsk", logic: "목업 스텁, 동작 없음 — 템플릿 검사('템플릿을 선택해 주세요.') · AS-IS 처럼 수신자유형별 검사('수신자 정보를 / 권한 그룹 정보를 선택해 주세요.') 후 '전송 하시겠습니까?'(수신자 · 템플릿 제목 표시) 확인. AS-IS 는 processMail 호출" }, backend: "AS-IS /mailings command processMail", result: "토스트 '전송했습니다.'" }
+  - { id: btn-mail-search, label: 조회, type: button, crud: R, area: "조회 조건", event: onclick,
+      front: { handler: "amsSearch('mailing')", file: "admin-asis-mail.js:amsSearch", logic: "조건 적용. 고른 메일이 결과에 없으면(고치는 중이 아니면) 첫 메일을 고름(ambHtml)" }, backend: null, result: "메일 N개" }
+
+  # ── 왼쪽 메일 목록 ──
+  - { id: grid-mail-list, label: "메일 목록 (메일 코드 · 메일명 · 발송형식)", type: grid, crud: R, area: "왼쪽 목록", event: none,
+      front: { handler: "ambHtml", file: "admin-asis-mail.js:ambHtml", logic: "한 줄에 메일 코드(작은 글씨) · 메일명 · 발송형식 배지(이벤트 / 수동). 고른 줄은 파란 바탕 + 왼쪽 선, 고치는 중이면 '저장 안 됨'. 처음엔 첫 메일 선택. 화면을 내려도 목록은 위에 붙어 있음(sticky)" }, backend: "GET /mailings (AS-IS)", result: 메일 목록 }
+  - { id: row-mail-pick, label: "메일 줄 클릭 (오른쪽 상세 열기)", type: grid-row, crud: R, area: "왼쪽 목록", event: onclick,
+      front: { handler: "ambPick(id)", file: "admin-asis-mail.js:ambPick", logic: "오른쪽에 그 메일을 채움(ambLoad). 보던 탭은 그대로(템플릿만 연달아 고치기 쉽게). 오른쪽 머리가 화면 위로 올라가 있으면 보이게 내림(ambScrollHead). 저장 안 한 변경이 있으면 '버리고 다른 메일로 갈까요?' 확인(ambGuard) — [계속 고치기] / [버리고 진행]" }, backend: null, result: 오른쪽 상세 }
+  - { id: btn-mail-add, label: "＋ 메일 등록 (빈 양식 열기)", type: button, crud: C, area: "왼쪽 목록 위", event: onclick,
+      front: { handler: "ambPick('new')", file: "admin-asis-mail.js:ambPick", logic: "목록 맨 위에 '새 메일' 줄 + 오른쪽 [발송 설정] 탭에 빈 양식(ambBlank). 발송 이력 탭은 저장 뒤에 열림" }, backend: null, result: 새 메일 양식 }
+
+  # ── 오른쪽 머리 · 탭 ──
+  - { id: btn-mail-send, label: "전송 (수동 메일만)", type: button, crud: N, area: "오른쪽 머리", event: onclick,
+      front: { handler: "ambSend() → amsSendAsk(idx) → 확인 [전송] → amhLogManual", file: "admin-asis-mail.js:ambSend", logic: "목업 스텁, 동작 없음 — 저장 안 한 내용이 있으면 '먼저 [저장]하세요'. 템플릿 · 수신자 검사 후 확인창. 보내면 발송 이력에 기록(목업)" }, backend: "AS-IS /mailings command processMail", result: "토스트 '전송했습니다. [발송 이력]에 기록됨'" }
+  - { id: btn-mail-del, label: "삭제 (메일)", type: button, crud: D, area: "오른쪽 머리", event: onclick,
+      front: { handler: "ambAskDel() → amsAskDel('mailing',idx) → amsDel('mailing',idx)", file: "admin-asis-mail.js:ambAskDel", logic: "확인 후 메일링을 지우고 첫 메일을 고름. 템플릿은 지우지 않음" }, backend: "AS-IS DELETE /mailings", result: 목록 갱신 }
+  - { id: tab-mail-form, label: "발송 설정 (탭 전환)", type: tab, crud: N, area: "오른쪽 탭", event: onclick,
+      front: { handler: "ambTab('form')", file: "admin-asis-mail.js:ambTab", logic: "기본 · 받는 사람 칸. 고치던 내용은 탭을 바꿔도 남음. 저장 안 한 변경이 있으면 탭 이름 옆 주황 점(amb-dot-form)" }, backend: null, result: 발송 설정 }
+  - { id: tab-mail-tpl, label: "템플릿 (탭 전환)", type: tab, crud: N, area: "오른쪽 탭", event: onclick,
+      front: { handler: "ambTab('tpl')", file: "admin-asis-mail.js:ambTab", logic: "템플릿 고르기 · 메일 제목 · 내용 편집기를 바로 위에서. 저장 안 한 변경이 있으면 주황 점(amb-dot-tpl)" }, backend: null, result: 템플릿 }
+  - { id: tab-mail-hist, label: "발송 이력 (탭 전환)", type: tab, crud: N, area: "오른쪽 탭", event: onclick,
+      front: { handler: "ambTab('hist')", file: "admin-asis-mail.js:ambTab", logic: "이 메일의 보낸 기록. 새 메일은 막힘('저장한 뒤 볼 수 있습니다'). 이 탭에선 [취소] · [저장] 안 보임" }, backend: null, result: 발송 이력 }
+
+  # ── 저장 버튼 (탭 줄 오른쪽 — 발송 설정 · 템플릿 탭 공통) ──
+  - { id: btn-mail-cancel, label: "취소 (되돌리기)", type: button, crud: N, area: "탭 줄 오른쪽", event: onclick,
+      front: { handler: "ambCancel()", file: "admin-asis-mail.js:ambCancel", logic: "고친 내용이 있으면 '고치기 전으로 되돌릴까요?' 확인 후 저장된 값으로. 새 메일이면 '버리고 닫을까요?'" }, backend: null, result: 되돌림 }
+  - { id: btn-mail-save, label: "저장 (새 메일이면 등록)", type: button, crud: U, area: "탭 줄 오른쪽", event: onclick,
+      front: { handler: "ambSave()", file: "admin-asis-mail.js:ambSave", logic: "바뀐 게 없으면 막힘(편집기 내용만 고쳐도 켜짐 — amsTdMark → ambMark). 두 탭을 한 번에 저장. 검사: 메일 코드(필수 · 형식 · 겹침) · 메일명(필수) · 템플릿을 고쳤으면 메일 제목 · 내용(필수). 같이 쓰는 템플릿을 고쳤으면 '같이 쓰는 템플릿' 확인창([같이 바꾸고 저장] / [취소]). 새 템플릿은 T-n 으로 만들고 메일에 연결. 새 메일은 ML-n. 메일링 · 템플릿을 한 번에 저장" }, backend: "AS-IS POST /mailings · /templates (두 번 호출 — 한 번에 묶는 API 는 개발 판단)", result: "토스트 '저장했습니다.' / '메일을 등록했습니다.'" }
+
+  # ── [발송 설정] 탭: 기본 ──
+  - { id: inp-mail-code, label: "메일 코드 (필수 · 저장 뒤 잠금)", type: input, crud: C, area: "발송 설정 > 기본", event: oninput,
+      front: { handler: "amsCodeIn(this);ambMark()", file: "admin-asis-mail.js:amsCodeIn", logic: "영문 대문자 · 숫자 · _ 만(소문자는 대문자로, 띄어쓰기 · - 는 _). 저장된 메일은 막힘" }, backend: "백엔드 변경 필요(backend_change ②)", result: 입력값 }
+  - { id: inp-mail-name, label: "메일명 (필수)", type: input, crud: U, area: "발송 설정 > 기본", event: oninput,
+      front: { handler: "ambSet('title',값)", file: "admin-asis-mail.js:ambSet", logic: "AS-IS 메일링 제목. 고치면 '저장 안 됨' + [저장] 켜짐(ambMark)" }, backend: null, result: 입력값 }
+  - { id: sel-mail-send, label: "발송형식 (이벤트 수신 시 · 수동)", type: select, crud: U, area: "발송 설정 > 기본", event: onchange,
+      front: { handler: "ambSet('send',값,true)", file: "admin-asis-mail.js:ambSet", logic: "바꾸면 다시 그림(수동이면 저장 뒤 [전송] 보임)" }, backend: null, result: 입력값 }
+  - { id: sel-mail-event, label: "연결 이벤트", type: select, crud: U, area: "발송 설정 > 기본", event: onchange,
+      front: { handler: "ambSet('event',값,true)", file: "admin-asis-mail.js:ambSet", logic: "AMS_EVENTS 목록 · '없음'" }, backend: null, result: 입력값 }
+  - { id: sel-mail-page, label: "연결화면", type: select, crud: U, area: "발송 설정 > 기본", event: onchange,
+      front: { handler: "ambSet('page',값,true)", file: "admin-asis-mail.js:ambSet", logic: "메뉴 · 화면 관리의 화면 목록(amsPages)" }, backend: null, result: 입력값 }
+
+  # ── [발송 설정] 탭: 받는 사람 ──
+  - { id: btn-mail-rcvtype, label: "수신자유형 (개인 · 권한 그룹 버튼)", type: toggle, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
+      front: { handler: "amsFdType(유형)", file: "admin-asis-mail.js:amsFdType", logic: "AS-IS 처럼 바꾸면 권한 그룹 · 수신자를 비움. 화면에서 바로 다시 그림(amsFormRender inline)" }, backend: null, result: 수신자 칸 바뀜 }
+  - { id: btn-mail-member-pop, label: "구성원 검색 (개인 수신자 고르기 팝업 열기)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
+      front: { handler: "amsMpOpen('all') → amsMpOk()", file: "admin-asis-mail.js:amsMpOpen", logic: "이름/사번 검색 · 조직 트리 · 여러 명. [선택]하면 팝업이 닫히고 양식에 칩으로" }, backend: null, result: 구성원 검색 팝업 }
+  - { id: btn-mail-role-pop, label: "권한 그룹 고르기 (입력칸 · 돋보기 — 팝업 열기)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
+      front: { handler: "amsRpOpen() → amsRpPick(id) → amsRpOk()", file: "admin-asis-mail.js:amsRpOpen", logic: "권한 관리의 권한 그룹 트리. 미사용은 못 고름. 고르면 '그룹 사용자 N명'" }, backend: null, result: 권한 그룹 지정 }
+  - { id: btn-mail-role-clear, label: "권한 그룹 비우기 (✕)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
+      front: { handler: "amsFdRoleClear()", file: "admin-asis-mail.js:amsFdRoleClear", logic: "권한 그룹 · 그룹 안 수신자를 비움" }, backend: null, result: 수신자 비움 }
+  - { id: btn-mail-rolemember-pop, label: "그룹 안에서 고르기 (팝업 열기)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
+      front: { handler: "amsMpOpen('role')", file: "admin-asis-mail.js:amsMpOpen", logic: "고른 권한 그룹의 사용자 중 여러 명. 고르지 않으면 그룹 전체. 권한 그룹 전에는 막힘" }, backend: null, result: 그룹 안 수신자 지정 }
+  - { id: btn-mail-chip-drop, label: "수신자 빼기 (칩 ✕)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
+      front: { handler: "amsFdDrop(사번)", file: "admin-asis-mail.js:amsFdDrop", logic: "고른 사람 한 명을 뺌" }, backend: null, result: 수신자 갱신 }
+  - { id: inp-mail-key, label: "업무키 (수신자를 비운 메일에서만)", type: input, crud: U, area: "발송 설정 > 받는 사람", event: oninput,
+      front: { handler: "ambSet('key',값)", file: "admin-asis-mail.js:ambSet", logic: "AS-IS 처럼 수신자가 있으면 막히고 '수신자를 비워야 입력할 수 있습니다.'" }, backend: null, result: 입력값 }
+
+  # ── [템플릿] 탭 ──
+  - { id: sel-mail-tpl, label: "템플릿 고르기 (제목 · ID)", type: select, crud: U, area: "템플릿", event: onchange,
+      front: { handler: "ambTplPick(id)", file: "admin-asis-mail.js:ambTplPick", logic: "고른 템플릿의 제목 · 내용을 아래에 채움. 템플릿을 고치던 중이면 '버리고 바꾸기' 확인" }, backend: null, result: 템플릿 바뀜 }
+  - { id: btn-mail-tpl-new, label: "＋ 새 템플릿", type: button, crud: C, area: "템플릿", event: onclick,
+      front: { handler: "ambTplNew(false)", file: "admin-asis-mail.js:ambTplNew", logic: "빈 제목 · 내용. [저장]하면 T-n 으로 만들어 이 메일에 연결" }, backend: "AS-IS POST /templates", result: 빈 템플릿 }
+  - { id: btn-mail-tpl-copy, label: "이 메일용 새 템플릿으로 (같이 쓰는 템플릿일 때)", type: button, crud: C, area: "템플릿 > 같이 씀 안내", event: onclick,
+      front: { handler: "ambTplNew(true)", file: "admin-asis-mail.js:ambTplNew", logic: "다른 메일이 같이 쓰는 템플릿이면 '다른 메일 N개가 같이 씁니다 — (메일명 링크)' 안내가 나옴. 누르면 지금 제목 · 내용을 복사한 새 템플릿 — 저장하면 이 메일만 바뀜" }, backend: "AS-IS POST /templates", result: 복사한 새 템플릿 }
+  - { id: link-mail-tpl-other, label: "같이 쓰는 메일 이름 (눌러서 그 메일로 이동)", type: link, crud: N, area: "템플릿 > 같이 씀 안내", event: onclick,
+      front: { handler: "ambPick(id)", file: "admin-asis-mail.js:ambPick", logic: "그 메일을 고름(저장 안 한 변경이 있으면 확인)" }, backend: null, result: 다른 메일 상세 }
+  - { id: inp-mail-tpl-title, label: "메일 제목 (필수 — 템플릿)", type: input, crud: U, area: "템플릿", event: oninput,
+      front: { handler: "amsTdTitle(값);ambMark()", file: "admin-asis-mail.js:amsTdTitle", logic: "받는 사람에게 보일 제목. ${…} 자리는 발송 때 값으로 바뀜" }, backend: null, result: 입력값 }
+  - { id: edt-mail-tpl-body, label: "메일 내용 (서식 편집기 — 편집하기 | 미리보기)", type: editor, crud: U, area: "템플릿", event: onchange,
+      front: { handler: "amsTplMount", file: "admin-asis-mail.js:amsTplMount", logic: "Toast UI 편집기(마크다운). [편집하기 | 미리보기] 탭 모양 · 높이 440px. 열 때 커서를 가져가지 않음(autofocus:false — 화면이 편집기까지 내려가지 않게). 저장은 HTML + 마크다운 원문" }, backend: null, result: 입력값 }
+  - { id: btn-mail-tpl-var, label: "넣을 수 있는 값 버튼 (${PROJ_NM} 등)", type: button, crud: N, area: "템플릿", event: onclick,
+      front: { handler: "amsTplVar('${이름}');ambMark()", file: "admin-asis-mail.js:amsTplVar", logic: "커서 자리에 값 이름을 넣음. 이름은 AS-IS 업무 코드가 넘기는 실제 이름(AMS_VARS)" }, backend: null, result: 내용에 값 자리 }
+  - { id: btn-mail-preview, label: "미리보기 (팝업 열기)", type: button, crud: N, area: "템플릿 > 위 줄", event: onclick,
+      front: { handler: "ambPreview()", file: "admin-asis-mail.js:ambPreview", logic: "${…} 자리를 예시 값(AMH_VALS[0])으로 채워 받는 사람이 볼 모양으로(Toast UI 보기). 저장 안 한 내용도 보임" }, backend: null, result: 미리보기 팝업 }
+  - { id: btn-mail-test, label: "테스트 발송 (확인 팝업 열기)", type: button, crud: N, area: "템플릿 > 위 줄", event: onclick,
+      front: { handler: "ambTestAsk() → [보내기]", file: "admin-asis-mail.js:ambTestAsk", logic: "목업 스텁, 동작 없음 — 로그인한 나에게 지금 양식(저장 안 한 내용 포함)으로. 발송 이력에는 남기지 않음. AS-IS 에 없음" }, backend: "새로 — 나에게 보내기 API(backend_change ④)", result: "토스트 '테스트 메일을 보냈습니다.'" }
+  - { id: btn-mail-tpl-del, label: "이 템플릿 삭제", type: button, crud: D, area: "템플릿 > 아래", event: onclick,
+      front: { handler: "ambTplAskDel() → ambTplDel()", file: "admin-asis-mail.js:ambTplDel", logic: "같이 쓰는 메일이 없을 때만 보임. 확인 후 지우고 이 메일의 템플릿은 비움(다른 템플릿을 고를 때까지 보낼 수 없음)" }, backend: "AS-IS DELETE /templates", result: 템플릿 비움 }
+
+  # ── 발송 이력 (이 메일) ──
+  - { id: inp-mail-hist-from, label: "발송일 시작 (조회 조건)", type: input, crud: R, area: "발송 이력 > 조건", event: onchange,
+      front: { handler: "ambHq('from',값)", file: "admin-asis-mail.js:ambHq", logic: "기본 어제. 기록이 많아 7 · 30 · 90일 버튼 대신 날짜를 직접 정함. [조회]를 눌러야 적용" }, backend: "새로 — 발송 기록 조회에 메일링 조건(backend_change ①)", result: 조회 조건 입력값 }
+  - { id: inp-mail-hist-to, label: "발송일 끝 (조회 조건)", type: input, crud: R, area: "발송 이력 > 조건", event: onchange,
+      front: { handler: "ambHq('to',값)", file: "admin-asis-mail.js:ambHq", logic: "기본 오늘. 시작이 끝보다 늦거나 비면 [조회] 때 알림" }, backend: null, result: 조회 조건 입력값 }
+  - { id: btn-mail-hist-today, label: "오늘 (기간을 오늘로 · 바로 조회)", type: button, crud: R, area: "발송 이력 > 조건", event: onclick,
+      front: { handler: "ambHqToday()", file: "admin-asis-mail.js:ambHqToday", logic: "발송일 시작 · 끝을 오늘로 바꾸고 바로 조회([발송 현황] 탭 [오늘]과 같음)" }, backend: null, result: 오늘 기록 }
+  - { id: inp-mail-hist-rcv, label: "수신자 (이름 · 사번, 조회 조건)", type: input, crud: R, area: "발송 이력 > 조건", event: oninput,
+      front: { handler: "ambHq('rcv',값) · Enter=ambHqGo()", file: "admin-asis-mail.js:ambHq", logic: "받는 사람 중 이름 · 사번에 글자가 들어간 기록만" }, backend: "새로 — 수신자 조건(받는 사람은 JSON 안에 있음 — 개발 확인)", result: 조회 조건 입력값 }
+  - { id: sel-mail-hist-status, label: "상태 (전체 · 성공 · 실패, 조회 조건)", type: select, crud: R, area: "발송 이력 > 조건", event: onchange,
+      front: { handler: "ambHq('status',값)", file: "admin-asis-mail.js:ambHq", logic: "[조회]를 눌러야 적용" }, backend: "새로 — 발송 결과 칸(backend_change ①)", result: 조회 조건 입력값 }
+  - { id: btn-mail-hist-search, label: "조회 (발송 이력)", type: button, crud: R, area: "발송 이력 > 조건", event: onclick,
+      front: { handler: "ambHqGo()", file: "admin-asis-mail.js:ambHqGo", logic: "조건 적용 · 1쪽부터. 다른 메일로 가도 조건은 유지" }, backend: "새로 — 메일링 id · 기간 · 수신자 · 상태 · 쪽 조회 API(backend_change ①)", result: 이력 거름 }
+  - { id: btn-mail-hist-page, label: "이전 · 다음 (쪽 넘김, 20건씩)", type: button, crud: R, area: "발송 이력 아래", event: onclick,
+      front: { handler: "ambHpGo(쪽)", file: "admin-asis-mail.js:ambHpGo", logic: "20건씩. '‹ 이전 · 3 / 12 · 다음 ›'. 쪽이 하나면 안 보임" }, backend: "새로 — 쪽 조회(page · size)", result: 다른 쪽 }
+  - { id: grid-mail-hist, label: "발송 이력 표 (발송일시 · 제목 · 수신자 · 상태)", type: grid, crud: R, area: "발송 이력", event: none,
+      front: { handler: "ambHistHtml(all)", file: "admin-asis-mail.js:ambHistHtml", logic: "이 메일(h.mailing === 고른 id)의 기록 중 조건에 맞는 것만, 최근 순 20건씩. 발송일시는 분까지(2026-12-08 08:31). 제목은 남는 너비만큼, 넘치면 '…'(마우스를 올리면 전체). 실패는 상태 바로 옆에 [재발송](했으면 '재발송함'), 재발송하지 않은 실패 줄은 강조. 재발송 기록은 '○○ 재발송'. 없으면 '조건에 맞는 발송 기록이 없습니다. 발송일 기간을 바꿔 보세요.'" }, backend: "새로 — 메일링 id 로 거르는 조회(backend_change ①)", result: 발송 이력 }
+  - { id: link-mail-hist-view, label: "제목 (눌러서 보낸 메일 보기 팝업)", type: link, crud: R, area: "발송 이력", event: onclick,
+      front: { handler: "amhView(id)", file: "admin-asis-mail.js:amhView", logic: "발송 현황 탭과 같은 팝업 — 받는 사람이 본 내용 + 발송일시 · 상태 · 수신자 전체" }, backend: "AS-IS GET /histories/:id", result: 보낸 메일 팝업 }
+  - { id: btn-mail-hist-resend, label: "재발송 (실패 줄 상태 옆)", type: button, crud: C, area: "발송 이력", event: onclick,
+      front: { handler: "amhResendAsk(id)", file: "admin-asis-mail.js:amhResendAsk", logic: "목업 스텁, 동작 없음 — 확인 후 새 기록을 만들고 원래 줄은 '재발송함'(발송 현황 탭과 같음)" }, backend: "새로 — 재발송 API(backend_change ③)", result: 이력 갱신 }
 
 requirements:
-  - { id: FR-MLS-01, text: "관리자는 제목과 발송형식으로 메일링을 조회할 수 있어야 한다" }
-  - { id: FR-MLS-02, text: "관리자는 메일링을 등록 · 수정 · 삭제할 수 있어야 하고, 저장할 때 필수는 제목이어야 한다" }
-  - { id: FR-MLS-03, text: "메일링마다 연결 이벤트 · 연결화면 · 템플릿을 지정할 수 있어야 하고, 표에서 템플릿은 제목으로 보여야 한다" }
-  - { id: FR-MLS-04, text: "개인 수신자는 구성원 검색 팝업(이름 · 사번 · 조직)에서 여러 명을 고를 수 있어야 한다" }
-  - { id: FR-MLS-05, text: "권한 그룹 수신자는 권한 관리의 권한 그룹 트리에서 고르고, 그 그룹 안에서 사람을 골라 좁힐 수 있어야 한다(고르지 않으면 그룹 전체)" }
-  - { id: FR-MLS-06, text: "업무키는 수신자를 비워 둔 메일링에서만 입력할 수 있어야 한다" }
-  - { id: FR-MLS-07, text: "발송형식이 '이벤트 수신 시'면 연결 이벤트가 생길 때 자동 발송되고, '수동'이면 관리자가 [전송]으로 보낼 수 있어야 한다" }
-  - { id: FR-MLS-08, text: "[전송] 전에는 템플릿 · 수신자를 검사하고, 수신자와 템플릿을 보여 주며 확인을 받아야 한다" }
-  - { id: FR-MLS-10, text: "메일링마다 겹치지 않는 메일링 코드가 있어야 하고, 저장 뒤에는 고칠 수 없어야 한다(업무 프로그램이 이 코드로 메일링을 찾음)" }
-  - { id: FR-MLS-09, text: "권한 그룹 이름을 바꿔도 메일링의 수신자 연결이 끊기지 않아야 한다" }
+  - { id: FR-MLS-01, text: "관리자는 메일명 · 메일 코드와 발송형식으로 메일을 조회할 수 있어야 한다" }
+  - { id: FR-MLS-02, text: "관리자는 왼쪽 목록에서 메일을 고르면 오른쪽에서 그 메일의 발송 설정 · 템플릿 · 발송 이력을 탭으로 볼 수 있어야 한다" }
+  - { id: FR-MLS-03, text: "관리자는 메일을 등록 · 수정 · 삭제할 수 있어야 하고, 저장할 때 필수는 메일 코드와 메일명이어야 한다" }
+  - { id: FR-MLS-04, text: "발송 설정과 템플릿(메일 제목 · 내용)은 탭을 오가며 고치고 [저장] 한 번으로 함께 저장할 수 있어야 하며, 고친 탭을 알아볼 수 있어야 한다" }
+  - { id: FR-MLS-05, text: "여러 메일이 같이 쓰는 템플릿을 고칠 때는 같이 쓰는 메일을 보여 주고 확인을 받아야 하며, 이 메일만 쓰는 새 템플릿으로 복사할 수 있어야 한다" }
+  - { id: FR-MLS-06, text: "개인 수신자는 구성원 검색 팝업에서, 권한 그룹 수신자는 권한 그룹 트리에서 고를 수 있어야 하고, 업무키는 수신자를 비워 둔 메일에서만 입력할 수 있어야 한다" }
+  - { id: FR-MLS-07, text: "관리자는 템플릿을 예시 값으로 채운 미리보기로 확인할 수 있어야 한다" }
+  - { id: FR-MLS-08, text: "관리자는 메일별 발송 이력을 발송일 기간 · 수신자 · 상태로 조회하고, 보낸 내용을 보고, 실패 건을 재발송할 수 있어야 한다" }
+  - { id: FR-MLS-09, text: "발송 이력은 양이 많으므로 쪽 단위(20건)로 나누어 볼 수 있어야 한다" }
+  - { id: FR-MLS-10, text: "저장하지 않은 변경이 있을 때 다른 메일로 가거나 취소하면 확인을 받아야 한다" }
+  - { id: FR-MLS-11, text: "메일마다 겹치지 않는 메일 코드가 있어야 하고, 저장 뒤에는 고칠 수 없어야 한다(업무 프로그램이 이 코드로 메일을 찾음)" }
+  - { id: FR-MLS-12, text: "발송형식이 '수동'인 메일은 관리자가 [전송]으로 보낼 수 있어야 하고, 보낸 기록은 그 메일의 발송 이력에 남아야 한다" }

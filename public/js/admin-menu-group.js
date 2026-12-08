@@ -35,8 +35,8 @@ var AMG_GROUPS = [
   { key: 'menu',    icon: '🗂', title: '메뉴 · 화면 관리', group: 'ops',    tabs: ['menu', 'page'],
     desc: '메뉴 노출 · 순서와 메뉴가 연결하는 화면(페이지)을 관리합니다.' },
   // [2026.11.30 4차] 메일 관련 3개(메일링리스트 · 메일 템플릿 · 발송 현황)를 「메일 관리」로 따로 뺌
-  { key: 'mailing', icon: '✉️', title: '메일 관리',        group: 'ops',    tabs: ['mailing', 'mailtpl', 'mail'],
-    desc: '누구에게 · 어떤 템플릿으로 보낼지(메일링리스트), 메일 템플릿, 발송 현황(성공 · 실패 · 재발송)을 탭으로 나눠 관리합니다.' },
+  { key: 'mailing', icon: '✉️', title: '메일 관리',        group: 'ops',    tabs: ['mailing', 'mail'],   // [2026.12.07] 메일링리스트 + 메일 템플릿 → [메일] 하나(왼쪽 목록 + 오른쪽 양식 · 발송 이력)
+    desc: '[메일]에서 메일별 양식(누구에게 · 어떤 템플릿으로)과 보낸 기록을 함께 보고, [발송 현황]에서 전체 메일의 성공 · 실패 · 재발송을 모아 봅니다.' },
   { key: 'board',   icon: '📋', title: '게시판 · 자료 관리', group: 'ops',  tabs: ['notice', 'qna', 'file'],
     desc: '공지사항 · Q&A 게시판과 첨부파일을 관리합니다.' },
   // [2026.11.30] 5차(배치 / 스케줄 → 이력 조회 탭)는 되돌림 — 배치는 이력이 아니라 운영 메뉴로 단독 유지 → 12개
@@ -50,7 +50,7 @@ var AMG_GROUPS = [
     desc: '예산관리 Agent 평가용 질문 · 정답 셋과 답변 근거가 되는 기준 데이터를 관리하고, Agent 를 바꿀 때마다 평가해 회차별로 비교합니다.' },
 ];
 // 예전 묶음 주소 → 지금 묶음 (2차 개편으로 없어진 묶음)
-var AMG_ALIAS = { sysops: 'batch', member: 'user', sgna: 'org', notify: 'log' };   // notify = 없앤 운영 알림 탭 → 로그 · 이력 [2026.12.03]   // sgna = 조직도에 합친 SG&A 조직 탭   // member = 없어진 구성원 조회 탭 → 사용자 탭
+var AMG_ALIAS = { mailtpl: 'mailing', sysops: 'batch', member: 'user', sgna: 'org', notify: 'log' };   // notify = 없앤 운영 알림 탭 → 로그 · 이력 [2026.12.03]   // sgna = 조직도에 합친 SG&A 조직 탭   // member = 없어진 구성원 조회 탭 → 사용자 탭
 
 // 원래 메뉴에 없는 탭(게시판 3종은 admin-asis 의 board 화면 안 탭) · 탭 이름 · 설명 · 출처 보정
 var AMG_SUB = {
@@ -60,7 +60,7 @@ var AMG_SUB = {
   user:   { title: '사용자', desc: 'HR 구성원과 직접 등록한 사용자를 한 목록으로 보고, HR 에 없는 사람을 직접 등록합니다.', src: 'HR 인사 마스터 연동 + 관리자 직접 등록' }, sgna: { title: 'SG&A 조직' },
   code:   { title: '공통코드' }, acct: { title: '계정과목' }, price: { title: 'P단가' }, fx: { title: '환율' }, closedate: { title: '회계결산일자' },
   client: { title: '고객사' }, partner: { title: '협력사' }, perm: { title: '허용 설정' }, role: { title: '권한 그룹' }, ip: { title: 'IP접근제어' },
-  menu:   { title: '메뉴' }, page: { title: '화면' }, notify: { title: '운영 알림', desc: '운영 이벤트별 알림 채널 · 수신 대상 · 사용여부를 설정합니다.' }, mailing: { title: '메일링리스트' }, mailtpl: { title: '메일 템플릿' }, mail: { title: '발송 현황' },
+  menu:   { title: '메뉴' }, page: { title: '화면' }, notify: { title: '운영 알림', desc: '운영 이벤트별 알림 채널 · 수신 대상 · 사용여부를 설정합니다.' }, mailing: { title: '메일' }, mailtpl: { title: '메일' }, mail: { title: '발송 현황' },
   goldqa:  { title: '질문 · 정답 셋', icon: '🏅', desc: '평가 질문과 판정 기준(기대 의도 · 꼭 들어갈 수치 · 문구 · 이어지는 대화)을 관리하고 평가를 실행합니다. 결과를 누르면 판정 상세.', src: '관리자 직접 등록 · 평가는 예산관리 Agent 호출', render: function () { return agdQaHtml(); } },
   goldref: { title: '기준 데이터 셋', icon: '🏅', desc: 'Agent 답변 · 제안의 근거가 되는 기준값을 출처 시스템 값과 비교해 관리합니다.', src: '관리자 직접 등록 · 출처 시스템(AI PMO · ERP 등) 값 비교', render: function () { return agdRefHtml(); } },
   goldrun: { title: '평가 이력', icon: '🏅', desc: '평가 회차별 Agent 버전 · 통과율 · 퇴행 건수를 비교하고 통과 기준을 정합니다.', src: '평가 실행 기록', render: function () { return agdRunsHtml(); } },
