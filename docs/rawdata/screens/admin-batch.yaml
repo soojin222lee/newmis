@@ -3,6 +3,7 @@
 # [2026.12.02 남주] AS-IS 배치 관리를 옮김 — 일별 실행 현황(상시 토글, 현업 요청) · Job 관리(AS-IS 칸 · cron) · 실행 이력 · 상세 팝업 (public/js/admin-asis-batch.js)
 # [2026.12.02 남주] 서비스구분 칸 · 조회 조건 없앰(서비스 통일)
 # [2026.12.02 남주] 일별 실행 현황 + 실행 이력 → '실행 현황' 탭 하나로 합침(실행 이력 틀 + 상시 배치는 아래 요약)
+# [2026.12.08 남주] UX 점검 반영 — Job 관리 칸 10 → 7개(설명은 Job명 아래 · 최근 시작/종료 → 최근 실행 한 칸 · 상세조회 칸 빼고 줄 클릭) · 실행 현황 시작/종료 한 줄 · 상태 개수 누르면 그 상태만 · 글자 대비 · 바뀐 것 0건이면 [저장] 회색 · 수정 중 탭/브라우저 닫을 때 확인
 
 screen:
   id: s-admin-batch
@@ -14,7 +15,7 @@ screen:
   asis_source: "base-front src/views/admin/batch/ (BatchManagement.vue · BatchLogs.vue 'Job 스케줄이력' · BatchSettings.vue 'Job 관리' · BatchDetailPopup.vue '배치 상세'), cron 검사 utils/CronValidator.ts"
   backend_source: "its-biz-project-master 에는 배치 코드 없음 — 서비스별 배치 서버가 따로 있는 것으로 보임(제 해석). API: /execution (getBatchJobManagementList · save · startBatch · stopBatch · startJobScheduler · stopJobScheduler), /job/getDetailInfo, /step/getDetailList"
   source_files:
-    - public/js/admin-asis-batch.js # 이 화면 전체(탭 3개 · 상세 팝업 · cron 해석 · 목업 실행 결과) · 전용 CSS(.apb-*) — admin.js 의 배치 표를 admSectionBody 데코레이터로 덮음
+    - public/js/admin-asis-batch.js # 이 화면 전체(탭 2개 · 상세 팝업 · cron 해석 · 목업 실행 결과) · 전용 CSS(.apb-*) — admin.js 의 배치 표를 admSectionBody 데코레이터로 덮음
     - public/js/admin.js            # 원래 배치 표(admTable('batch') · admBatchRun · admBatchHistory) — 수정하지 않음
     - public/admin.html             # admin-asis-batch.js 로드(admin-asis-board.js 다음, admin-menu-group.js 앞)
   purpose: >
@@ -43,14 +44,16 @@ elements:
       front: { handler: "apbHSet(칸,값) · apbHSearch() · apbHReset()", file: "admin-asis-batch.js:apbHSearch", logic: "기본 오늘 하루. 상태 = 완료 · 실패 · 실행 중 · 시작 중 · 예정 · 미실행. 비면 '일시를 선택해 주세요.', 시작 > 종료면 '시작일이 종료일보다 뒤입니다.', 31일 넘으면 '최대 조회기간은 1개월 이내입니다.'(AS-IS 와 같음)" }, backend: { api: "GET /execution (AS-IS findAll)" }, result: "실행 목록" }
   - { id: btn-batch-run-nav, label: "‹ · 오늘 · › (기간 옮기기)", type: button, crud: R, area: "표 위 왼쪽", event: onclick,
       front: { handler: "apbHDay(-1|0|1)", file: "admin-asis-batch.js:apbHDay", logic: "오늘 = 오늘 하루만. ‹ › = 지금 기간 길이만큼 앞 · 뒤(하루면 하루씩, 7일이면 7일씩). 바로 조회" }, backend: null, result: "그 기간 목록" }
-  - { id: txt-batch-run-sum, label: "검색결과 N건 · 기간 · 완료 N · 실패 N (· 예정 N · 미실행 N)", type: text, crud: R, area: "표 위", event: none,
+  - { id: txt-batch-run-sum, label: "검색결과 N건 · 기간", type: text, crud: R, area: "표 위", event: none,
       front: { handler: "apbHistHtml", file: "admin-asis-batch.js:apbHistHtml", logic: "하루면 날짜(요일) · 오늘 표시. 상시 배치는 빼고 셈" }, backend: null, result: "건수" }
+  - { id: chip-batch-run-st, label: "완료 N · 실패 N · 예정 N · 미실행 N (누르면 그 상태만)", type: chip, crud: R, area: "표 위", event: onclick,
+      front: { handler: "apbHSt(상태)", file: "admin-asis-batch.js:apbHSt", logic: "[2026.12.08] 누르면 조회 조건 상태를 그것으로 바꿔 바로 조회(다시 누르면 전체). 고른 것은 진하게. 0건이면 누를 수 없음. 예정 · 미실행은 있을 때만 보임. 상시 배치는 빼고 셈" }, backend: null, result: "그 상태만 목록" }
   - { id: tgl-batch-always, label: "상시 배치도 보기 (토글, 기본 끔)", type: toggle, crud: N, area: "표 위", event: onchange,
       front: { handler: "apbHAlways(켬)", file: "admin-asis-batch.js:apbHAlways", logic: "상시 배치(하루 6번 넘게 — 매시간 · N분마다)는 늘 표에서 빼고, 켜면 표 아래에 '상시 배치' 표(Job별 요약: 이날/기간 횟수 · 완료 · 실패 · 예정 · 최근 실행 · [보기])가 나옴. 옆에 상시 배치 개수" }, backend: null, result: "상시 배치 요약 보임/숨김" }
   - { id: sel-batch-run-size, label: "N개씩 보기 (10 · 20 · 50 · 100)", type: select, crud: R, area: "표 오른쪽 위", event: onchange,
       front: { handler: "apbHSize(값)", file: "admin-asis-batch.js:apbHSize", logic: "기본 100(AS-IS)" }, backend: null, result: "목록 다시 나눔" }
   - { id: grid-batch-run, label: "실행 표 (No · 예정 시각 · Job명 · 상태 · 시작 시간 · 종료 시간 · 소요시간 · JobId)", type: grid, crud: R, area: "실행 현황", event: onclick,
-      front: { handler: "apbHistHtml · 줄 누르면 apbOpen(id, 실행ID, 날짜)", file: "admin-asis-batch.js:apbHistHtml", logic: "AS-IS 이력 칸에 예정 시각을 더함(여러 날이면 날짜도), Job명 아래 설명. 최근 것부터. 지난 시각 = 결과, 안 온 시각 = 예정, 스케줄러 중지로 안 돈 것 = 미실행, [지금 실행] = 수동. 실패 줄은 붉은 바탕. 페이지 이동" }, backend: null, result: "상세 팝업" }
+      front: { handler: "apbHistHtml · 줄 누르면 apbOpen(id, 실행ID, 날짜)", file: "admin-asis-batch.js:apbHistHtml", logic: "AS-IS 이력 칸에 예정 시각을 더함(여러 날이면 날짜도), Job명 아래 설명. 시작 · 종료 시간은 한 줄 — 하루면 시각만(12:30:00), 여러 날이면 월.일 시각(12.07 12:30:00), 마우스를 올리면 전체 일시. 최근 것부터. 지난 시각 = 결과, 안 온 시각 = 예정, 스케줄러 중지로 안 돈 것 = 미실행, [지금 실행] = 수동. 실패 줄은 붉은 바탕. 페이지 이동" }, backend: null, result: "상세 팝업" }
   - { id: btn-batch-always-list, label: "보기 (상시 배치 한 Job 의 실행 목록)", type: button, crud: R, area: "상시 배치 표", event: onclick,
       front: { handler: "apbAlwaysList(id)", file: "admin-asis-batch.js:apbAlwaysRender", logic: "팝업에 조회 기간의 실행을 한 건씩(50건씩 쪽 이동). [실패만]으로 거름. 줄을 누르면 그 실행의 상세" }, backend: null, result: "실행 목록 팝업" }
   # ── Job 관리 ──
@@ -58,8 +61,8 @@ elements:
       front: { handler: "apbJSet(칸,값) · apbJSearch() · apbJReset()", file: "admin-asis-batch.js:apbJSearch", logic: "AS-IS 조건에서 서비스구분만 뺌. [조회] 또는 Enter 로 적용, 1쪽부터" }, backend: null, result: "Job 목록" }
   - { id: btn-batch-fail, label: "최근 실패 N건 (그것만 보기)", type: button, crud: R, area: "Job 표 위", event: onclick,
       front: { handler: "apbJFail()", file: "admin-asis-batch.js:apbJFail", logic: "최근상태 = 실패 조건으로 조회. 실패가 없으면 안 보임" }, backend: null, result: "실패한 Job 만" }
-  - { id: grid-batch-job, label: "Job 표 (No · 사용여부 · Job명 · Job Parameter · 스케줄 · 설명 · 최근 시작 시간 · 최근 종료 시간 · 최근 상태 · 상세조회)", type: grid, crud: R, area: "Job 관리", event: none,
-      front: { handler: "apbJobHtml", file: "admin-asis-batch.js:apbJobHtml", logic: "AS-IS 칸에서 서비스구분만 뺌. 스케줄은 cron + 아래 읽기 쉬운 글(apbCronText, 예: 매일 02:00 · 10분마다) + 상시 · 스케줄러 중지 표시. 50건씩(AS-IS) + N개씩 보기" }, backend: { api: "GET /execution/getBatchJobManagementList (AS-IS)" }, result: "Job 목록" }
+  - { id: grid-batch-job, label: "Job 표 (No · 사용여부 · Job명(아래 설명) · Job Parameter · 스케줄 · 최근 실행 · 최근 상태)", type: grid, crud: R, area: "Job 관리", event: onclick,
+      front: { handler: "apbJobHtml", file: "admin-asis-batch.js:apbJobHtml", logic: "AS-IS 칸에서 서비스구분만 뺌. [2026.12.08] 칸 10 → 7개: 설명은 Job명 아래 회색 줄, 최근 시작/종료 시간 → '최근 실행' 한 칸(12.07 02:00 · 4초, 돌고 있으면 '실행 중', 마우스를 올리면 시작 · 종료 전체), 상세조회 칸 빼고 줄을 누름. 스케줄은 cron + 아래 읽기 쉬운 글(apbCronText, 예: 매일 02:00 · 10분마다) + 상시 · 스케줄러 중지 표시. 50건씩(AS-IS) + N개씩 보기" }, backend: { api: "GET /execution/getBatchJobManagementList (AS-IS)" }, result: "Job 목록" }
   - { id: btn-batch-edit, label: "수정 (Job 표 위)", type: button, crud: N, area: "Job 표 위", event: onclick,
       front: { handler: "apbEdit()", file: "admin-asis-batch.js:apbEdit", logic: "수정 모드 — 사용여부 · Job명 · Job Parameter · 스케줄 · 설명이 입력칸. 툴바 '수정 중 · 바뀐 것 N건 · [＋ Job 추가] [취소] [저장]'" }, backend: null, result: "수정 모드" }
   - { id: btn-batch-add, label: "＋ Job 추가 (수정 모드)", type: button, crud: C, area: "수정 중 줄", event: onclick,
@@ -71,9 +74,17 @@ elements:
   - { id: btn-batch-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "수정 중 줄", event: onclick,
       front: { handler: "apbEdCancel()", file: "admin-asis-batch.js:apbEdCancel", logic: "변경을 모두 버리고 보기 모드로" }, backend: null, result: "보기 모드" }
   - { id: btn-batch-ed-save, label: "저장 (수정 모드)", type: button, crud: U, area: "수정 중 줄", event: onclick,
-      front: { handler: "apbEdSave() → 확인창 → apbEdSaveDo()", file: "admin-asis-batch.js:apbEdSave", logic: "검사(AS-IS 와 같은 문구): Job명 필수, 같은 Job명 막음, cron 6칸 · 칸별 범위(apbCron), Job Parameter JSON 객체('빈 객체({})는 허용되지 않습니다.'), 사용인데 스케줄 없으면 막음. 틀린 칸 아래 안내. 통과하면 'BATCH JOB N건이 저장됩니다. 진행하시겠습니까?' → '저장했습니다. (N건)'" }, backend: { api: "POST /execution/save (AS-IS)" }, result: "토스트 · 보기 모드" }
-  - { id: btn-batch-detail, label: "상세조회 (Job 줄마다)", type: button, crud: R, area: "Job 표", event: onclick,
-      front: { handler: "apbOpen(id)", file: "admin-asis-batch.js:apbOpen", logic: "배치 상세 팝업 — 배치 정보 탭부터" }, backend: { api: "GET /execution/getBatchJobManagement (AS-IS)" }, result: "상세 팝업" }
+      front: { handler: "apbEdSave() → 확인창 → apbEdSaveDo()", file: "admin-asis-batch.js:apbEdSave", logic: "검사(AS-IS 와 같은 문구): Job명 필수, 같은 Job명 막음, cron 6칸 · 칸별 범위(apbCron), Job Parameter JSON 객체('빈 객체({})는 허용되지 않습니다.'), 사용인데 스케줄 없으면 막음. 틀린 칸 아래 안내. 통과하면 'BATCH JOB N건이 저장됩니다. 진행하시겠습니까?' → '저장했습니다. (N건)'. 바뀐 것이 0건이면 회색(누를 수 없음, 칠 때마다 바로 바뀜)" }, backend: { api: "POST /execution/save (AS-IS)" }, result: "토스트 · 보기 모드" }
+  - { id: btn-batch-detail, label: "Job 줄 (눌러서 상세조회)", type: row, crud: R, area: "Job 표", event: onclick,
+      front: { handler: "apbOpen(id)", file: "admin-asis-batch.js:apbOpen", logic: "배치 상세 팝업 — 배치 정보 탭부터. [2026.12.08] 줄마다 있던 [상세조회] 칸을 빼고 줄 클릭으로(실행 현황 · 게시판과 같게), 마우스를 올리면 '눌러서 상세조회'" }, backend: { api: "GET /execution/getBatchJobManagement (AS-IS)" }, result: "상세 팝업" }
+  - { id: pop-batch-close-ask, label: "저장하지 않은 변경 확인 팝업 (수정 중에 배치 탭 · 모든 탭 · 브라우저를 닫을 때)", type: popup, crud: N, area: "Job 관리 수정 모드", event: onclick,
+      front: { handler: "adminCloseTab · adminClearTabs(데코레이터) → apbAskClose(방식, 탭) · beforeunload", file: "admin-asis-batch.js:apbAskClose", logic: "[2026.12.08] 바뀐 것이 1건 넘을 때만. '배치 / 스케줄 Job 관리에 저장하지 않은 변경이 N건 있습니다.' 다른 메뉴로 옮겨 가는 것은 묻지 않음(고친 내용은 남음). 브라우저 닫기 · 새로고침은 브라우저 기본 확인창" }, backend: null, result: "확인 팝업" }
+  - { id: btn-batch-close-keep, label: "취소 (확인 팝업)", type: button, crud: N, area: "확인 팝업", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "닫지 않고 수정 화면으로 돌아감" }, backend: null, result: "팝업 닫힘" }
+  - { id: btn-batch-close-discard, label: "저장 안 하고 닫기 (확인 팝업)", type: button, crud: N, area: "확인 팝업", event: onclick,
+      front: { handler: "apbCloseNow(방식, 탭, false)", file: "admin-asis-batch.js:apbCloseNow", logic: "고친 내용을 버리고 탭을 닫음" }, backend: null, result: "탭 닫힘" }
+  - { id: btn-batch-close-save, label: "저장하고 닫기 (확인 팝업)", type: button, crud: U, area: "확인 팝업", event: onclick,
+      front: { handler: "apbCloseNow(방식, 탭, true) → apbEdCheck() → apbEdSaveDo()", file: "admin-asis-batch.js:apbCloseNow", logic: "[저장]과 같은 검사. 틀린 칸이 있으면 닫지 않고 '입력 내용을 확인해 주세요.'. 통과하면 확인창 없이 저장하고 탭을 닫음" }, backend: { api: "POST /execution/save (AS-IS)" }, result: "저장 · 탭 닫힘" }
   # ── 상세 팝업 ──
   - { id: tab-batch-pop, label: "상세 팝업 탭 (배치 정보 · 실행 상세 · Step)", type: tab, crud: R, area: "배치 상세 팝업", event: onclick,
       front: { handler: "apbPopTab('info'|'run'|'step')", file: "admin-asis-batch.js:apbPopRender", logic: "배치 정보: Job · 스케줄 · 스케줄러 실행여부 · Parameter · 설명 · 사용여부 · 최근 상태/실행 ID/시작/종료. 실행 상세: 실행 ID · 시작 · 종료 · 소요 · 상태 · 종료 상태 · 실행 구분 · Parameter · 결과 메시지. Step: 번호 · Step 명 · 상태 · 종료 상태 · 시작 · 종료 · 읽기 · 쓰기 · 커밋 · 결과 메시지. 실행이 없으면 '최근 한 달 안에 실행된 BATCH JOB 이 없습니다.'" }, backend: { api: "GET /job/getDetailInfo · /step/getDetailList (AS-IS)" }, result: "상세 내용" }
@@ -100,3 +111,5 @@ requirements:
   - { id: FR-BAT-07, text: "관리자는 기간(최대 1개월) · 상태 · Job명으로 실행을 조회하고, 기간을 앞 · 뒤로 옮기며, 줄을 눌러 실행 상세와 Step 결과를 볼 수 있어야 한다" }
   - { id: FR-BAT-08, text: "관리자는 상세에서 스케줄러를 중지 · 시작하고 Job 을 지금 실행할 수 있어야 하며, 모두 확인창을 거쳐야 한다" }
   - { id: FR-BAT-09, text: "배치 상태는 한글과 색으로 보여야 한다(완료 · 실패 · 실행 중 · 시작 중 · 예정 · 미실행)" }
+  - { id: FR-BAT-10, text: "관리자는 실행 현황의 완료 · 실패 · 예정 · 미실행 개수를 눌러 그 상태만 볼 수 있어야 한다" }
+  - { id: FR-BAT-11, text: "Job 관리 수정 중에 배치 탭 · 모든 탭 · 브라우저를 닫으면 저장하지 않은 변경이 있음을 알리고 저장 안 하고 닫기 · 저장하고 닫기를 고를 수 있어야 한다" }

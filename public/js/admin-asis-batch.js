@@ -8,7 +8,7 @@
 //   · 실행 현황: AS-IS 'Job 스케줄이력' 틀(조회 조건 일시 · 상태 · Job명, N개씩 보기, 표) + 일별 실행 현황(현업 요청: 날짜를 특정해 그날 돈 배치)
 //     칸 = No · 예정 시각 · Job명 · 상태 · 시작 시간 · 종료 시간 · 소요시간 · JobId. 기간 기본 오늘 하루 · 최대 1개월 · [‹ 오늘 ›]
 //     기간에 오늘 이후 시각이 있으면 예정 · 미실행도. 상시 배치(하루 6번 넘게)는 표에서 빼고 [상시 배치도 보기]를 켜면 아래에 Job별 요약 + [보기]로 한 건씩
-//   · Job 관리(AS-IS): 칸 = No · 사용여부 · Job명 · Job Parameter · 스케줄 · 설명 · 최근 시작 시간 · 최근 종료 시간 · 최근 상태 · 상세조회
+//   · Job 관리(AS-IS): 칸 = No · 사용여부 · Job명(아래 설명) · Job Parameter · 스케줄 · 최근 실행 · 최근 상태 — 줄을 누르면 상세
 //  AS-IS 버그 · 불편 고침
 //   · 스케줄을 비우고 저장하면 사용여부가 말없이 '미사용'이 되던 것 → 칸에서 '스케줄이 없으면 사용할 수 없습니다'로 막음
 //   · 상태가 영어 코드(COMPLETED …)로만 보이던 것 → 한글 + 색(코드는 마우스를 올리면), 상세 팝업 탭 이름 'BatchManagement' 등 → 한글
@@ -17,6 +17,12 @@
 //   · STOP · START(스케줄러 · 실행)에 확인창 없음 → 확인창. 오타('상세조희' · '시작 증 오류' · 띄어쓰기) 고침
 //  더한 것: 스케줄 cron 옆 읽기 쉬운 글(예: 매일 02:00) · 상시 표시 · '최근 실패 N건'(누르면 그것만) · 페이지 나누기(AS-IS Job 50 · 이력 100) + N개씩 보기
 //  바꾼 것: 행삭제 → 저장된 Job 은 지우지 않고 사용여부를 끔(실행 이력이 남아 있는 Job) · 저장 전 새 줄만 [삭제]
+//  [2026.12.08] UX 점검 반영
+//   · Job 관리 칸 10 → 7개: 설명은 Job명 아래로 · 최근 시작/종료 시간 → '최근 실행' 한 칸(12.07 02:00 · 4초) · 상세조회 칸 빼고 줄 클릭(Job명이 단어 중간에서 끊기던 것)
+//   · 실행 현황 시작 · 종료 시간 한 줄: 하루면 시각만, 여러 날이면 '12.07 12:30:00'
+//   · 완료 · 실패 · 예정 · 미실행 개수를 누르면 그 상태만(다시 누르면 전체)
+//   · 글자 대비(예정 줄 · 회색 글자) · 작은 글자 12px 넘게 · 수정 중 Parameter 칸 '선택' 빼고 · 바뀐 것 0건이면 [저장] 회색
+//   · 수정 중에 배치 탭 · 모든 탭 · 브라우저를 닫으면 '저장 안 하고 닫기 / 저장하고 닫기' 확인
 //  목업: 실행 결과는 스케줄(cron)로 날짜마다 만들어 보여 줌(같은 날은 늘 같은 결과, 4% 정도 실패). 스케줄을 바꾸면 지난 날 결과도 새 스케줄로 다시 계산됨
 // ════════════════════════════════════════════════════════════════
 
@@ -41,7 +47,7 @@ function apbDays(a, b) { var p = a.split('-'), q = b.split('-'); return Math.rou
 function apbHash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 function apbPill(code) { var s = APB_ST[code] || [code || '-', 'gray']; return '<span class="adm-pill ' + s[1] + '" title="' + apbE(code || '') + '">' + s[0] + '</span>'; }
 function apbAddSec(dt, sec) { var p = dt.split(/[- :]/), x = new Date(+p[0], +p[1] - 1, +p[2], +p[3], +p[4], +(p[5] || 0) + sec); return x.getFullYear() + '-' + apbZ(x.getMonth() + 1) + '-' + apbZ(x.getDate()) + ' ' + apbZ(x.getHours()) + ':' + apbZ(x.getMinutes()) + ':' + apbZ(x.getSeconds()); }
-function apbDt2(v) { return v ? apbE(v.slice(0, 10)) + '<br>' + apbE(v.slice(11)) : '-'; }
+function apbTm(v, one) { return v ? (one ? v.slice(11) : v.slice(5, 10).replace('-', '.') + ' ' + v.slice(11)) : '-'; }   // [2026.12.08] 하루면 시각만, 여러 날이면 월.일 시각 — 한 줄
 function apbDur(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), s = sec % 60, h = Math.floor(m / 60); return h ? h + '시간 ' + (m % 60) + '분' : m ? m + '분 ' + s + '초' : s + '초'; }
 
 // ── cron(초 분 시 일 월 요일 — AS-IS CronValidator 와 같은 6칸, 요일 0~7 · 0과 7 = 일요일) ──
@@ -192,6 +198,7 @@ function apbHDay(n) {   // 하루씩: 0 = 오늘 하루, -1 · 1 = 지금 기간
   var r = n === 0 ? { from: apbToday(), to: apbToday() } : { from: apbAddDay(q.from, n * len), to: apbAddDay(q.to, n * len) };
   APB_HD.from = APB_HQ.from = r.from; APB_HD.to = APB_HQ.to = r.to; APB_HPG.page = 1; asiteRender();
 }
+function apbHSt(s) { var v = APB_HQ.st === s ? '' : s; APB_HQ.st = APB_HD.st = v; APB_HPG.page = 1; asiteRender(); }
 function apbHAlways(on) { APB_H_ALWAYS = !!on; asiteRender(); }
 function apbHGo(n) { APB_HPG.page = n; asiteRender(); }
 function apbHSize(v) { APB_HPG.size = Number(v) || 100; APB_HPG.page = 1; asiteRender(); }
@@ -214,7 +221,7 @@ function apbHistHtml() {
     return '<tr' + open + ' class="' + (r.status === 'FAILED' ? 'apb-fail' : r.status === 'PLANNED' || r.status === 'MISSED' ? 'apb-plan' : '') + '"><td class="num adm-muted">' + (st + n + 1) + '</td>'
       + '<td class="apb-time">' + (one ? '' : '<span class="apb-dd">' + r.day.slice(5).replace('-', '.') + ' (' + apbWd(r.day) + ')</span>') + (r.manual ? '<span class="adm-tag">수동</span>' : r.plan.slice(0, 5)) + '</td>'
       + '<td><b class="apb-jn">' + apbE(r.job.name) + '</b><div class="adm-muted apb-jd">' + apbE(r.job.desc) + '</div></td>'
-      + '<td>' + apbPill(r.status) + (r.status === 'MISSED' ? '<div class="adm-muted apb-jd">스케줄러 중지</div>' : '') + '</td><td class="adm-muted">' + apbE(r.start || '-') + '</td><td class="adm-muted">' + apbE(r.end || '-') + '</td>'
+      + '<td>' + apbPill(r.status) + (r.status === 'MISSED' ? '<div class="adm-muted apb-jd">스케줄러 중지</div>' : '') + '</td><td class="adm-muted apb-tm"' + (r.start ? ' title="' + apbE(r.start) + '"' : '') + '>' + apbE(apbTm(r.start, one)) + '</td><td class="adm-muted apb-tm"' + (r.end ? ' title="' + apbE(r.end) + '"' : '') + '>' + apbE(apbTm(r.end, one)) + '</td>'
       + '<td class="num">' + (r.end ? apbDur(r.sec) : '-') + '</td><td class="adm-code">' + apbE(r.execId || '-') + '</td></tr>';
   }).join('') : aasEmpty(8, q.st ? '이 상태인 배치가 없습니다.' : '이 기간에 도는 배치가 없습니다.');
   var search = '<div class="aas-searchbox">'
@@ -224,7 +231,11 @@ function apbHistHtml() {
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="apbHReset()">초기화</button><button class="adm-btn pri" onclick="apbHSearch()">조회</button></div></div>';
   var nav = '<span class="apb-nav"><button class="adm-btn sm" onclick="apbHDay(-1)" title="앞 기간">‹</button><button class="adm-btn sm" onclick="apbHDay(0)" title="오늘 하루만">오늘</button><button class="adm-btn sm" onclick="apbHDay(1)" title="뒤 기간">›</button></span>';
   var period = one ? q.from + ' (' + apbWd(q.from) + ')' + (q.from === apbToday() ? ' · 오늘' : '') : q.from + ' ~ ' + q.to;
-  var sums = '<span class="apb-mini"><span class="ok">완료 ' + cnt(normal, 'COMPLETED') + '</span><span class="ng">실패 ' + cnt(normal, 'FAILED') + '</span>' + (cnt(normal, 'PLANNED') ? '<span>예정 ' + cnt(normal, 'PLANNED') + '</span>' : '') + (cnt(normal, 'MISSED') ? '<span>미실행 ' + cnt(normal, 'MISSED') + '</span>' : '') + '</span>';
+  var chip = function (s, label, cls) {   // [2026.12.08] 누르면 그 상태만(다시 누르면 전체)
+    var c = cnt(normal, s), on = q.st === s;
+    return '<button class="apb-mc' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '"' + (c || on ? ' onclick="apbHSt(\'' + s + '\')" title="' + (on ? '다시 누르면 전체' : label + '만 보기') + '"' : ' disabled') + '>' + label + ' <b>' + c + '</b></button>';
+  };
+  var sums = '<span class="apb-mini">' + chip('COMPLETED', '완료', 'ok') + chip('FAILED', '실패', 'ng') + (cnt(normal, 'PLANNED') || q.st === 'PLANNED' ? chip('PLANNED', '예정') : '') + (cnt(normal, 'MISSED') || q.st === 'MISSED' ? chip('MISSED', '미실행') : '') + '</span>';
   var alw = '';
   if (APB_H_ALWAYS) {
     alw = '<div class="apb-subh"><b>상시 배치</b> <span class="adm-muted">하루 ' + APB_ALWAYS + '번 넘게 도는 배치 — 너무 많아 Job별로 묶어 보여 줍니다. [보기]로 한 건씩</span></div>'
@@ -241,7 +252,7 @@ function apbHistHtml() {
     + '<div class="adm-toolbar aas-bar">' + nav + '<span class="aas-cnt">검색결과 <b>' + list.length + '</b>건 <span class="adm-muted">· ' + period + '</span></span>' + sums
     + '<label class="apb-toggle apb-toggle-sm" title="하루 ' + APB_ALWAYS + '번 넘게 도는 배치(예: 매시간 · N분마다)"><input type="checkbox"' + (APB_H_ALWAYS ? ' checked' : '') + ' onchange="apbHAlways(this.checked)"><span class="apb-sw"></span>상시 배치도 보기 <span class="adm-muted">(' + alwaysJobs.length + '개)</span></label>'
     + '<span class="aas-sp"></span>' + apbSizeSel('apbHSize', APB_HPG.size) + '</div>'
-    + '<table class="adm-table aas-table apb-table"><colgroup><col style="width:48px"><col style="width:' + (one ? 76 : 128) + 'px"><col><col style="width:96px"><col style="width:148px"><col style="width:148px"><col style="width:84px"><col style="width:92px"></colgroup>'
+    + '<table class="adm-table aas-table apb-table"><colgroup><col style="width:48px"><col style="width:' + (one ? 76 : 128) + 'px"><col><col style="width:96px"><col style="width:' + (one ? 100 : 140) + 'px"><col style="width:' + (one ? 100 : 140) + 'px"><col style="width:84px"><col style="width:92px"></colgroup>'
     + '<thead><tr><th class="num">No</th><th>예정 시각</th><th>Job명</th><th>상태</th><th>시작 시간</th><th>종료 시간</th><th class="num">소요시간</th><th>JobId</th></tr></thead><tbody>' + body + '</tbody></table>'
     + apbPager('apbHGo', APB_HPG.page, lp) + alw
     + '<div class="adm-note">※ 기간은 최대 1개월(AS-IS 와 같음), 기본 오늘 하루. [‹ 오늘 ›]으로 하루(또는 지금 기간 길이)씩 옮깁니다. 기간에 오늘 이후 시각이 있으면 아직 안 돈 배치도 \'예정\'으로, 스케줄러를 멈춰 안 돈 것은 \'미실행\'으로 함께 보입니다. [지금 실행]으로 돌린 것은 \'수동\'.<br>'
@@ -290,13 +301,13 @@ function apbJobHtml() {
   var lp = Math.max(1, Math.ceil(rows.length / APB_JPG.size)); if (APB_JPG.page > lp) APB_JPG.page = lp;
   var st = (APB_JPG.page - 1) * APB_JPG.size, part = rows.slice(st, st + APB_JPG.size);
   var body = part.length ? part.map(function (j, n) {
-    var l = last[j.id];
-    return '<tr class="' + (j.use ? '' : 'aas-ended') + '"><td class="num adm-muted">' + (st + n + 1) + '</td><td style="text-align:center">' + (j.use ? '<span class="adm-pill green">사용</span>' : '<span class="adm-pill gray">미사용</span>') + '</td>'
-      + '<td><b class="apb-jn">' + apbE(j.name) + '</b></td><td class="apb-param" title="' + apbE(j.param) + '">' + (j.param ? '<code>' + apbE(j.param) + '</code>' : '<span class="adm-muted">-</span>') + '</td>'
+    var l = last[j.id], lr = l ? l.start.slice(5, 10).replace('-', '.') + ' ' + l.start.slice(11, 16) + ' · ' + (l.end ? apbDur(l.sec) : '실행 중') : '';
+    return '<tr class="apb-row' + (j.use ? '' : ' aas-ended') + '" onclick="apbOpen(' + j.id + ')" title="눌러서 상세조회"><td class="num adm-muted">' + (st + n + 1) + '</td><td style="text-align:center">' + (j.use ? '<span class="adm-pill green">사용</span>' : '<span class="adm-pill gray">미사용</span>') + '</td>'
+      + '<td><b class="apb-jn">' + apbE(j.name) + '</b><div class="adm-muted apb-jd">' + apbE(j.desc || '-') + '</div></td><td class="apb-param" title="' + apbE(j.param) + '">' + (j.param ? '<code>' + apbE(j.param) + '</code>' : '<span class="adm-muted">-</span>') + '</td>'
       + '<td>' + (j.cron ? '<code class="apb-cron">' + apbE(j.cron) + '</code><div class="apb-ct">' + apbE(apbCronText(j.cron)) + (apbAlways(j) ? ' <span class="apb-always">상시</span>' : '') + (j.use && !j.sched ? ' <span class="apb-stop">스케줄러 중지</span>' : '') + '</div>' : '<span class="adm-muted">-</span>') + '</td>'
-      + '<td class="apb-desc">' + apbE(j.desc || '-') + '</td><td class="adm-muted apb-dt">' + apbDt2(l ? l.start : '') + '</td><td class="adm-muted apb-dt">' + apbDt2(l && l.end ? l.end : '') + '</td>'
-      + '<td>' + (l ? apbPill(l.status) : '<span class="adm-muted">-</span>') + '</td><td style="text-align:center"><button class="adm-btn sm" onclick="apbOpen(' + j.id + ')">상세조회</button></td></tr>';
-  }).join('') : aasEmpty(11);
+      + '<td class="apb-lr"' + (l ? ' title="시작 ' + apbE(l.start) + (l.end ? ' · 종료 ' + apbE(l.end) : '') + '"' : '') + '>' + (l ? apbE(lr) : '<span class="adm-muted">-</span>') + '</td>'
+      + '<td>' + (l ? apbPill(l.status) : '<span class="adm-muted">-</span>') + '</td></tr>';
+  }).join('') : aasEmpty(7);
   var search = '<div class="aas-searchbox">'
     + '<div class="aas-sf"><label>Job명</label><input class="adm-search" value="' + apbE(APB_JD.name) + '" oninput="apbJSet(\'name\',this.value)" onkeydown="if(event.key===\'Enter\')apbJSearch()"></div>'
     + '<div class="aas-sf"><label>설명</label><input class="adm-search" value="' + apbE(APB_JD.desc) + '" oninput="apbJSet(\'desc\',this.value)" onkeydown="if(event.key===\'Enter\')apbJSearch()"></div>'
@@ -307,10 +318,10 @@ function apbJobHtml() {
     + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + APB.jobs.length + '건</span></span>'
     + (fail ? '<button class="abd-chip red abd-chipbtn" onclick="apbJFail()" title="최근 상태가 실패인 Job 만">최근 실패 ' + fail + '건</button>' : '')
     + '<span class="aas-sp"></span>' + apbSizeSel('apbJSize', APB_JPG.size) + '<button class="adm-btn pri" onclick="apbEdit()">수정</button></div>'
-    + '<div class="aas-scroll"><table class="adm-table aas-table apb-table apb-jobs"><colgroup><col style="width:40px"><col style="width:58px"><col><col style="width:120px"><col style="width:150px"><col style="width:160px"><col style="width:82px"><col style="width:82px"><col style="width:66px"><col style="width:80px"></colgroup><thead><tr><th class="num">No</th><th style="text-align:center">사용여부</th><th>Job명</th><th>Job Parameter</th><th>스케줄</th><th>설명</th><th>최근 시작 시간</th><th>최근 종료 시간</th><th>최근 상태</th><th style="text-align:center">상세조회</th></tr></thead><tbody>' + body + '</tbody></table></div>'
+    + '<div class="aas-scroll"><table class="adm-table aas-table apb-table apb-jobs"><colgroup><col style="width:44px"><col style="width:72px"><col><col style="width:150px"><col style="width:190px"><col style="width:170px"><col style="width:84px"></colgroup><thead><tr><th class="num">No</th><th style="text-align:center">사용여부</th><th>Job명</th><th>Job Parameter</th><th>스케줄</th><th>최근 실행</th><th>최근 상태</th></tr></thead><tbody>' + body + '</tbody></table></div>'
     + apbPager('apbJGo', APB_JPG.page, lp)
     + '<div class="adm-note">※ 스케줄은 cron 6칸(초 분 시 일 월 요일)이고, 아래에 읽기 쉬운 글로 보입니다. <span class="apb-always">상시</span> = 하루 ' + APB_ALWAYS + '번 넘게 도는 배치. 다른 탭에서는 기본으로 빼고 봅니다.<br>'
-    + '※ [수정]에서 사용여부 · Job명 · Job Parameter · 스케줄 · 설명을 고치고 Job 을 추가합니다. 저장된 Job 은 지우지 않고 사용여부를 끕니다(실행 이력이 남아 있음). 스케줄러 중지 / 시작 · 지금 실행은 [상세조회]에서.</div>';
+    + '※ [수정]에서 사용여부 · Job명 · Job Parameter · 스케줄 · 설명을 고치고 Job 을 추가합니다. 저장된 Job 은 지우지 않고 사용여부를 끕니다(실행 이력이 남아 있음). 줄을 누르면 상세 — 스케줄러 중지 / 시작 · 지금 실행도 거기서.</div>';
 }
 // 수정
 function apbKeyOf(r) { return r._new ? 'n' + r._new : 'j' + r.id; }
@@ -327,7 +338,7 @@ function apbEdSet(k, f, v, el) {
     el.classList.remove('apr-bad'); var er = el.parentNode.querySelector('.apr-err'); if (er) er.remove();
     var o = apbEdOrig(r); el.parentNode.classList.toggle('apr-chg', !!o && String(o[f]) !== String(r[f]));
     if (f === 'cron') { var t = document.getElementById('apb-ct-' + k); if (t) t.textContent = apbCron(v).err ? (String(v).trim() ? '형식 확인 필요' : '') : apbCronText(v); }
-    var c = document.getElementById('apb-ed-cnt'); if (c) c.textContent = apbDirty();
+    var n = apbDirty(), c = document.getElementById('apb-ed-cnt'), sv = document.getElementById('apb-ed-save'); if (c) c.textContent = n; if (sv) sv.disabled = !n;
   } else asiteRender();
 }
 function apbDirty() { return APB_ED ? APB_ED.rows.filter(function (r) { var o = apbEdOrig(r); return !o || ['use', 'name', 'desc', 'cron', 'param'].some(function (f) { return String(o[f]) !== String(r[f]); }); }).length : 0; }
@@ -337,7 +348,7 @@ function apbJsonErr(s) {   // AS-IS validateJSON 과 같은 규칙
   try { var p = JSON.parse(s); if (typeof p !== 'object' || p === null || Array.isArray(p)) return '올바른 객체 형식이 아닙니다. {} 형식이어야 합니다.'; } catch (e) { return 'JSON 형식이 아닙니다. 예: {"key":"value"}'; }
   return '';
 }
-function apbEdSave() {
+function apbEdCheck() {   // 입력 검사 — 틀린 칸이 있으면 표시하고 false
   var err = {};
   APB_ED.rows.forEach(function (r) {
     var k = apbKeyOf(r); r.name = String(r.name || '').trim(); r.cron = String(r.cron || '').trim();
@@ -347,7 +358,11 @@ function apbEdSave() {
     if (r.cron) { var c = apbCron(r.cron); if (c.err) err[k + '.cron'] = c.err; }
     if (r.use && !r.cron) err[k + '.use'] = '스케줄이 없으면 사용할 수 없습니다.';   // AS-IS 는 말없이 미사용으로 바꿈
   });
-  if (Object.keys(err).length) { APB_ED.err = err; asiteRender(); admToast('입력 내용을 확인해 주세요.'); return; }
+  if (Object.keys(err).length) { APB_ED.err = err; asiteRender(); admToast('입력 내용을 확인해 주세요.'); return false; }
+  return true;
+}
+function apbEdSave() {
+  if (!apbEdCheck()) return;
   var n = apbDirty();
   if (!n) { APB_ED = null; asiteRender(); admToast('수정 및 추가한 BATCH JOB 이 없습니다.'); return; }
   var add = APB_ED.rows.filter(function (r) { return r._new; }).length;
@@ -371,12 +386,12 @@ function apbJobEditHtml() {
     var k = apbKeyOf(r), o = apbEdOrig(r), mu = E[k + '.use'];
     return '<tr class="' + (r._new ? 'aco-new' : '') + '"><td class="num adm-muted">' + (r._new ? '새' : n + 1) + '</td>'
       + '<td class="' + (o && o.use !== r.use ? 'apr-chg' : '') + '" style="text-align:center"><label class="aco-use"><input type="checkbox"' + (r.use ? ' checked' : '') + ' onclick="apbEdSet(\'' + k + '\',\'use\',this.checked,this)"> 사용</label>' + (mu ? '<div class="apr-err">' + mu + '</div>' : '') + '</td>'
-      + inp(r, 'name', '필수') + inp(r, 'param', '선택', 'mono') + inp(r, 'cron', '0 0 2 * * ?', 'mono') + inp(r, 'desc', '')
+      + inp(r, 'name', '필수') + inp(r, 'param', '', 'mono') + inp(r, 'cron', '0 0 2 * * ?', 'mono') + inp(r, 'desc', '')
       + '<td style="text-align:center">' + (r._new ? '<button class="adm-btn sm del" onclick="apbEdDrop(\'' + k + '\')">삭제</button>' : '<span class="adm-muted" title="저장된 Job 은 지우지 않고 사용여부를 끕니다">-</span>') + '</td></tr>';
   }).join('');
   return '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>표에서 고친 뒤 [저장]을 누르세요. 저장된 Job 은 지우지 않고 사용을 끕니다.</span><span class="aas-sp"></span>'
     + '<span class="adm-muted">바뀐 것 <b id="apb-ed-cnt">' + apbDirty() + '</b>건</span><button class="adm-btn" onclick="apbEdAdd()">＋ Job 추가</button>'
-    + '<button class="adm-btn" onclick="apbEdCancel()">취소</button><button class="adm-btn pri" onclick="apbEdSave()">저장</button></div>'
+    + '<button class="adm-btn" onclick="apbEdCancel()">취소</button><button id="apb-ed-save" class="adm-btn pri" onclick="apbEdSave()"' + (apbDirty() ? '' : ' disabled') + '>저장</button></div>'
     + '<div class="aas-scroll"><table class="adm-table aas-table apb-table apb-ed"><colgroup><col style="width:36px"><col style="width:84px"><col style="width:220px"><col style="width:160px"><col style="width:180px"><col><col style="width:60px"></colgroup><thead><tr><th class="num">No</th><th style="text-align:center">사용여부 <span class="req">*</span></th><th>Job명 <span class="req">*</span></th><th>Job Parameter</th><th>스케줄 (초 분 시 일 월 요일)</th><th>설명</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     + '<div class="adm-note">※ 스케줄 예: <code>0 0 2 * * ?</code> 매일 02:00 · <code>0 0/10 * * * ?</code> 10분마다 · <code>0 30 6 * * MON-FRI</code> 평일 06:30. 칠 때마다 아래에 읽기 쉬운 글이 바뀝니다. Job Parameter 는 비우거나 JSON 객체({"key":"value"}).</div>';
 }
@@ -447,10 +462,39 @@ function apbStop() {
 }
 function apbStopDo() { var j = apbJob(APB_POP.id); admCloseModal(); admToast('[' + j.name + '] STOP 되었습니다. (목업: 상태는 바뀌지 않음)'); }
 
+// [2026.12.08] Job 관리 수정 중 저장 안 한 변경 확인 — 결재라인과 같은 방식.
+//   고친 내용(APB_ED)은 메모리에 있어 다른 메뉴로 옮겨 가도 남음(묻지 않음). 사라지는 경우만 물음:
+//   배치 탭 닫기 · 모든 탭 닫기(admin.js adminCloseTab · adminClearTabs 를 데코레이터로 감쌈) · 브라우저 탭 닫기 / 새로고침(beforeunload)
+function apbEdDirty() { return !!APB_ED && apbDirty() > 0; }
+function apbAskClose(how, id) {
+  admModal('<div class="adm-modal apb-modal-s" style="width:460px"><div class="adm-modal-head"><b>저장하지 않은 변경</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-confirm">배치 / 스케줄 Job 관리에 저장하지 않은 변경이 <b>' + apbDirty() + '건</b> 있습니다.<br><span class="adm-muted">저장하지 않고 닫으면 고친 내용이 사라집니다.</span></div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button>'
+    + '<button class="adm-btn" onclick="apbCloseNow(\'' + how + '\',' + id + ',false)">저장 안 하고 닫기</button>'
+    + '<button class="adm-btn pri" onclick="apbCloseNow(\'' + how + '\',' + id + ',true)">저장하고 닫기</button></div></div>');
+}
+function apbCloseNow(how, id, save) {
+  admCloseModal();
+  if (save) { if (!apbEdCheck()) return; apbEdSaveDo(); } else APB_ED = null;
+  if (how === 'all') apbClearTabsBefore(); else apbCloseTabBefore(id);
+}
+var apbCloseTabBefore = typeof adminCloseTab === 'function' ? adminCloseTab : function () {};
+var apbClearTabsBefore = typeof adminClearTabs === 'function' ? adminClearTabs : function () {};
+if (typeof adminCloseTab === 'function') adminCloseTab = function (id) {
+  var t = (typeof adminTabs !== 'undefined' ? adminTabs : []).find(function (x) { return x.id === id; });
+  if (t && t.key === 'batch' && apbEdDirty() && adminTabs.length > 1) { apbAskClose('one', id); return; }
+  apbCloseTabBefore(id);
+};
+if (typeof adminClearTabs === 'function') adminClearTabs = function () {
+  if (apbEdDirty() && (typeof adminTabs !== 'undefined' ? adminTabs : []).some(function (x) { return x.key === 'batch'; })) { apbAskClose('all', 0); return; }
+  apbClearTabsBefore();
+};
+window.addEventListener('beforeunload', function (e) { if (apbEdDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
 // ── 화면 ──
 function apbHtml() {
   var tabs = '<div class="aas-tabs">' + [['run', '실행 현황'], ['job', 'Job 관리']].map(function (t) { return '<button class="aas-tab' + (APB_TAB === t[0] ? ' on' : '') + '" onclick="apbTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
-  return tabs + (APB_TAB === 'job' ? apbJobHtml() : apbHistHtml());
+  return '<div class="apb-wrap">' + tabs + (APB_TAB === 'job' ? apbJobHtml() : apbHistHtml()) + '</div>';
 }
 (function apbRegister() {
   if (typeof admSectionBody !== 'function') return;
@@ -466,7 +510,7 @@ function apbHtml() {
   st.textContent = ''
     + '.adm-pill.apb-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.apb-red{color:#b80022}.apb-green{color:#167a4a}'
     + '.apb-table td{vertical-align:middle}.apb-jn{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#0f172a}.apb-jd{font-size:12px;margin-top:2px}'
-    + '.apb-time{font-weight:800;font-size:13.5px;color:#0f172a;font-variant-numeric:tabular-nums}.apb-fail td{background:#fff7f7}.apb-plan td{color:#94a3b8}.apb-plan .apb-jn{color:#64748b}'
+    + '.apb-time{font-weight:800;font-size:13.5px;color:#0f172a;font-variant-numeric:tabular-nums}.apb-fail td{background:#fff7f7}.apb-plan td{color:#64748b}.apb-plan .apb-jn{color:#475569}'
     + '.apb-daybar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;margin:0 0 10px;border:1px solid var(--sk-border,#e5e7eb);border-radius:12px;background:#f8fafc}'
     + '.apb-date{width:150px}.apb-dayt{font-size:15px;color:#0f172a;margin:0 6px}'
     + '.apb-toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#334155;cursor:pointer;user-select:none}.apb-toggle input{display:none}'
@@ -475,18 +519,21 @@ function apbHtml() {
     + '.apb-sums{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}.apb-sumh{font-size:12px;margin-left:6px}'
     + '.apb-sum{border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:999px;padding:5px 12px;font-family:inherit;font-size:12.5px;font-weight:700;color:#475569;cursor:pointer}.apb-sum b{margin-left:3px}.apb-sum:disabled{opacity:.45;cursor:default}'
     + '.apb-sum.completed b{color:#167a4a}.apb-sum.failed b{color:#b80022}.apb-sum.started b{color:#1d4ed8}.apb-sum.on{background:#0f172a;color:#fff;border-color:#0f172a}.apb-sum.on b{color:#fff}'
-    + '.apb-subh{margin:18px 0 8px;font-size:13.5px}.apb-nav{display:inline-flex;gap:4px;margin-right:10px}.apb-dd{display:block;font-size:11.5px;font-weight:600;color:#64748b}'
-    + '.apb-mini{display:inline-flex;gap:8px;margin-left:12px;font-size:12px;font-weight:700;color:#64748b}.apb-mini .ok{color:#167a4a}.apb-mini .ng{color:#b80022}'
+    + '.apb-subh{margin:18px 0 8px;font-size:13.5px}.apb-nav{display:inline-flex;gap:4px;margin-right:10px}.apb-dd{display:block;font-size:12.5px;font-weight:600;color:#64748b}'
+    + '.apb-mini{display:inline-flex;gap:6px;margin-left:12px}'
+    + '.apb-mc{border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:999px;padding:3px 11px;font-family:inherit;font-size:13px;font-weight:700;color:#334155;cursor:pointer}.apb-mc b{margin-left:2px}.apb-mc:hover:not(:disabled){border-color:#94a3b8}'
+    + '.apb-mc.ok b{color:#167a4a}.apb-mc.ng b{color:#b80022}.apb-mc.on{background:#0f172a;color:#fff;border-color:#0f172a}.apb-mc.on b{color:#fff}.apb-mc:disabled{cursor:default;color:#64748b;background:#f8fafc}'
     + '.apb-alh{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:13px;color:#334155}.apb-pgt{align-self:center;margin-left:8px;font-size:12px}'
-    + '.apb-jobs{table-layout:fixed}.apb-jobs .apb-jn{word-break:break-all}.apb-jobs td{padding-left:8px;padding-right:8px}.apb-jobs th{padding-left:8px;padding-right:8px;white-space:nowrap}.apb-nw{white-space:nowrap}.apb-cron{white-space:nowrap}.apb-param{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apb-param code,.apb-cron{font-size:11.5px;background:#eef2f7;padding:2px 5px;border-radius:5px;color:#334155}'
-    + '.apb-ct{font-size:12px;color:#475569;margin-top:3px}.apb-desc{word-break:keep-all}.apb-dt{font-size:12px;white-space:nowrap}'
-    + '.apb-always{display:inline-block;padding:0 6px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:11px;font-weight:800}.apb-stop{display:inline-block;padding:0 6px;border-radius:999px;background:#fdecec;color:#b80022;font-size:11px;font-weight:800}'
+    + '.apb-jobs{table-layout:fixed}.apb-jobs .apb-jn{overflow-wrap:anywhere}.apb-row{cursor:pointer}.apb-row:hover td{background:#f8fafc}.apb-jobs td{padding-left:8px;padding-right:8px}.apb-jobs th{padding-left:8px;padding-right:8px;white-space:nowrap}.apb-nw{white-space:nowrap}.apb-cron{white-space:nowrap}.apb-param{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apb-param code,.apb-cron{font-size:12.5px;background:#eef2f7;padding:2px 5px;border-radius:5px;color:#334155}'
+    + '.apb-ct{font-size:12px;color:#475569;margin-top:3px}.apb-tm,.apb-lr{white-space:nowrap;font-variant-numeric:tabular-nums}'
+    + '.apb-always{display:inline-block;padding:0 6px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:12px;font-weight:800}.apb-stop{display:inline-block;padding:0 6px;border-radius:999px;background:#fdecec;color:#b80022;font-size:12px;font-weight:800}'
     + '.apb-ed{table-layout:fixed}.apb-ed td{vertical-align:top;padding-top:7px;padding-bottom:7px}.apb-ed .aco-in{width:100%}.aco-in.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}.apb-esel{height:32px;padding:0 6px;background:#fff;cursor:pointer}'
-    + '.apb-ed th{white-space:nowrap}'
+    + '.apb-ed th{white-space:nowrap}.apb-ed .apr-err{font-size:12.5px}'
+    + '.apb-wrap .adm-muted,.apb-wrap .adm-note,.apb-modal .adm-muted,.apb-modal-s .adm-muted{color:#475569}.apb-wrap .adm-pill.gray,.apb-modal .adm-pill.gray{color:#475569}.apb-wrap .abd-chip{font-size:12.5px}.apb-wrap .aas-table tr.aas-ended td{color:#64748b}'
     + '.apb-range{display:flex;align-items:center;gap:6px}.apb-range input{width:150px}'
     + '.apb-modal{width:880px;max-width:calc(100vw - 32px)}.apb-ptabs{margin:10px 20px 0}.apb-pbody{padding:6px 20px 12px;max-height:62vh;overflow:auto}'
     + '.apb-runbox{margin-top:12px;padding:10px 12px;border:1px dashed #bfdbfe;border-radius:10px;background:#f8fbff}.apb-runbox label{display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:6px}.apb-runbox input{width:100%}'
-    + '.apb-steps{overflow:auto}.apb-steph{font-size:12px;margin-top:6px}'
+    + '.apb-steps{overflow:auto}.apb-steps .adm-pill,.apb-table .adm-pill{white-space:nowrap}.apb-steph{font-size:12px;margin-top:6px}'
     + '.aco-in{padding:5px 8px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:13px;box-sizing:border-box;font-family:inherit}.aco-in.apr-bad{border-color:#dc2626}.apr-err{color:#dc2626;font-size:11.5px;font-weight:700;margin-top:3px;white-space:normal}'
     + '.apr-chg,.apb-ed td.apr-chg{background:#fef9c3!important}.aco-new td{background:#f0f9ff}.aco-use{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;padding-top:5px}'
     + '.aco-edbar{gap:10px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13.5px;margin-bottom:10px}'
