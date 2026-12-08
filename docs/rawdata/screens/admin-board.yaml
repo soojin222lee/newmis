@@ -6,6 +6,8 @@
 # [2026.12.02 남주] Q&A 답변 입력을 서식 편집기(Toast UI Editor — 메일 템플릿 · AS-IS 와 같은 편집기)로
 # [2026.12.02 남주] Q&A 구분: 서비스(수주 · 플랫폼 · 투자 · 인력추정) → 문의 유형(사용 방법 문의 · 데이터 확인 요청 · 오류 신고 · 권한 · 계정 요청 · 개선 요청 · 기타)
 
+# [2026.12.07 남주] UX 점검 반영 — 등록일 잘림(날짜 칸 110px) · 줄마다 [삭제] · 관리 칸 뺌 → 팝업 아래 왼쪽 [삭제] · 잘린 제목은 마우스를 올리면 전체 · 쓰던 내용이 있으면 닫을 때 확인 · 글자 대비 · 문의 유형 회색 태그 통일. 표 아래 ※ 안내는 그대로 둠(결정)
+
 screen:
   id: s-admin-board
   name: 게시판 관리
@@ -49,9 +51,9 @@ elements:
       front: { handler: "aasReset('notice')", file: "admin-asis.js:aasReset", logic: "조건을 비우고 1쪽부터" }, backend: null, result: "전체 목록" }
   - { id: btn-notice-search, label: "조회", type: button, crud: R, area: "공지사항 탭 조회 조건", event: onclick,
       front: { handler: "aasSearch('notice')", file: "admin-asis.js:aasSearch", logic: "입력한 조건을 적용해 1쪽부터" }, backend: null, result: "목록 갱신" }
-  - { id: grid-notice, label: "공지사항 표 (공지사항ID · 구분 · 제목 · 메인팝업 · 조직 · 작성자 · 등록일 · 조회수 · 관리)", type: grid, crud: R, area: "공지사항 탭", event: none,
-      front: { handler: "abdNoticeHtml", file: "admin-asis-board.js:abdNoticeHtml", logic: "AS-IS 와 같은 칸, 최근 등록 먼저. 첨부가 있으면 제목 옆 📎. 위에 '검색결과 N건 / 총 M건 · 1–15번째' · '메인팝업 켜짐 N건'" }, backend: null, result: "공지 목록" }
-  - { id: lnk-notice-title, label: "제목 (눌러서 수정)", type: link, crud: N, area: "공지사항 표", event: onclick,
+  - { id: grid-notice, label: "공지사항 표 (공지사항ID · 구분 · 제목 · 메인팝업 · 조직 · 작성자 · 등록일 · 조회수)", type: grid, crud: R, area: "공지사항 탭", event: none,
+      front: { handler: "abdNoticeHtml", file: "admin-asis-board.js:abdNoticeHtml", logic: "AS-IS 와 같은 칸, 최근 등록 먼저(관리 칸 없음 — 삭제는 수정 팝업에서). 등록일 칸 110px. 잘린 제목은 마우스를 올리면 전체 제목. 첨부가 있으면 제목 옆 📎. 위에 '검색결과 N건 / 총 M건 · 1–15번째' · '메인팝업 켜짐 N건'" }, backend: null, result: "공지 목록" }
+  - { id: lnk-notice-title, label: "제목 (눌러서 수정 · 삭제)", type: link, crud: N, area: "공지사항 표", event: onclick,
       front: { handler: "abdNoticeForm(id)", file: "admin-asis-board.js:abdNoticeForm", logic: "수정 팝업을 엶. 위에 공지사항ID · 작성자 · 등록일 · 조회수 · 최종 수정. 조회수는 올리지 않음" }, backend: null, result: "수정 팝업" }
   - { id: sel-notice-size, label: "N개씩 보기 (10 · 15 · 20 · 50 · 100)", type: select, crud: R, area: "공지사항 표 오른쪽 위", event: onchange,
       front: { handler: "abdSize('notice',값)", file: "admin-asis-board.js:abdSize", logic: "기본 15(AS-IS). 바로 적용, 보던 첫 줄이 든 쪽으로" }, backend: null, result: "목록 다시 나눔" }
@@ -67,8 +69,8 @@ elements:
       front: { handler: "abdAttDel(순번)", file: "admin-asis-board.js:abdAttDel", logic: "저장 전 첨부 목록에서 뺌" }, backend: null, result: "첨부 목록 갱신" }
   - { id: btn-notice-save, label: "등록 · 수정 (팝업)", type: button, crud: C, area: "등록/수정 팝업 아래", event: onclick,
       front: { handler: "abdNoticeSave(id|null)", file: "admin-asis-board.js:abdNoticeSave", logic: "검사: '구분을 선택해 주세요.' · '제목을 입력해 주세요.' · '내용을 입력해 주세요.'. 새 글은 작성자 · 조직 = 로그인한 사람, 등록일 오늘. 수정은 작성자 · 조직 · 등록일 그대로 두고 최종 수정자 · 일시만 남김. '저장했습니다.'" }, backend: null, result: "토스트 · 목록 갱신" }
-  - { id: btn-notice-del, label: "삭제 (줄마다)", type: button, crud: D, area: "공지사항 표 관리 칸", event: onclick,
-      front: { handler: "abdNoticeAskDel(id) → abdDel('notice',id)", file: "admin-asis-board.js:abdNoticeAskDel", logic: "확인창 한 번(메인팝업이 켜진 공지면 빨간 안내). AS-IS [행삭제] → [저장]" }, backend: null, result: "줄 없어짐 · 토스트" }
+  - { id: btn-notice-del, label: "삭제 (수정 팝업 아래 왼쪽)", type: button, crud: D, area: "공지 수정 팝업 아래", event: onclick,
+      front: { handler: "abdNoticeAskDel(id) → abdDel('notice',id)", file: "admin-asis-board.js:abdNoticeAskDel", logic: "수정 팝업에만 있음(새 글 등록 팝업에는 없음). 확인창 한 번(메인팝업이 켜진 공지면 빨간 안내). AS-IS [행삭제] → [저장]. [2026.12.07] 줄마다 있던 [삭제] · 관리 칸을 뺌" }, backend: null, result: "줄 없어짐 · 토스트" }
   # ── Q&A ──
   - { id: sel-qna-type, label: "구분 (전체 · 사용 방법 문의 · 데이터 확인 요청 · 오류 신고 · 권한 · 계정 요청 · 개선 요청 · 기타)", type: select, crud: R, area: "Q&A 탭 조회 조건", event: onchange,
       front: { handler: "aasSetDraft('qna','type',값)", file: "admin-asis.js:aasSetDraft", logic: "값이 같은 줄만" }, backend: null, result: "조회 조건 입력값" }
@@ -78,22 +80,28 @@ elements:
       front: { handler: "aasSetDraft('qna','title'|'writer',값) · Enter=aasSearch('qna')", file: "admin-asis.js:aasSetDraft", logic: "값이 들어간 줄만" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-qna-search, label: "조회 · 초기화", type: button, crud: R, area: "Q&A 탭 조회 조건", event: onclick,
       front: { handler: "aasSearch('qna') · aasReset('qna')", file: "admin-asis.js:aasSearch", logic: "조건 적용 / 비우기, 1쪽부터" }, backend: null, result: "목록 갱신" }
-  - { id: grid-qna, label: "Q&A 표 (QNA ID · 구분 · 제목 · 조직 · 작성자 · 등록일 · 조회수 · Q&A상태 · 관리)", type: grid, crud: R, area: "Q&A 탭", event: none,
-      front: { handler: "abdQnaHtml", file: "admin-asis-board.js:abdQnaHtml", logic: "AS-IS 와 같은 칸(구분 = 문의 유형), 최근 등록 먼저. 첨부가 있으면 📎. 상태는 답변예정 = [답변등록] 버튼, 답변완료 = 초록 표시. 15건씩 + N개씩 보기 · 페이지 이동(공지와 같음)" }, backend: null, result: "질문 목록" }
+  - { id: grid-qna, label: "Q&A 표 (QNA ID · 구분 · 제목 · 조직 · 작성자 · 등록일 · 조회수 · Q&A상태)", type: grid, crud: R, area: "Q&A 탭", event: none,
+      front: { handler: "abdQnaHtml", file: "admin-asis-board.js:abdQnaHtml", logic: "AS-IS 와 같은 칸(구분 = 문의 유형, 회색 태그 12px), 최근 등록 먼저(관리 칸 없음 — 삭제는 상세 팝업에서). 등록일 칸 110px. 잘린 제목은 마우스를 올리면 전체 제목. 첨부가 있으면 📎. 상태는 답변예정 = [답변등록] 버튼, 답변완료 = 초록 표시. 15건씩 + N개씩 보기 · 페이지 이동(공지와 같음)" }, backend: null, result: "질문 목록" }
   - { id: btn-qna-wait, label: "답변 안 한 질문 N건 (그것만 보기)", type: button, crud: R, area: "Q&A 표 위", event: onclick,
       front: { handler: "abdQnaWait()", file: "admin-asis-board.js:abdQnaWait", logic: "Q&A상태 = 답변예정 조건으로 조회. 답변예정이 없으면 안 보임" }, backend: null, result: "답변예정만" }
   - { id: btn-qna-open, label: "답변등록 · 상태 · 제목 (눌러서 상세)", type: button, crud: N, area: "Q&A 표", event: onclick,
       front: { handler: "abdQnaOpen(id)", file: "admin-asis-board.js:abdQnaOpen", logic: "답변예정이면 [답변등록] 버튼, 답변완료면 초록 표시 — 어느 쪽이든 상세 팝업(AS-IS 는 답변예정만 눌림). 조회수는 올리지 않음" }, backend: null, result: "Q&A 상세 팝업" }
   - { id: txt-qna-detail, label: "Q&A 상세 (질문 · 첨부 · 지금 답변)", type: text, crud: R, area: "Q&A 상세 팝업", event: none,
-      front: { handler: "abdQnaOpen", file: "admin-asis-board.js:abdQnaOpen", logic: "Q: 구분 · 제목 · 조직 · 작성자 · 일시 · 내용 · 첨부. A 답변: 답변자 조직 · 이름 · 일시(비공개면 표시). 답변은 서식대로 보임(편집기 뷰어)" }, backend: null, result: "질문 · 답변 보기" }
+      front: { handler: "abdQnaOpen", file: "admin-asis-board.js:abdQnaOpen", logic: "Q: 구분(표와 같은 회색 태그) · 제목 · 조직 · 작성자 · 일시 · 내용 · 첨부. A 답변: 답변자 조직 · 이름 · 일시(비공개면 표시). 답변은 서식대로 보임(편집기 뷰어)" }, backend: null, result: "질문 · 답변 보기" }
   - { id: inp-qna-answer, label: "답변 입력 (공개 · 구분 · 내용* — 서식 편집기)", type: input, crud: U, area: "Q&A 상세 팝업 아래", event: oninput,
       front: { handler: "abdQnaSave 에서 읽음", file: "admin-asis-board.js:abdQnaOpen", logic: "서식 편집기(Toast UI Editor, 처음엔 보이는 그대로 편집 · 마크다운으로 바꿀 수 있음 · 제목 · 굵게 · 목록 · 표 · 이미지 · 링크). 메일 템플릿(admin-asis-mail.js amsTuiLoad)과 같은 편집기를 불러옴(AS-IS QnaAdmin.vue 도 같은 편집기). 못 불러오면 글 상자. 상태 고르기 없음 — 저장하면 답변완료. 이미 답변이 있으면 '답변 수정'" }, backend: null, result: "팝업 입력값" }
   - { id: btn-qna-save, label: "등록 · 수정 (답변)", type: button, crud: U, area: "Q&A 상세 팝업 아래", event: onclick,
       front: { handler: "abdQnaSave(id)", file: "admin-asis-board.js:abdQnaSave", logic: "'내용을 입력해 주세요.' 검사. 상태 = 답변완료, 구분 · 공개 저장, 답변자 · 조직 = 로그인한 사람, 답변 일시 = 지금. '저장했습니다.'" }, backend: null, result: "토스트 · 목록 갱신" }
-  - { id: btn-qna-del, label: "삭제 (줄마다)", type: button, crud: D, area: "Q&A 표 관리 칸", event: onclick,
-      front: { handler: "abdQnaAskDel(id) → abdDel('qna',id)", file: "admin-asis-board.js:abdQnaAskDel", logic: "확인창 한 번(답변도 함께 지워짐). AS-IS [행삭제] → [저장], 권한 없으면 '삭제 권한이 없습니다.'(목업은 권한 검사 없음)" }, backend: null, result: "줄 없어짐 · 토스트" }
+  - { id: btn-qna-del, label: "삭제 (상세 팝업 아래 왼쪽)", type: button, crud: D, area: "Q&A 상세 팝업 아래", event: onclick,
+      front: { handler: "abdQnaAskDel(id) → abdDel('qna',id)", file: "admin-asis-board.js:abdQnaAskDel", logic: "[2026.12.07] 줄마다 있던 [삭제] · 관리 칸을 뺌. 확인창 한 번(답변도 함께 지워짐). AS-IS [행삭제] → [저장], 권한 없으면 '삭제 권한이 없습니다.'(목업은 권한 검사 없음)" }, backend: null, result: "줄 없어짐 · 토스트" }
   - { id: btn-board-cancel, label: "취소 · ✕ (팝업 닫기)", type: button, crud: N, area: "등록/수정 · Q&A 상세 팝업", event: onclick,
-      front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "저장하지 않고 닫음" }, backend: null, result: "팝업 닫힘" }
+      front: { handler: "admCloseModal()", file: "admin-asis-board.js:admCloseModal(데코레이터)", logic: "바꾼 것이 없으면 그냥 닫음. 쓰던 내용이 있으면(입력값 · 첨부 · 답변 편집기를 열 때와 비교) '저장하지 않고 닫을까요?' 확인 — 바깥 클릭 · Esc 도 같음" }, backend: null, result: "팝업 닫힘 또는 닫기 확인" }
+  - { id: pop-board-close, label: "저장하지 않고 닫을까요? (닫기 확인)", type: popup, crud: N, area: "공지 등록/수정 · Q&A 상세 팝업 위", event: none,
+      front: { handler: "abdAskClose()", file: "admin-asis-board.js:abdAskClose", logic: "게시판 팝업 위에 겹쳐 뜸. '쓰던 내용이 저장되지 않고 사라집니다.' 바깥 클릭 · Esc = 계속 쓰기" }, backend: null, result: "확인 창" }
+  - { id: btn-board-close-keep, label: "계속 쓰기", type: button, crud: N, area: "닫기 확인 창", event: onclick,
+      front: { handler: "abdAskRemove()", file: "admin-asis-board.js:abdAskRemove", logic: "확인 창만 닫고 쓰던 팝업으로 돌아감" }, backend: null, result: "팝업 그대로" }
+  - { id: btn-board-close-discard, label: "저장 안 하고 닫기", type: button, crud: N, area: "닫기 확인 창", event: onclick,
+      front: { handler: "abdCloseDiscard()", file: "admin-asis-board.js:abdCloseDiscard", logic: "쓰던 내용을 버리고 팝업을 닫음" }, backend: null, result: "팝업 닫힘" }
 
 requirements:
   - { id: FR-BRD-01, text: "관리자는 공지사항을 구분 · 제목으로 조회하고, 공지사항ID · 구분 · 제목 · 메인팝업 · 조직 · 작성자 · 등록일 · 조회수를 볼 수 있어야 한다" }
@@ -104,5 +112,6 @@ requirements:
   - { id: FR-BRD-10, text: "Q&A 구분은 문의 유형(사용 방법 문의 · 데이터 확인 요청 · 오류 신고 · 권한 · 계정 요청 · 개선 요청 · 기타)이어야 하며, 관리자는 답변할 때 구분을 바꿀 수 있어야 한다" }
   - { id: FR-BRD-06, text: "관리자는 질문의 제목이나 상태를 눌러 질문 · 첨부 · 지금 답변을 보고, 공개여부 · 구분과 함께 답변을 등록 · 수정할 수 있어야 한다" }
   - { id: FR-BRD-07, text: "Q&A 상태는 답변예정 · 답변완료 두 가지여야 하며, 답변을 저장하면 답변완료가 되어야 한다" }
-  - { id: FR-BRD-08, text: "관리자는 공지 · 질문을 줄마다 [삭제]로 확인 후 지울 수 있어야 한다" }
+  - { id: FR-BRD-08, text: "관리자는 공지 수정 팝업 · Q&A 상세 팝업의 [삭제]로 확인 후 공지 · 질문을 지울 수 있어야 한다" }
+  - { id: FR-BRD-11, text: "공지 등록 · 수정이나 답변을 쓰다가 저장하지 않고 팝업을 닫으면(바깥 클릭 · Esc 포함) 닫을지 확인해야 한다" }
   - { id: FR-BRD-09, text: "목록은 15건씩 나눠 보여야 하며(10 · 15 · 20 · 50 · 100개씩 고를 수 있음), 쪽을 옮길 수 있어야 한다" }

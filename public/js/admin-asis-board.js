@@ -26,6 +26,12 @@
 //   · [2026.12.02] Q&A 구분: 서비스(수주 · 플랫폼 · 투자 · 인력추정 — 서비스 통일로 의미 없음) → 문의 유형(사용 방법 문의 · 데이터 확인 요청 · 오류 신고 · 권한 · 계정 요청 · 개선 요청 · 기타). 예전 값은 제목을 보고 옮김
 //   · [2026.12.02] Q&A 답변 입력을 서식 편집기로(메일 템플릿과 같은 Toast UI Editor — AS-IS 도 같은 편집기, 처음엔 보이는 그대로 편집 모드). 지금 답변도 서식대로 보임. 편집기를 못 불러오면 글 상자
 //   · 첨부파일: 폴더 [수정] → [상위추가] [하위추가] 트리에 바로 → [저장](한 번에 여러 개). 업로드는 폴더를 고른 뒤에만
+//  [2026.12.07] UX 점검 반영
+//   · 등록일이 '2026-11-…'로 잘리던 것(글자 14px 로 키운 뒤) → 날짜 칸 96 → 110px
+//   · 줄마다 [삭제] · 관리 칸 뺌 → 공지 수정 팝업 · Q&A 상세 팝업 아래 왼쪽 [삭제] (제목 칸이 76px 넓어짐, 빨간 버튼 15줄 반복 없어짐). 잘린 제목은 마우스를 올리면 전체 제목
+//   · 공지 등록 · 수정 / Q&A 답변 팝업: 쓰던 내용이 있으면 바깥 클릭 · Esc · ✕ · [취소] 때 '저장하지 않고 닫을까요?' (admCloseModal 데코레이터, 게시판 팝업에만)
+//   · 글자 대비 4.5:1 이상(흐린 회색 → #475569) · Q&A 문의 유형은 표 · 팝업 모두 같은 회색 태그(팝업은 빨간 배지였음), 표 태그 12px
+//   · 첨부파일: '상세조회' 칸 뺌 → 파일명을 누르면 상세. 폴더경로 칸 24 → 22%, 긴 파일명은 두 줄. 회색 [업로드]에 마우스를 올리면 왜 안 되는지 바로 옆에 말풍선
 //  확인 필요: 게시일의 쓰임 — AS-IS 프론트(관리자 · 사용자)는 저장만 하고 어디에도 안 씀. 서버(공지 기능은 its-biz-project-master 에 없음)도 확인 못 함
 // ════════════════════════════════════════════════════════════════
 
@@ -139,20 +145,19 @@ function abdNoticeHtml() {
   var tc = function (v) { return v === '긴급작업공지' ? 'red' : v === '작업공지' ? 'amber' : 'abd-blue'; };
   var body = p.part.length ? p.part.map(function (r) {
     return '<tr><td class="num adm-muted">' + r.id + '</td><td><span class="adm-pill ' + tc(r.type) + '">' + abdE(r.type) + '</span></td>'
-      + '<td><button class="abd-link" onclick="abdNoticeForm(' + r.id + ')" title="눌러서 수정">' + abdE(r.title) + '</button>' + ((r.files || []).length ? ' <span class="adm-muted" title="첨부 ' + r.files.length + '개">📎</span>' : '') + '</td>'
+      + '<td><button class="abd-link" onclick="abdNoticeForm(' + r.id + ')" title="' + abdE(r.title) + '">' + abdE(r.title) + '</button>' + ((r.files || []).length ? ' <span class="adm-muted" title="첨부 ' + r.files.length + '개">📎</span>' : '') + '</td>'
       + '<td style="text-align:center">' + (r.pop === 'Y' ? '<b class="abd-y">Y</b>' : '<span class="adm-muted">N</span>') + '</td>'
-      + '<td>' + abdE(r.org) + '</td><td>' + abdE(r.writer) + '</td><td class="adm-muted">' + abdE(r.date) + '</td><td class="num">' + aasMoney(r.views) + '</td>'
-      + '<td class="abd-act" style="text-align:center"><button class="adm-btn sm del" onclick="abdNoticeAskDel(' + r.id + ')">삭제</button></td></tr>';
-  }).join('') : aasEmpty(9);
+      + '<td>' + abdE(r.org) + '</td><td>' + abdE(r.writer) + '</td><td class="adm-muted">' + abdE(r.date) + '</td><td class="num">' + aasMoney(r.views) + '</td></tr>';
+  }).join('') : aasEmpty(8);
   var range = rows.length ? ' <span class="adm-muted">· ' + (p.start + 1) + '–' + (p.start + p.part.length) + '번째</span>' : '';
-  return aasSearchHtml('notice')
+  return '<div class="abd-wrap">' + aasSearchHtml('notice')
     + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건</span>' + range + '</span>'
     + (pop ? '<span class="abd-chip red" title="사용자가 로그인하면 메인 화면에 팝업으로 뜹니다">메인팝업 켜짐 ' + pop + '건</span>' : '')
     + '<span class="aas-sp"></span>' + abdSizeSel('notice') + '<button class="adm-btn pri" onclick="abdNoticeForm(null)">＋ 공지사항 등록</button></div>'
-    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:88px"><col style="width:108px"><col><col style="width:72px"><col style="width:132px"><col style="width:68px"><col style="width:96px"><col style="width:60px"><col style="width:76px"></colgroup>'
-    + '<thead><tr><th class="num">공지사항ID</th><th>구분</th><th>제목</th><th style="text-align:center">메인팝업</th><th>조직</th><th>작성자</th><th>등록일</th><th class="num">조회수</th><th style="text-align:center">관리</th></tr></thead><tbody>' + body + '</tbody></table>'
+    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:88px"><col style="width:108px"><col><col style="width:72px"><col style="width:132px"><col style="width:68px"><col style="width:110px"><col style="width:60px"></colgroup>'
+    + '<thead><tr><th class="num">공지사항ID</th><th>구분</th><th>제목</th><th style="text-align:center">메인팝업</th><th>조직</th><th>작성자</th><th>등록일</th><th class="num">조회수</th></tr></thead><tbody>' + body + '</tbody></table>'
     + abdPager('notice', ABD_PG.notice.page, p.last)
-    + '<div class="adm-note">※ 제목을 누르면 수정합니다. 메인팝업을 켠 공지는 사용자가 로그인하면 메인 화면에 팝업으로 뜹니다(여러 건이면 여러 개 — 제 해석).<br>※ 관리자가 열어 보는 것은 조회수에 넣지 않습니다. 게시일은 쓰는 사람이 정하는 날짜이며, 표의 등록일은 올린 날(자동)입니다.</div>';
+    + '<div class="adm-note">※ 제목을 누르면 수정 · 삭제합니다. 메인팝업을 켠 공지는 사용자가 로그인하면 메인 화면에 팝업으로 뜹니다(여러 건이면 여러 개 — 제 해석).<br>※ 관리자가 열어 보는 것은 조회수에 넣지 않습니다. 게시일은 쓰는 사람이 정하는 날짜이며, 표의 등록일은 올린 날(자동)입니다.</div></div>';
 }
 function abdNoticeForm(id) {
   var i = id == null ? -1 : abdIdx('notice', id), r = i >= 0 ? AAS.notice[i] : { type: '공지', pop: 'N', title: '', body: '', start: '', files: [] };
@@ -167,7 +172,8 @@ function abdNoticeForm(id) {
     + '<div class="adm-field full"><label>제목<span class="req">*</span></label><input id="abd-n-title" value="' + abdE(r.title) + '"></div>'
     + '<div class="adm-field full"><label>내용<span class="req">*</span></label><textarea id="abd-n-body" rows="9">' + abdE(r.body) + '</textarea></div>'
     + '<div class="adm-field full"><label>첨부파일</label><div id="abd-att">' + abdAttHtml() + '</div></div>'
-    + '</div><div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="abdNoticeSave(' + (i >= 0 ? r.id : 'null') + ')">' + (i >= 0 ? '수정' : '등록') + '</button></div></div>');
+    + '</div><div class="adm-modal-foot">' + (i >= 0 ? '<button class="adm-btn del abd-foot-del" onclick="abdNoticeAskDel(' + r.id + ')">삭제</button>' : '') + '<button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="abdNoticeSave(' + (i >= 0 ? r.id : 'null') + ')">' + (i >= 0 ? '수정' : '등록') + '</button></div></div>');
+  ABD_SNAP = abdFormNow();
 }
 function abdAttHtml() {
   return '<div class="abd-att">' + ABD_ATT.map(function (f, n) { return '<span class="abd-att-i">📎 ' + abdE(f.name) + ' <em>' + aasSize(f.size) + '</em><button onclick="abdAttDel(' + n + ')" title="첨부에서 없앰">✕</button></span>'; }).join('')
@@ -190,13 +196,13 @@ function abdNoticeSave(id) {
     var r = AAS.notice[abdIdx('notice', id)];   // 작성자 · 조직 · 등록일은 처음 그대로(AS-IS 는 고친 사람으로 바뀜)
     r.type = type; r.title = title; r.body = body; r.pop = pop; r.start = start; r.files = ABD_ATT; r.modBy = ABD_ME.name; r.modAt = abdNow();
   }
-  ABD_ATT = null; aasPersist(); admCloseModal(); asiteRender(); admToast('저장했습니다.');
+  ABD_ATT = null; ABD_SNAP = null; aasPersist(); admCloseModal(); asiteRender(); admToast('저장했습니다.');
 }
 function abdNoticeAskDel(id) {
   var r = AAS.notice[abdIdx('notice', id)]; if (!r) return;
   aasConfirm('삭제 확인', '<b>' + abdE(r.title) + '</b> 공지를 삭제하시겠습니까?' + (r.pop === 'Y' ? '<br><b style="color:#c40025">메인팝업이 켜진 공지입니다.</b>' : '') + '<br><span class="adm-muted">삭제 후에는 되돌릴 수 없습니다.</span>', '삭제', 'abdDel(\'notice\',' + id + ')');
 }
-function abdDel(key, id) { var i = abdIdx(key, id); if (i >= 0) AAS[key].splice(i, 1); aasPersist(); admCloseModal(); asiteRender(); admToast('삭제했습니다.'); }
+function abdDel(key, id) { ABD_SNAP = null; var i = abdIdx(key, id); if (i >= 0) AAS[key].splice(i, 1); aasPersist(); admCloseModal(); asiteRender(); admToast('삭제했습니다.'); }
 
 // ════ Q&A ════
 function abdQnaWait() { aasDraft.qna = { state: '답변예정' }; aasSearch('qna'); }
@@ -207,23 +213,23 @@ function abdQnaHtml() {
     var st = r.state === '답변예정' ? '<button class="adm-btn sm pri abd-ans" onclick="abdQnaOpen(' + r.id + ')">답변등록</button>'
       : '<button class="adm-pill green aas-pillbtn" onclick="abdQnaOpen(' + r.id + ')" title="눌러서 상세 · 답변 수정">답변완료</button>';
     return '<tr><td class="num adm-muted">' + r.id + '</td><td><span class="adm-tag">' + abdE(r.type) + '</span></td>'
-      + '<td><button class="abd-link" onclick="abdQnaOpen(' + r.id + ')">' + abdE(r.title) + '</button>' + ((r.files || []).length ? ' <span class="adm-muted">📎</span>' : '') + '</td>'
+      + '<td><button class="abd-link" onclick="abdQnaOpen(' + r.id + ')" title="' + abdE(r.title) + '">' + abdE(r.title) + '</button>' + ((r.files || []).length ? ' <span class="adm-muted">📎</span>' : '') + '</td>'
       + '<td>' + abdE(r.org) + '</td><td>' + abdE(r.writer) + '</td><td class="adm-muted">' + abdE(r.date) + '</td><td class="num">' + aasMoney(r.views) + '</td>'
-      + '<td class="abd-act" style="text-align:center">' + st + '</td><td class="abd-act" style="text-align:center"><button class="adm-btn sm del" onclick="abdQnaAskDel(' + r.id + ')">삭제</button></td></tr>';
-  }).join('') : aasEmpty(9);
+      + '<td class="abd-act" style="text-align:center">' + st + '</td></tr>';
+  }).join('') : aasEmpty(8);
   var range = rows.length ? ' <span class="adm-muted">· ' + (p.start + 1) + '–' + (p.start + p.part.length) + '번째</span>' : '';
-  return aasSearchHtml('qna')
+  return '<div class="abd-wrap">' + aasSearchHtml('qna')
     + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + all.length + '건</span>' + range + '</span>'
     + (wait ? '<button class="abd-chip red abd-chipbtn" onclick="abdQnaWait()" title="답변예정인 질문만 보기">답변 안 한 질문 ' + wait + '건</button>' : '')
     + '<span class="aas-sp"></span>' + abdSizeSel('qna') + '</div>'
-    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:72px"><col style="width:128px"><col><col style="width:132px"><col style="width:68px"><col style="width:96px"><col style="width:60px"><col style="width:104px"><col style="width:76px"></colgroup>'
-    + '<thead><tr><th class="num">QNA ID</th><th>구분</th><th>제목</th><th>조직</th><th>작성자</th><th>등록일</th><th class="num">조회수</th><th style="text-align:center">Q&A상태</th><th style="text-align:center">관리</th></tr></thead><tbody>' + body + '</tbody></table>'
+    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:72px"><col style="width:128px"><col><col style="width:132px"><col style="width:68px"><col style="width:110px"><col style="width:60px"><col style="width:104px"></colgroup>'
+    + '<thead><tr><th class="num">QNA ID</th><th>구분</th><th>제목</th><th>조직</th><th>작성자</th><th>등록일</th><th class="num">조회수</th><th style="text-align:center">Q&A상태</th></tr></thead><tbody>' + body + '</tbody></table>'
     + abdPager('qna', ABD_PG.qna.page, p.last)
-    + '<div class="adm-note">※ 질문은 사용자가 Q&A 화면에서 올립니다. 제목이나 상태를 누르면 질문 · 답변을 보고 답변을 등록 · 수정합니다. 상태는 답변예정([답변등록]) · 답변완료 두 가지이며, 답변을 저장하면 답변완료가 됩니다.<br>※ 관리자가 열어 보는 것은 조회수에 넣지 않습니다.</div>';
+    + '<div class="adm-note">※ 질문은 사용자가 Q&A 화면에서 올립니다. 제목이나 상태를 누르면 질문 · 답변을 보고 답변을 등록 · 수정하거나 질문을 삭제합니다. 상태는 답변예정([답변등록]) · 답변완료 두 가지이며, 답변을 저장하면 답변완료가 됩니다.<br>※ 관리자가 열어 보는 것은 조회수에 넣지 않습니다.</div></div>';
 }
 function abdQnaOpen(id) {
   var r = AAS.qna[abdIdx('qna', id)]; if (!r) return;
-  var q = '<div class="abd-qa"><div class="abd-qa-h"><span class="adm-pill red">' + abdE(r.type) + '</span><b class="abd-sym">Q</b><b>' + abdE(r.title) + '</b><span class="aas-sp"></span><span class="adm-muted">' + abdE(r.org) + ' · ' + abdE(r.writer) + ' · ' + abdE(r.at || r.date) + '</span></div>'
+  var q = '<div class="abd-qa"><div class="abd-qa-h"><span class="adm-tag">' + abdE(r.type) + '</span><b class="abd-sym">Q</b><b>' + abdE(r.title) + '</b><span class="aas-sp"></span><span class="adm-muted">' + abdE(r.org) + ' · ' + abdE(r.writer) + ' · ' + abdE(r.at || r.date) + '</span></div>'
     + '<div class="abd-qa-b">' + abdE(r.q) + '</div>' + abdFiles(r.files) + '</div>';
   var a = r.a ? '<div class="abd-qa ans"><div class="abd-qa-h"><b class="abd-sym a">A</b><b>답변</b>' + (r.open === false ? '<span class="adm-pill gray">비공개</span>' : '') + '<span class="aas-sp"></span><span class="adm-muted">' + abdE(r.aOrg || '') + ' · ' + abdE(r.aBy || '') + ' · ' + abdE(r.aAt || '') + '</span></div><div class="abd-qa-b abd-md" data-md="' + abdE(r.a) + '">' + abdE(r.a) + '</div></div>' : '';
   var form = '<div class="abd-qa inp"><div class="abd-qa-h abd-qa-opts"><b class="abd-sym a">A</b><b>' + (r.a ? '답변 수정' : '답변') + '</b>'
@@ -234,7 +240,8 @@ function abdQnaOpen(id) {
   var has = !!r.a;
   admModal('<div class="adm-modal wide abd-modal"><div class="adm-modal-head"><b>Q&A 상세 · 답변</b><span class="adm-muted abd-qid">QNA ID ' + r.id + ' · 조회수 ' + aasMoney(r.views) + '</span><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="abd-qa-wrap">' + q + a + form + '</div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="abdQnaSave(' + r.id + ')">' + (has ? '수정' : '등록') + '</button></div></div>');
+    + '<div class="adm-modal-foot"><button class="adm-btn del abd-foot-del" onclick="abdQnaAskDel(' + r.id + ')">삭제</button><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="abdQnaSave(' + r.id + ')">' + (has ? '수정' : '등록') + '</button></div></div>');
+  ABD_SNAP = abdFormNow();
   abdQnaEditor();
 }
 // 서식 편집기 — 메일 템플릿(admin-asis-mail.js amsTuiLoad)과 같은 Toast UI Editor 를 불러와 붙임
@@ -246,9 +253,11 @@ function abdQnaEditor() {
     var ta = document.getElementById('abd-q-body'), val = ta ? ta.value : '', ok = typeof AMS_TUI_STATE !== 'undefined' && AMS_TUI_STATE === 'ok' && window.toastui && window.toastui.Editor;
     var ld = host.querySelector('.abd-ed-load');
     if (!ok) { if (ld) ld.textContent = '서식 편집기를 불러오지 못해(인터넷 연결 확인) 글 상자로 입력합니다.'; return; }
+    var wasDirty = ABD_SNAP != null && abdFormNow() !== ABD_SNAP;   // 편집기가 뜨기 전에 글 상자에 쓴 것이 있으면 기준을 그대로 둠
     host.innerHTML = ''; ABD_ED_HOST = host;
     ABD_ED = new window.toastui.Editor({ el: host, height: '280px', initialEditType: 'wysiwyg', previewStyle: 'vertical', initialValue: val, language: 'ko-KR', usageStatistics: false, hideModeSwitch: false, placeholder: '답변 내용',
       toolbarItems: [['heading', 'bold', 'italic', 'strike'], ['hr', 'quote'], ['ul', 'ol', 'task', 'indent', 'outdent'], ['table', 'image', 'link'], ['code', 'codeblock']] });
+    if (!wasDirty && ABD_SNAP != null) ABD_SNAP = abdFormNow();   // 편집기가 바꿔 쓴 글을 기준으로
     Array.prototype.forEach.call(document.querySelectorAll('.abd-md'), function (el) {   // 지금 답변 — 서식대로
       var md = el.getAttribute('data-md') || ''; el.innerHTML = ''; el.classList.add('abd-md-on');
       if (window.toastui.Editor.factory) window.toastui.Editor.factory({ el: el, viewer: true, initialValue: md, usageStatistics: false });
@@ -266,7 +275,7 @@ function abdQnaSave(id) {
   if (!body) { admToast('내용을 입력해 주세요.'); if (ABD_ED && ABD_ED_HOST && document.body.contains(ABD_ED_HOST)) ABD_ED.focus(); else { var ta = document.getElementById('abd-q-body'); if (ta) ta.focus(); } return; }
   r.state = '답변완료'; r.type = document.getElementById('abd-q-type').value; r.open = document.getElementById('abd-q-open').checked;
   r.a = body; r.aBy = ABD_ME.name; r.aOrg = ABD_ME.org; r.aAt = abdNow();
-  aasPersist(); admCloseModal(); asiteRender(); admToast('저장했습니다.');
+  ABD_SNAP = null; aasPersist(); admCloseModal(); asiteRender(); admToast('저장했습니다.');
 }
 function abdQnaAskDel(id) {
   var r = AAS.qna[abdIdx('qna', id)]; if (!r) return;
@@ -306,21 +315,21 @@ function abdFileHtml() {
     return ABD_FD == null || x.r.folder === ABD_FD;                   // 폴더를 고르면 그 폴더 파일만(AS-IS)
   });
   var body = rows.length ? rows.map(function (x, n) {
-    return '<tr><td class="num adm-muted">' + (n + 1) + '</td><td class="adm-code">' + abdE(abdFdPath(x.r.folder)) + '</td><td><b>' + abdE(x.r.name) + '</b></td>'
-      + '<td style="text-align:center"><button class="adm-btn sm" onclick="aasFileDetail(' + x.i + ')">상세조회</button></td><td class="adm-muted">' + abdE(String(x.r.date).slice(0, 10)) + '</td>'
+    return '<tr><td class="num adm-muted">' + (n + 1) + '</td><td class="adm-code">' + abdE(abdFdPath(x.r.folder)) + '</td><td class="abd-fname"><button class="abd-link abd-flink" onclick="aasFileDetail(' + x.i + ')" title="눌러서 상세조회">' + abdE(x.r.name) + '</button></td>'
+      + '<td class="adm-muted">' + abdE(String(x.r.date).slice(0, 10)) + '</td>'
       + '<td style="text-align:center"><button class="adm-btn sm ghost" onclick="aasFileDown(' + x.i + ')">⬇ 다운로드</button></td></tr>';
-  }).join('') : aasEmpty(6, w ? '파일명에 맞는 파일이 없습니다.' : ABD_FD != null ? '이 폴더에 파일이 없습니다.' : '조회된 데이터가 없습니다.');
+  }).join('') : aasEmpty(5, w ? '파일명에 맞는 파일이 없습니다.' : ABD_FD != null ? '이 폴더에 파일이 없습니다.' : '조회된 데이터가 없습니다.');
   var title = w ? '전체 폴더에서 \'' + abdE(q.name.trim()) + '\' 검색' : ABD_FD == null ? '전체 폴더' : abdE(abdFdPath(ABD_FD));
-  var up = ABD_FD != null && !w ? '<button class="adm-btn pri" onclick="abdUpload()">⬆ 업로드</button>' : '<button class="adm-btn pri" disabled title="왼쪽에서 올릴 폴더를 먼저 고르세요">⬆ 업로드</button>';
+  var up = ABD_FD != null && !w ? '<button class="adm-btn pri" onclick="abdUpload()">⬆ 업로드</button>' : '<span class="abd-tip" data-tip="' + (ABD_FD == null ? '왼쪽에서 올릴 폴더를 먼저 고르세요' : '파일명 검색 중에는 올릴 수 없습니다 — [초기화]를 누르세요') + '"><button class="adm-btn pri" disabled>⬆ 업로드</button></span>';
   var d = aasDraft.file || {};
-  return '<div class="aas-searchbox"><div class="aas-sf"><label>파일명</label><input class="adm-search abd-fq" placeholder="전체 폴더를 대상으로 검색됩니다." value="' + abdE(d.name || '') + '" oninput="aasSetDraft(\'file\',\'name\',this.value)" onkeydown="if(event.key===\'Enter\')abdFileSearch()"></div>'
+  return '<div class="abd-wrap"><div class="aas-searchbox"><div class="aas-sf"><label>파일명</label><input class="adm-search abd-fq" placeholder="전체 폴더를 대상으로 검색됩니다." value="' + abdE(d.name || '') + '" oninput="aasSetDraft(\'file\',\'name\',this.value)" onkeydown="if(event.key===\'Enter\')abdFileSearch()"></div>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="aasReset(\'file\')">초기화</button><button class="adm-btn pri" onclick="abdFileSearch()">조회</button></div></div>'
     + '<div class="aas-split"><div class="aas-side abd-side"><div class="aas-side-h">폴더' + (ed ? ' <span class="abd-chip">수정 중</span>' : '') + '</div>' + side + sideBtns + '</div>'
     + '<div class="aas-main"><div class="adm-toolbar aas-bar"><span class="abd-ftitle"><b>파일 목록</b> <span class="adm-code">' + title + '</span> <span class="adm-muted">' + rows.length + '건</span></span><span class="aas-sp"></span>' + up + '</div>'
-    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:56px"><col style="width:24%"><col><col style="width:96px"><col style="width:104px"><col style="width:112px"></colgroup>'
-    + '<thead><tr><th class="num">No.</th><th>폴더경로</th><th>파일명</th><th style="text-align:center">상세조회</th><th>등록일</th><th style="text-align:center">다운로드</th></tr></thead><tbody>' + body + '</tbody></table></div></div>'
-    + '<div class="adm-note">※ 공지 · Q&A · 결재 첨부 등 시스템에 올라온 파일을 폴더별로 봅니다. 폴더를 고르면 그 폴더의 파일만 나오고, 파일명 검색은 전체 폴더에서 찾습니다.<br>'
-    + '※ 파일은 여기서 지우지 않습니다(원래 글의 첨부가 깨질 수 있음). 폴더는 [수정]에서 추가만 되고, 이름의 공백은 지우고 저장됩니다.</div>';
+    + '<table class="adm-table aas-table abd-table"><colgroup><col style="width:56px"><col style="width:22%"><col><col style="width:110px"><col style="width:112px"></colgroup>'
+    + '<thead><tr><th class="num">No.</th><th>폴더경로</th><th>파일명</th><th>등록일</th><th style="text-align:center">다운로드</th></tr></thead><tbody>' + body + '</tbody></table></div></div>'
+    + '<div class="adm-note">※ 공지 · Q&A · 결재 첨부 등 시스템에 올라온 파일을 폴더별로 봅니다. 파일명 검색은 전체 폴더에서 찾고, 파일명을 누르면 상세가 열립니다.<br>'
+    + '※ 파일은 여기서 지우지 않습니다(원래 글의 첨부가 깨질 수 있음). 폴더는 [수정]에서 추가만 되고, 이름의 공백은 지우고 저장됩니다.</div></div>';
 }
 // 폴더 추가(수정 모드)
 function abdFdEdit() { ABD_FED = { add: [], err: {} }; asiteRender(); }
@@ -361,6 +370,34 @@ function abdUploadSave() {
   aasPersist(); admCloseModal(); asiteRender(); admToast('저장했습니다. (' + fs.length + '개 — 목업: 이름 · 크기만 기록)');
 }
 
+// ── [2026.12.07] 쓰던 내용이 있는 게시판 팝업을 닫을 때 확인 — admCloseModal 데코레이터(바깥 클릭 · Esc · ✕ · [취소] 모두 이 함수를 부름) ──
+var ABD_SNAP = null;   // 팝업을 열 때의 입력값(null = 확인 안 함)
+function abdFormNow() {
+  if (!document.querySelector('.abd-modal')) return null;
+  var v = ['abd-n-type', 'abd-n-start', 'abd-n-pop', 'abd-n-title', 'abd-n-body', 'abd-q-open', 'abd-q-type'].map(function (id) { var el = document.getElementById(id); return !el ? '' : el.type === 'checkbox' ? el.checked : el.value; });
+  v.push(ABD_ATT ? JSON.stringify(ABD_ATT) : '');
+  if (document.getElementById('abd-q-editor')) v.push(abdQnaBody());
+  return JSON.stringify(v);
+}
+function abdAskRemove() { var a = document.getElementById('abd-ask'); if (a) a.remove(); }
+function abdAskClose() {
+  if (document.getElementById('abd-ask')) return;
+  var a = document.createElement('div'); a.id = 'abd-ask'; a.className = 'adm-modal-ov abd-ask-ov';
+  a.innerHTML = '<div class="adm-modal" style="width:400px"><div class="adm-modal-head"><b>저장하지 않고 닫을까요?</b></div>'
+    + '<div class="aas-confirm">쓰던 내용이 저장되지 않고 사라집니다.</div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="abdAskRemove()">계속 쓰기</button><button class="adm-btn del" onclick="abdCloseDiscard()">저장 안 하고 닫기</button></div></div>';
+  a.onclick = function (e) { if (e.target === a) abdAskRemove(); };
+  document.body.appendChild(a);
+}
+function abdCloseDiscard() { ABD_SNAP = null; ABD_ATT = null; abdAskRemove(); admCloseModal(); }
+var abdCloseModalBefore = admCloseModal;
+admCloseModal = function () {
+  if (document.getElementById('abd-ask')) { abdAskRemove(); return; }   // 확인 창이 떠 있을 때 Esc = 계속 쓰기
+  if (ABD_SNAP != null && document.querySelector('.abd-modal') && abdFormNow() !== ABD_SNAP) { abdAskClose(); return; }
+  ABD_SNAP = null;
+  return abdCloseModalBefore.apply(this, arguments);
+};
+
 // ── 등록 ──
 (function abdRegister() {
   if (typeof aasStdHtml === 'function') {
@@ -400,6 +437,11 @@ function abdUploadSave() {
     + '.abd-side{flex:0 0 230px}.abd-fd-new{padding:3px 4px}.abd-fd-new input{width:calc(100% - 26px)}.abd-fd-new.lv2{padding-left:18px}.abd-fd-new.lv3{padding-left:32px}.abd-fd-new.lv4{padding-left:46px}'
     + '.abd-x{border:0;background:none;color:#94a3b8;cursor:pointer;width:22px}.abd-x:hover{color:#dc2626}.abd-fd-btns{flex-wrap:wrap}'
     + '.abd-ftitle{font-size:13.5px;display:inline-flex;align-items:center;gap:8px}.aas-sf .adm-search.abd-fq{width:320px;max-width:320px}'
+    + '.abd-wrap .adm-muted,.abd-wrap .adm-note,.abd-modal .adm-muted{color:#475569}.abd-wrap .adm-tag,.abd-modal .adm-tag{font-size:12px}'
+    + '.abd-att-i em,.abd-att-i button,.abd-x{color:#475569}.abd-foot-del{margin-right:auto}.abd-ask-ov{z-index:400}'
+    + '.abd-table td.abd-fname{white-space:normal}.abd-flink{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4}'
+    + '.abd-tip{position:relative;display:inline-flex}.abd-tip button:disabled{pointer-events:none}'
+    + '.abd-tip:hover::after{content:attr(data-tip);position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);white-space:nowrap;background:#1e293b;color:#fff;font-size:13px;font-weight:600;padding:6px 10px;border-radius:6px;z-index:20;pointer-events:none}'
     + '.aco-in{padding:5px 8px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:13px;box-sizing:border-box;font-family:inherit}.aco-in.apr-bad{border-color:#dc2626}.apr-err{color:#dc2626;font-size:11.5px;font-weight:700;margin-top:3px}';
   document.head.appendChild(st);
 })();

@@ -3,6 +3,8 @@
 # [2026.11.27 남주] AS-IS 관리자(base-front) 화면을 옮긴 메뉴. 공통 코드는 public/js/admin-asis.js
 # [2026.12.02 남주] AS-IS 칸 · 동작 맞춤(폴더 = 그 폴더 파일만, 파일 삭제 없음) · 버그 고침 · 폴더 추가는 [수정]에서 (public/js/admin-asis-board.js)
 
+# [2026.12.07 남주] UX 점검 반영 — '상세조회' 칸 뺌 → 파일명을 누르면 상세(결정) · 폴더경로 칸 24 → 22%, 긴 파일명 두 줄 · 회색 [업로드]에 마우스를 올리면 이유 말풍선 · 글자 대비. 표 아래 ※ 안내는 그대로 둠(결정)
+
 screen:
   id: s-admin-file
   name: 첨부파일 관리
@@ -47,21 +49,21 @@ elements:
       front: { handler: "abdFdName(id,값)", file: "admin-asis-board.js:abdFdName", logic: "새 폴더만. 기존 폴더 이름은 고칠 수 없음" }, backend: null, result: "저장 전 변경" }
   - { id: btn-folder-save, label: "저장 · 취소 (폴더 수정 모드)", type: button, crud: C, area: "왼쪽 아래", event: onclick,
       front: { handler: "abdFdSave() · abdFdCancel()", file: "admin-asis-board.js:abdFdSave", logic: "공백을 지우고 저장. 비었으면 '폴더명을 넣어 주세요.', 같은 위치에 같은 이름이면 막음. '저장했습니다. (폴더 N개)'. 추가할 게 없으면 '변경사항이 없습니다.'" }, backend: null, result: "폴더 추가 · 토스트" }
-  - { id: grid-file, label: "파일 목록 (No. · 폴더경로 · 파일명 · 상세조회 · 등록일 · 다운로드)", type: grid, crud: R, area: "오른쪽", event: none,
-      front: { handler: "abdFileHtml", file: "admin-asis-board.js:abdFileHtml", logic: "AS-IS 와 같은 칸. 위에 '파일 목록 · 폴더 경로(또는 검색) · N건'" }, backend: null, result: "파일 목록" }
-  - { id: btn-file-detail, label: "상세조회", type: button, crud: R, area: "파일 목록", event: onclick,
-      front: { handler: "aasFileDetail(순번)", file: "admin-asis.js:aasFileDetail", logic: "파일명 · 실제파일명 · 파일크기 · 확장자 · 폴더경로 · 업로드일자 · 다운로드URL" }, backend: null, result: "상세 팝업" }
+  - { id: grid-file, label: "파일 목록 (No. · 폴더경로 · 파일명 · 등록일 · 다운로드)", type: grid, crud: R, area: "오른쪽", event: none,
+      front: { handler: "abdFileHtml", file: "admin-asis-board.js:abdFileHtml", logic: "AS-IS 칸에서 '상세조회' 칸만 뺌(파일명을 누르면 상세). 긴 파일명은 두 줄. 위에 '파일 목록 · 폴더 경로(또는 검색) · N건'" }, backend: null, result: "파일 목록" }
+  - { id: btn-file-detail, label: "파일명 (눌러서 상세조회)", type: link, crud: R, area: "파일 목록 파일명 칸", event: onclick,
+      front: { handler: "aasFileDetail(순번)", file: "admin-asis.js:aasFileDetail", logic: "[2026.12.07] 따로 있던 [상세조회] 칸 대신 파일명을 누름. 파일명 · 실제파일명 · 파일크기 · 확장자 · 폴더경로 · 업로드일자 · 다운로드URL" }, backend: null, result: "상세 팝업" }
   - { id: btn-file-down, label: "다운로드", type: button, crud: R, area: "파일 목록", event: onclick,
       front: { handler: "aasFileDown(순번)", file: "admin-asis.js:aasFileDown", logic: "목업 스텁, 동작 없음 — 토스트만" }, backend: null, result: "토스트" }
   - { id: btn-file-upload, label: "업로드 (팝업 열기)", type: button, crud: N, area: "파일 목록 오른쪽 위", event: onclick,
-      front: { handler: "abdUpload()", file: "admin-asis-board.js:abdUpload", logic: "폴더를 고른 뒤에만 눌림(전체 · 검색 중에는 꺼짐 + '올릴 폴더를 먼저 고르세요')" }, backend: null, result: "업로드 팝업" }
+      front: { handler: "abdUpload()", file: "admin-asis-board.js:abdUpload", logic: "폴더를 고른 뒤에만 눌림. 전체 · 검색 중에는 회색으로 꺼지고, 마우스를 올리면 버튼 바로 왼쪽에 이유 말풍선('왼쪽에서 올릴 폴더를 먼저 고르세요' / '파일명 검색 중에는 올릴 수 없습니다 — [초기화]를 누르세요')" }, backend: null, result: "업로드 팝업" }
   - { id: btn-file-upload-save, label: "업로드 (팝업 안, 여러 개)", type: button, crud: C, area: "업로드 팝업", event: onclick,
       front: { handler: "abdUploadSave()", file: "admin-asis-board.js:abdUploadSave", logic: "파일이 없으면 '업로드할 파일을 선택해 주세요.', 같은 폴더에 같은 이름이 있으면 막고 이름을 보여 줌. 목업은 이름 · 크기만 기록. '저장했습니다. (N개)'" }, backend: null, result: "목록에 추가 · 토스트" }
 
 requirements:
   - { id: FR-FILE-01, text: "관리자는 왼쪽 폴더를 골라 그 폴더의 파일(폴더경로 · 파일명 · 등록일)을 볼 수 있어야 하며, 전체를 고르면 모든 파일을 볼 수 있어야 한다" }
   - { id: FR-FILE-02, text: "관리자는 파일명으로 전체 폴더에서 파일을 찾을 수 있어야 한다" }
-  - { id: FR-FILE-03, text: "관리자는 파일의 상세(실제파일명 · 크기 · 확장자 · 업로드일자 · 다운로드URL)를 보고 내려받을 수 있어야 한다" }
+  - { id: FR-FILE-03, text: "관리자는 파일명을 눌러 파일의 상세(실제파일명 · 크기 · 확장자 · 업로드일자 · 다운로드URL)를 보고 내려받을 수 있어야 한다" }
   - { id: FR-FILE-04, text: "관리자는 폴더를 고른 뒤에만 그 폴더에 파일(여러 개)을 올릴 수 있어야 하며, 같은 폴더에 같은 이름의 파일은 올라가지 않아야 한다" }
   - { id: FR-FILE-05, text: "관리자는 [수정]에서 상위 · 하위 폴더를 여러 개 추가하고 [저장]할 수 있어야 하며, 폴더명의 공백은 지워져야 하고 같은 위치에 같은 이름은 막혀야 한다" }
   - { id: FR-FILE-06, text: "이 화면에서는 파일을 지우거나 기존 폴더 이름을 바꿀 수 없어야 한다" }
