@@ -294,6 +294,7 @@ function ausDel(emp) {
     + '.aus-row:hover .aus-name{text-decoration-color:#1d4ed8}.aus-row:hover .aus-name::after{content:" ›";font-weight:700}'
     // [2026.12.07 UX 점검] 글자 진하게 · 크게(대비 4.5:1 이상) — 공유 .adm-muted · .adm-code · .adm-note 는 고치지 않고 .aus-wrap 안에서만
     + '.aus-wrap .aas-table td.adm-code{font-size:13px;color:#334155}.aus-wrap .aas-table td.adm-muted{color:#475569}.aus-wrap .aus-tcnt{color:#475569;font-size:12.5px}'
+    + '.aus-wrap .aas-table.aas-nowrap th,.aus-wrap .aas-table.aas-nowrap td{padding-left:6px;padding-right:6px}'
     + '.aus-wrap .aus-cnt{color:#334155;font-size:13.5px}.aus-wrap .adm-note{color:#475569}.aus-wrap .abd-size select{margin-left:8px}'
     // 비활성 줄: 줄 전체를 흐리게 하지 않음(읽을 수 있게) — 이름 옆 '비활성' 표시 + 옅은 바탕만
     + '.aus-offrow td{background:#fafafa}'

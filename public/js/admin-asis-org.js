@@ -306,6 +306,7 @@ function aogOvRender() {
     + '.aog-ov{width:1000px;max-width:96vw}.aog-ov-top{display:flex;align-items:center;gap:6px;padding:12px 20px 0}.aog-ov-top .adm-search{width:280px}'
     // [2026.12.07 UX 점검] 표 글자 진하게 · 코드 13px — 공유 .adm-muted · .adm-code · .adm-note 는 고치지 않고 .aog-wrap 안에서만
     + '.aog-wrap .asg-table td.adm-code{font-size:13px;color:#334155}.aog-wrap .asg-table td.adm-muted,.aog-wrap .aas-cnt .adm-muted,.aog-wrap .asg-chk .adm-muted{color:#475569}.aog-wrap .asg-table td.adm-muted{font-size:12.5px}'
+    + '.asite-content .aog-wrap .asg-table th,.asite-content .aog-wrap .asg-table td{padding-left:8px;padding-right:8px}'
     + '.aog-wrap .adm-note{color:#475569}.aog-wrap .adm-note b{color:#1e293b}.aog-wrap .aorg-dim td{color:#94a3b8}'
     // [＋ 하위 등록] = 맨 오른쪽, 가벼운 글자 버튼(줄마다 굵은 버튼이 늘어서지 않게)
     + '.aog-kid-c{text-align:right!important;white-space:nowrap}.aog-kid{border:0;background:none;font-family:inherit;font-size:12.5px;font-weight:600;color:#1d4ed8;padding:2px 4px;border-radius:6px;cursor:pointer}.aog-wrap .asg-table td.aog-kid-c{padding-left:2px;padding-right:4px}'
