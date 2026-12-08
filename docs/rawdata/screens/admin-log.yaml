@@ -3,6 +3,8 @@
 # [2026.12.02 남주] 기간 조회 · 페이지 나누기 · 최근 것부터 · 조건에 맞는 CSV (public/js/admin-asis-ops.js)
 # [2026.12.02 남주] 사용자가 어느 화면에서 무엇을 했는지(백엔드 요청 로그처럼)로 다시 만듦 — 화면 · 동작 칸, 줄 누르면 요청 주소 · 처리 시간 · 오류 메시지
 
+# [2026.12.08 남주] UX 점검 — 결과 칸 성공은 글자만 · 실패만 빨간 배지, '실패 N건' 누르면 실패만, ‹ 이전 · 오늘 · 다음 ›(오늘 뒤는 막음), 표 제목 줄 고정, 표 아래 ※ 안내 뺌
+
 screen:
   id: s-admin-log
   name: 로그 · 이력
@@ -26,16 +28,18 @@ screen:
 elements:
   - { id: sch-log, label: "조회 조건 (기간* 시작~종료 · 화면 · 동작 · 결과 · 검색어(사용자 · 사번 · 대상 · IP)) · 조회 · 초기화", type: input, crud: R, area: "로그 · 이력 위", event: onclick,
       front: { handler: "aopLSet(칸,값) · aopLSearch() · aopLReset()", file: "admin-asis-ops.js:aopLSearch", logic: "기본 오늘 하루. 화면 = 로그인 · 로그아웃 · 메뉴 화면들, 동작 = 접속 · 조회 · 등록 · 수정 · 삭제 · 다운로드 · 로그인 · 로그아웃. 비면 '기간을 선택해 주세요.', 시작 > 종료면 '시작일이 종료일보다 뒤입니다.', 31일 넘으면 '최대 조회기간은 1개월 이내입니다.'. [조회] 또는 Enter 로 적용, 1쪽부터" }, backend: null, result: "로그 목록" }
-  - { id: btn-log-nav, label: "‹ · 오늘 · › (기간 옮기기)", type: button, crud: R, area: "표 위 왼쪽", event: onclick,
-      front: { handler: "aopLDay(-1|0|1)", file: "admin-asis-ops.js:aopLDay", logic: "오늘 = 오늘 하루. ‹ › = 지금 기간 길이만큼 앞 · 뒤. 바로 조회" }, backend: null, result: "그 기간 목록" }
-  - { id: txt-log-sum, label: "검색결과 N건 · 기간 · 실패 N건", type: text, crud: R, area: "표 위", event: none,
-      front: { handler: "aopLogHtml", file: "admin-asis-ops.js:aopLogHtml", logic: "하루면 날짜(요일) · 오늘 표시. 실패가 있으면 빨간 글씨" }, backend: null, result: "건수" }
+  - { id: btn-log-nav, label: "‹ 이전 · 오늘 · 다음 › (기간 옮기기)", type: button, crud: R, area: "표 위 왼쪽", event: onclick,
+      front: { handler: "aopLDay(-1|0|1)", file: "admin-asis-ops.js:aopLDay", logic: "오늘 = 오늘 하루. 이전 · 다음 = 지금 기간 길이만큼 앞 · 뒤(마우스를 올리면 '전날' · '앞 7일'처럼). 기간 끝이 오늘이면 [다음]은 회색(오늘 뒤는 기록이 없음). 바로 조회" }, backend: null, result: "그 기간 목록" }
+  - { id: txt-log-sum, label: "검색결과 N건 · 기간", type: text, crud: R, area: "표 위", event: none,
+      front: { handler: "aopLogHtml", file: "admin-asis-ops.js:aopLogHtml", logic: "하루면 날짜(요일) · 오늘 표시" }, backend: null, result: "건수" }
+  - { id: btn-log-fail, label: "실패 N건 (실패만 보기)", type: button, crud: R, area: "표 위 건수 옆", event: onclick,
+      front: { handler: "aopLFail()", file: "admin-asis-ops.js:aopLFail", logic: "조회 결과에 실패가 있을 때만 빨간 버튼으로 보임. 누르면 결과 조건을 '실패'로 바꿔 바로 조회(조건 칸에도 '실패'가 보임). 이미 실패만 보고 있으면 안 보임" }, backend: null, result: "실패 로그만" }
   - { id: sel-log-size, label: "N개씩 보기 (20 · 50 · 100)", type: select, crud: R, area: "표 오른쪽 위", event: onchange,
       front: { handler: "aopLSize(값)", file: "admin-asis-ops.js:aopLSize", logic: "기본 50" }, backend: null, result: "목록 다시 나눔" }
   - { id: btn-log-csv, label: "CSV 다운로드", type: button, crud: R, area: "표 오른쪽 위", event: onclick,
       front: { handler: "aopLogCsv()", file: "admin-asis-ops.js:aopLogCsv", logic: "지금 조회 조건에 맞는 로그만(일시 · 사용자 · 사번 · 화면 · 동작 · 대상 · 결과 · 요청 · 처리시간 · 오류 메시지 · IP), 파일 이름에 기간" }, backend: null, result: "CSV 파일" }
   - { id: grid-log, label: "로그 표 (No · 일시 · 사용자(사번) · 화면 · 동작 · 대상 · 결과 · IP)", type: grid, crud: R, area: "로그 · 이력", event: onclick,
-      front: { handler: "aopLogHtml · 줄 누르면 aopLogOpen(순번)", file: "admin-asis-ops.js:aopLRows", logic: "최근 것부터. 하루면 시각만, 여러 날이면 날짜까지. 화면 = 메뉴 경로(예: 수행원가 > 원가 조정). 동작은 색으로(조회 파랑 · 등록 초록 · 수정 주황 · 삭제 빨강 · 다운로드 보라 · 접속/로그인 회색). 대상 = 저장 · 다운로드한 건(프로젝트 번호 등). 실패 줄은 붉은 바탕" }, backend: null, result: "로그 상세 팝업" }
+      front: { handler: "aopLogHtml · 줄 누르면 aopLogOpen(순번)", file: "admin-asis-ops.js:aopLRows", logic: "최근 것부터. 하루면 시각만, 여러 날이면 날짜까지. 화면 = 메뉴 경로(예: 수행원가 > 원가 조정). 동작은 색으로(조회 파랑 · 등록 초록 · 수정 주황 · 삭제 빨강 · 다운로드 보라 · 접속/로그인 회색). 대상 = 저장 · 다운로드한 건(프로젝트 번호 등). 결과 칸은 성공은 회색 글자만 · 실패만 빨간 배지(성공 배지가 줄마다 반복되지 않게). 실패 줄은 붉은 바탕. 줄에 마우스를 올리면 바탕색이 바뀜(눌러서 상세). 내려도 표 제목 줄은 위에 붙어 있음" }, backend: null, result: "로그 상세 팝업" }
   - { id: pop-log-detail, label: "로그 상세 (일시 · 사용자 · 화면 · 화면 주소 · 동작 · 대상 · 요청 · 처리 시간 · 결과(HTTP) · 오류 메시지 · IP)", type: modal, crud: R, area: "로그 상세 팝업", event: none,
       front: { handler: "aopLogOpen(순번)", file: "admin-asis-ops.js:aopLogOpen", logic: "백엔드 요청 로그처럼 요청(예: PUT /execution-budgets/IV107813) · 처리 시간(ms) · HTTP 상태 · 실패 때 오류 메시지. 문의가 오면 개발자에게 넘기는 용도(제 해석)" }, backend: null, result: "상세" }
   - { id: btn-log-close, label: "닫기 · ✕ (상세 팝업)", type: button, crud: N, area: "로그 상세 팝업", event: onclick,
@@ -46,7 +50,8 @@ elements:
 requirements:
   - { id: FR-LOG-01, text: "관리자는 사용자가 어느 화면에 접속해 무엇을 했는지(접속 · 조회 · 등록 · 수정 · 삭제 · 다운로드 · 로그인 · 로그아웃)를 볼 수 있어야 한다" }
   - { id: FR-LOG-02, text: "관리자는 기간(기본 오늘, 최대 1개월) · 화면 · 동작 · 결과 · 검색어(사용자 · 사번 · 대상 · IP)로 로그를 조회할 수 있어야 한다" }
-  - { id: FR-LOG-03, text: "로그는 최근 것부터 보여야 하고, 나눠 보여야 하며(기본 50건, 20 · 50 · 100개씩), 기간을 앞 · 뒤로 옮길 수 있어야 한다" }
+  - { id: FR-LOG-03, text: "로그는 최근 것부터 보여야 하고, 나눠 보여야 하며(기본 50건, 20 · 50 · 100개씩), 기간을 앞 · 뒤로 옮길 수 있어야 한다(오늘 뒤로는 옮길 수 없어야 한다)" }
   - { id: FR-LOG-04, text: "관리자는 로그를 눌러 요청 주소 · 처리 시간 · 결과(HTTP 상태) · 오류 메시지를 볼 수 있어야 한다" }
   - { id: FR-LOG-05, text: "관리자는 지금 조회 조건에 맞는 로그를 CSV 로 내려받을 수 있어야 한다" }
   - { id: FR-LOG-06, text: "로그는 보기 전용이어야 하며, 실패한 로그는 눈에 띄게 보여야 한다" }
+  - { id: FR-LOG-07, text: "관리자는 조회 결과의 실패 건수를 눌러 실패한 로그만 바로 볼 수 있어야 한다" }

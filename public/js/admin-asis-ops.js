@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════
 //  관리자 > 운영 관리 > [운영 알림] · [로그 · 이력] 탭 — [2026.12.02 남주]
 //  AS-IS 에 없는 화면(수진 admin.js 목업에서 새로 만든 것). admin.js 의 admTable('notify') · admLogHtml 을 admSectionBody 데코레이터로 덮는다(admin.js 는 고치지 않음).
-//  [외부 연동] 탭은 현업 확인 뒤 정하기로 해 그대로 둠(admin.js)
+//  [외부 연동] 탭 — [2026.12.08] 등록 · 수정 표(admin.js) → 연동 상태판(헬스 체크 · 마지막 데이터 수신)으로 덮음(aopIgHtml)
 //
 //  운영 알림
 //   · 수신 대상: 글자('팀장·PM') → 메일링리스트처럼 수신자유형(개인 / 권한 그룹)을 골라 사람 · 권한 그룹으로 지정
@@ -14,6 +14,8 @@
 //     동작 = 접속 · 조회 · 등록 · 수정 · 삭제 · 다운로드 · 로그인 · 로그아웃. 예전 목업(업무 이름 액션 · 배치 SYSTEM 줄)은 잘못이라 다시 만듦
 //   · 기간 조회(기본 오늘, 최대 1개월) · 화면 · 동작 · 결과 · 검색어(사용자 · 사번 · 대상 · IP) → [조회]. [‹ 오늘 ›]으로 기간 옮기기
 //   · 최근 것부터(시간순) · 페이지 나누기(기본 50) + N개씩 보기 · CSV 는 조회 조건에 맞는 것만
+//   · [2026.12.08 UX 점검] 결과 칸: 성공은 글자만 · 실패만 빨간 배지 / '실패 N건' 누르면 실패만 / ‹ 이전 · 오늘 · 다음 › (오늘 넘어가면 막음) / 표 제목 줄 고정 /
+//     표 아래 ※ 안내 뺌 · 흐린 글자 진하게 · 줄에 마우스 올리면 바탕색(눌러서 상세)
 //   · 목업 로그는 날짜마다 사람별 흐름(로그인 → 화면 접속 → 조회 · 저장 → 로그아웃)으로 만들어 보여 줌(평일 많고 주말 적음, 같은 날은 늘 같은 내용)
 // ════════════════════════════════════════════════════════════════
 
@@ -267,7 +269,8 @@ function aopLSearch() {
   AOP_LQ = JSON.parse(JSON.stringify(q)); AOP_LPG.page = 1; asiteRender();
 }
 function aopLReset() { AOP_LD = aopLDef(); AOP_LQ = aopLDef(); AOP_LPG.page = 1; asiteRender(); }
-function aopLDay(n) { var q = AOP_LQ, len = aopDays(q.from, q.to) + 1, r = n === 0 ? { from: aopToday(), to: aopToday() } : { from: aopAddDay(q.from, n * len), to: aopAddDay(q.to, n * len) }; AOP_LD.from = AOP_LQ.from = r.from; AOP_LD.to = AOP_LQ.to = r.to; AOP_LPG.page = 1; asiteRender(); }
+function aopLDay(n) { if (n > 0 && AOP_LQ.to >= aopToday()) return; var q = AOP_LQ, len = aopDays(q.from, q.to) + 1, r = n === 0 ? { from: aopToday(), to: aopToday() } : { from: aopAddDay(q.from, n * len), to: aopAddDay(q.to, n * len) }; AOP_LD.from = AOP_LQ.from = r.from; AOP_LD.to = AOP_LQ.to = r.to; AOP_LPG.page = 1; asiteRender(); }
+function aopLFail() { AOP_LD.result = AOP_LQ.result = '실패'; AOP_LPG.page = 1; asiteRender(); }
 function aopLGo(n) { AOP_LPG.page = n; asiteRender(); }
 function aopLSize(v) { AOP_LPG.size = Number(v) || 50; AOP_LPG.page = 1; asiteRender(); }
 function aopLRows() {
@@ -286,9 +289,9 @@ function aopLogHtml() {
   var st = (AOP_LPG.page - 1) * AOP_LPG.size, part = rows.slice(st, st + AOP_LPG.size);
   var fail = rows.filter(function (l) { return l.result === '실패'; }).length;
   var body = part.length ? part.map(function (l, n) {
-    return '<tr class="' + (l.result === '실패' ? 'apb-fail' : '') + '" style="cursor:pointer" onclick="aopLogOpen(' + (st + n) + ')"><td class="num adm-muted">' + (st + n + 1) + '</td><td class="adm-code">' + aopE(one ? l.ts.slice(11) : l.ts) + '</td>'
+    return '<tr class="' + (l.result === '실패' ? 'apb-fail' : '') + '" title="눌러서 상세 보기" onclick="aopLogOpen(' + (st + n) + ')"><td class="num adm-muted">' + (st + n + 1) + '</td><td class="adm-code">' + aopE(one ? l.ts.slice(11) : l.ts) + '</td>'
       + '<td><b>' + aopE(l.user) + '</b> <span class="adm-muted">' + aopE(l.emp) + '</span></td><td class="aop-scr">' + aopE(l.screen) + '</td><td>' + aopOpPill(l.op) + '</td><td>' + aopE(l.target) + '</td>'
-      + '<td>' + (l.result === '실패' ? '<span class="adm-pill red">실패</span>' : '<span class="adm-pill green">성공</span>') + '</td><td class="adm-muted">' + aopE(l.ip) + '</td></tr>';
+      + '<td>' + (l.result === '실패' ? '<span class="adm-pill red">실패</span>' : '<span class="aop-ok">성공</span>') + '</td><td class="adm-muted">' + aopE(l.ip) + '</td></tr>';
   }).join('') : aasEmpty(8, '조건에 맞는 로그가 없습니다.');
   var opt = function (list, cur) { return '<option value="">전체</option>' + list.map(function (a) { return '<option' + (cur === a ? ' selected' : '') + '>' + aopE(a) + '</option>'; }).join(''); };
   var scrs = ['로그인', '로그아웃'].concat(AOP_SCR.map(function (x) { return x[0]; }));
@@ -301,20 +304,19 @@ function aopLogHtml() {
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="aopLReset()">초기화</button><button class="adm-btn pri" onclick="aopLSearch()">조회</button></div></div>';
   var period = one ? q.from + ' (' + aopWd(q.from) + ')' + (q.from === aopToday() ? ' · 오늘' : '') : q.from + ' ~ ' + q.to;
   return search
-    + '<div class="adm-toolbar aas-bar"><span class="apb-nav"><button class="adm-btn sm" onclick="aopLDay(-1)" title="앞 기간">‹</button><button class="adm-btn sm" onclick="aopLDay(0)" title="오늘 하루만">오늘</button><button class="adm-btn sm" onclick="aopLDay(1)" title="뒤 기간">›</button></span>'
-    + '<span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">· ' + period + '</span></span>' + (fail ? '<span class="aop-fail">실패 ' + fail + '건</span>' : '')
+    + '<div class="aop-wrap"><div class="adm-toolbar aas-bar"><span class="apb-nav"><button class="adm-btn sm" onclick="aopLDay(-1)" title="' + (one ? '전날' : '앞 ' + (aopDays(q.from, q.to) + 1) + '일') + '">‹ 이전</button><button class="adm-btn sm" onclick="aopLDay(0)" title="오늘 하루만">오늘</button><button class="adm-btn sm" onclick="aopLDay(1)"' + (q.to >= aopToday() ? ' disabled title="오늘 뒤는 기록이 없습니다"' : ' title="' + (one ? '다음날' : '뒤 ' + (aopDays(q.from, q.to) + 1) + '일') + '"') + '>다음 ›</button></span>'
+    + '<span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">· ' + period + '</span></span>' + (fail && q.result !== '실패' ? '<button class="aop-fail" onclick="aopLFail()" title="실패한 것만 보기">실패 ' + fail + '건</button>' : '')
     + '<span class="aas-sp"></span><label class="abd-size"><select onchange="aopLSize(this.value)">' + AOP_SIZES.map(function (n) { return '<option value="' + n + '"' + (n === AOP_LPG.size ? ' selected' : '') + '>' + n + '개씩 보기</option>'; }).join('') + '</select></label>'
     + '<button class="adm-btn" onclick="aopLogCsv()">⬇ CSV 다운로드</button></div>'
     + '<table class="adm-table aas-table aop-table"><colgroup><col style="width:52px"><col style="width:' + (one ? 92 : 160) + 'px"><col style="width:132px"><col><col style="width:92px"><col style="width:150px"><col style="width:72px"><col style="width:112px"></colgroup>'
     + '<thead><tr><th class="num">No</th><th>' + (one ? '시각' : '일시') + '</th><th>사용자</th><th>화면</th><th>동작</th><th>대상</th><th>결과</th><th>IP</th></tr></thead><tbody>' + body + '</tbody></table>'
     + (typeof apbPager === 'function' ? apbPager('aopLGo', AOP_LPG.page, lp) : '')
-    + '<div class="adm-note">※ 사용자가 <b>어느 화면에 접속해 무엇을 했는지</b>(접속 · 조회 · 등록 · 수정 · 삭제 · 다운로드 · 로그인 · 로그아웃)를 시스템이 자동으로 남깁니다(보기 전용). 줄을 누르면 요청 주소 · 처리 시간 · 오류 메시지를 봅니다.<br>'
-    + '※ 기간은 최대 1개월, 기본 오늘 하루, 최근 것부터. CSV 는 지금 조회 조건에 맞는 로그만. AS-IS 에 없는 새 기능이라 기록을 남기는 백엔드가 필요하고, 보관 기간은 논의 중입니다.</div>';
+    + '</div>';
 }
 function aopLogOpen(i) {
   var l = AOP_LROWS[i]; if (!l) return;
   var D = [['일시', l.ts], ['사용자', l.user + ' (' + l.emp + ')'], ['화면', l.screen], ['화면 주소', l.route], ['동작', aopOpPill(l.op)], ['대상', l.target],
-    ['요청', '<code>' + aopE(AOP_METHOD[l.op] + ' ' + l.url) + '</code>'], ['처리 시간', aasMoney(l.ms) + 'ms'], ['결과', (l.result === '실패' ? '<span class="adm-pill red">실패</span>' : '<span class="adm-pill green">성공</span>') + ' <span class="adm-muted">HTTP ' + l.status + '</span>'],
+    ['요청', '<code>' + aopE(AOP_METHOD[l.op] + ' ' + l.url) + '</code>'], ['처리 시간', aasMoney(l.ms) + 'ms'], ['결과', (l.result === '실패' ? '<span class="adm-pill red">실패</span>' : '<span class="adm-pill green">성공</span>') + ' <span class="aop-http">HTTP ' + l.status + '</span>'],
     ['오류 메시지', l.err ? '<b class="apb-red">' + aopE(l.err) + '</b>' : '-'], ['IP', l.ip]];
   admModal('<div class="adm-modal"><div class="adm-modal-head"><b>로그 상세</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="aas-dl aas-dl-pop">' + D.map(function (x) { return '<div class="aas-dt">' + x[0] + '</div><div class="aas-dd">' + (x[0] === '동작' || x[0] === '요청' || x[0] === '결과' || x[0] === '오류 메시지' ? x[1] : aopE(x[1])) + '</div>'; }).join('') + '</div>'
@@ -331,11 +333,105 @@ function aopLogCsv() {
   admToast('로그 ' + rows.length + '건을 CSV 로 내려받았습니다.');
 }
 
+// ── 외부 연동 — 연동 상태판(보기 전용) [2026.12.08 남주] ──
+//  예전(admin.js admTable('integ')): 엔드포인트 · 인증을 화면에서 등록 · 수정 · 삭제 · [저장] → 실제로는 서버 설정(application.yml service-urls) + 개발 코드라 맞지 않아 상태판으로 바꿈
+//  ① 상대 시스템이 응답하나(헬스 체크, 5분마다 — 목업) ② 데이터가 제때 들어왔나(base-biz-integration 이 받아 두는 BZI_* 테이블 마지막 수신)
+//  시스템 묶음 · 받는 데이터 이름은 base-biz-integration client 주석(테이블 한글명) 기준, 어느 시스템에서 오는지는 제 해석 — 현업 · 개발 확인 필요
+var AOP_IG_EVERY = 5;   // 분마다 자동 확인(목업 — 주기는 확인 필요)
+var AOP_IG = [
+  { id: 'erp', name: 'ERP', what: '회계 · 원가', st: 'ok', ms: 320, data: [
+    ['프로젝트 실적', 'BZI_ERP_PRJ_ACRS', 0, '02:10', 1240], ['계정과목', 'ACTL_INF', 0, '02:05', 312], ['CC 조직', 'BZI_CST_CNTR_ORG', 0, '02:05', 96],
+    ['비용(카드 · 계좌 · 초과)', 'CST_CARD_TBL 외 2', 0, '02:20', 2018], ['자산', 'BZI_AST_INF', 0, '02:30', 540]] },
+  { id: 'hr', name: 'HR', what: '인사 · 근태', st: 'ok', ms: 210, data: [
+    ['일일 사원 정보', 'BZI_DD_EMP_INF', 0, '01:30', 3812], ['발령 이력', 'BZI_OFAPT_HST', 0, '01:30', 14], ['근태 내역', 'DCLZ_BRDW', 0, '01:40', 3640], ['근무시간 급여지급', 'BWK_TIME_SAL_PAY', 0, '01:45', 3512]] },
+  { id: 'pur', name: '구매', what: '협력사 · 외주', st: 'slow', ms: 4820, data: [
+    ['협력사 · 거래조건', 'BZI_CPRTCO_TRD_CND_INF 외', 0, '03:00', 86], ['외주 사원 정보', 'BZI_OTSC_EMP_SKLL 외', 0, '03:05', 410], ['투입 실적', 'BZI_THRW_ACRS', 0, '03:10', 1122], ['최종 검수', 'BZI_LAST_TLLY', 0, '03:15', 57]] },
+  { id: 'gp', name: '그룹포털', what: '전자결재', st: 'down', ms: 0, live: true, err: '연결 시간 초과(10초) — 응답 없음', data: [] },
+];
+var AOP_IG_ST = { ok: ['정상', 'green'], slow: ['느림', 'amber'], down: ['응답 없음', 'red'] };
+var AOP_IG_AT = null;   // 마지막 확인 시각
+function aopIgSlot(t) { var p = t.split(/[- :]/), m = Math.floor(+p[4] / AOP_IG_EVERY) * AOP_IG_EVERY; return t.slice(0, 11) + aopZ(+p[3]) + ':' + aopZ(m); }
+function aopIgAt() { if (!AOP_IG_AT) AOP_IG_AT = aopIgSlot(aopNow()); return AOP_IG_AT; }
+function aopIgDays(s) {   // 최근 7일(오래된 것 → 오늘). 오늘은 지금 상태, 지난날은 목업
+  var out = [];
+  for (var i = 6; i >= 0; i--) {
+    var d = aopAddDay(aopToday(), -i), h = aopHash(s.id + d), st = i === 0 ? s.st : (h % 13 === 0 ? 'slow' : h % 29 === 0 ? 'down' : 'ok');
+    out.push({ d: d, st: st });
+  }
+  return out;
+}
+function aopIgDataCell(s) {
+  if (s.live) return '<span class="aig-sub">쌓지 않음 · 화면에서 바로 조회</span>';
+  var last = s.data.reduce(function (a, r) { return r[2] === 0 && r[3] > a ? r[3] : a; }, ''), tot = s.data.reduce(function (a, r) { return a + (r[2] === 0 ? r[4] : 0); }, 0);
+  return '오늘 ' + last + ' · ' + aasMoney(tot) + '건';   // [2026.12.08] '○○ 어제 뒤로 안 들어옴' 줄 뺌(요청)
+}
+function aopIgBad(s) { return s.st !== 'ok'; }
+function aopIgHtml() {
+  var at = aopIgAt(), bad = AOP_IG.filter(aopIgBad).length;
+  var rows = AOP_IG.map(function (s, i) {
+    var st = AOP_IG_ST[s.st];
+    var days = aopIgDays(s).map(function (x) { return '<i class="aig-d ' + x.st + '" title="' + x.d + ' (' + aopWd(x.d) + ') ' + AOP_IG_ST[x.st][0] + '"></i>'; }).join('');
+    return '<tr class="' + (aopIgBad(s) ? 'aig-bad' : '') + '" title="눌러서 상세 보기" onclick="aopIgOpen(' + i + ')">'
+      + '<td><b>' + aopE(s.name) + '</b> <span class="aig-sub">' + aopE(s.what) + '</span></td>'
+      + '<td><span class="adm-pill ' + st[1] + '">' + st[0] + '</span></td>'
+      + '<td class="num">' + (s.st === 'down' ? '-' : (s.ms / 1000).toFixed(1) + '초') + '</td>'
+      + '<td>' + aopIgDataCell(s) + '</td>'
+      + '<td><span class="aig-days">' + days + '</span></td></tr>';
+  }).join('');
+  return '<div class="aig-wrap"><div class="adm-toolbar aas-bar"><span class="aas-cnt">마지막 확인 <b>' + at.slice(11) + '</b> <span class="aig-sub">· ' + AOP_IG_EVERY + '분마다 자동 확인</span></span>'
+    + (bad ? '<span class="aig-badn">확인 필요 ' + bad + '곳</span>' : '<span class="aig-okn">모두 정상</span>')
+    + '<span class="aas-sp"></span><span class="aig-legend">최근 7일 <i class="aig-d"></i>정상 <i class="aig-d slow"></i>느림 <i class="aig-d down"></i>응답 없음</span><button class="adm-btn" onclick="aopIgCheck()">지금 확인</button></div>'
+    + '<table class="adm-table aas-table aig-table"><colgroup><col style="width:210px"><col style="width:110px"><col style="width:90px"><col><col style="width:150px"></colgroup>'
+    + '<thead><tr><th>시스템</th><th>상태</th><th class="num">응답</th><th>마지막 데이터 수신</th><th>최근 7일</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<div class="adm-note">※ 연동 추가 · 주소 변경은 개발 작업이라 개발 담당에게 요청합니다.</div></div>';
+}
+function aopIgCheck() {
+  AOP_IG_AT = aopNow().slice(0, 16); asiteRender();
+  var bad = AOP_IG.filter(aopIgBad).length;
+  admToast(AOP_IG.length + '곳을 확인했습니다. ' + (bad ? '확인 필요 ' + bad + '곳' : '모두 정상'));
+}
+function aopIgLog(s) {   // 최근 확인 기록 8번(최근 것부터, 목업)
+  var at = aopIgAt(), out = [], p = at.split(/[- :]/);
+  for (var k = 0; k < 8; k++) {
+    var x = new Date(+p[0], +p[1] - 1, +p[2], +p[3], +p[4] - k * AOP_IG_EVERY), t = aopZ(x.getHours()) + ':' + aopZ(x.getMinutes());
+    var st = s.st === 'down' ? (k < 3 ? 'down' : 'ok') : s.st === 'slow' ? (k < 4 ? 'slow' : 'ok') : 'ok';
+    var ms = st === 'down' ? 0 : st === 'slow' ? s.ms - k * 210 : (s.st === 'ok' ? s.ms : 380) + (aopHash(s.id + k) % 120) - 60;
+    out.push({ t: t, st: st, ms: ms, err: st === 'down' ? s.err : st === 'slow' ? '응답이 2초보다 오래 걸림' : '' });
+  }
+  return out;
+}
+function aopIgOpen(i) {
+  var s = AOP_IG[i]; if (!s) return;
+  var st = AOP_IG_ST[s.st];
+  var data = s.live ? '<div class="aig-empty">데이터를 쌓아 두지 않고, 결재 대기 · 진행 목록을 화면에서 그때그때 바로 불러옵니다. 응답이 없으면 그 화면이 비어 보입니다.</div>'
+    : '<table class="adm-table aas-table aig-pop"><thead><tr><th>받는 데이터</th><th>테이블</th><th>마지막 수신</th><th class="num">건수</th></tr></thead><tbody>'
+      + s.data.map(function (r) { return '<tr><td>' + aopE(r[0]) + '</td><td class="adm-code">' + aopE(r[1]) + '</td><td>' + '오늘 ' + r[3] + '</td><td class="num">' + aasMoney(r[4]) + '</td></tr>'; }).join('') + '</tbody></table>';
+  var log = '<table class="adm-table aas-table aig-pop"><thead><tr><th>시각</th><th>결과</th><th class="num">응답</th><th>내용</th></tr></thead><tbody>'
+    + aopIgLog(s).map(function (l) { var t = AOP_IG_ST[l.st]; return '<tr><td class="adm-code">' + l.t + '</td><td><span class="adm-pill ' + t[1] + '">' + t[0] + '</span></td><td class="num">' + (l.st === 'down' ? '-' : (l.ms / 1000).toFixed(1) + '초') + '</td><td>' + (l.err ? aopE(l.err) : '-') + '</td></tr>'; }).join('') + '</tbody></table>';
+  admModal('<div class="adm-modal aig-modal"><div class="adm-modal-head"><b>' + aopE(s.name) + ' <span class="aig-sub">' + aopE(s.what) + '</span> · <span class="adm-pill ' + st[1] + '">' + st[0] + '</span></b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aig-body"><h4>받는 데이터</h4>' + data + '<h4>최근 확인 기록</h4>' + log
+    + '<div class="aig-who">문의: ' + aopE(s.name) + ' 운영 담당 <span class="aig-sub">(담당 · 연락처는 현업 확인 필요)</span></div></div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">닫기</button></div></div>');
+}
+(function aopIgStyle() {
+  if (document.getElementById('aig-style')) return;
+  var st = document.createElement('style'); st.id = 'aig-style';
+  st.textContent = '.aig-wrap{max-width:1040px}.aig-sub{font-size:12.5px;color:#475569;font-weight:400}.aig-table td{vertical-align:middle}.aig-table tbody tr{cursor:pointer}.aig-table tbody tr:hover td{background:#f1f5f9}'
+    + '.aig-bad td{background:#fff7f7}.aig-table tbody tr.aig-bad:hover td{background:#ffe4e6}'
+    + '.aig-days{display:inline-flex;gap:3px}.aig-d{display:inline-block;width:14px;height:14px;border-radius:3px;background:#16a34a}.aig-d.slow{background:#f59e0b}.aig-d.down{background:#dc2626}'
+    + '.aig-badn{margin-left:10px;padding:3px 10px;border:1px solid #fecaca;border-radius:999px;background:#fff1f2;font-size:12.5px;font-weight:800;color:#b80022}.aig-okn{margin-left:10px;font-size:12.5px;font-weight:700;color:#15803d}'
+    + '.aig-wrap .adm-pill{font-size:12px}.aig-wrap .adm-note{color:#475569}'
+    + '.aig-modal{width:720px;max-width:calc(100vw - 40px)}.aig-body{padding:6px 22px 14px;max-height:70vh;overflow:auto}.aig-body h4{margin:14px 0 6px;font-size:14px;color:#0f172a}'
+    + '.aig-pop td,.aig-pop th{font-size:13px}.aig-pop .adm-code{font-size:12.5px;color:#334155}.aig-empty{padding:12px 14px;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;color:#334155;background:#f8fafc}'
+    + '.aig-who{margin-top:14px;font-size:13px;color:#334155}.aig-legend{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:12.5px;color:#475569}.aig-legend .aig-d{width:11px;height:11px;margin-left:6px}';
+  document.head.appendChild(st);
+})();
+
 // ── 등록 ──
 (function aopRegister() {
   if (typeof admSectionBody !== 'function') return;
   var before = admSectionBody;
-  admSectionBody = function (key) { return key === 'notify' ? aopNotifyHtml() : key === 'log' ? aopLogHtml() : before(key); };
+  admSectionBody = function (key) { return key === 'notify' ? aopNotifyHtml() : key === 'log' ? aopLogHtml() : key === 'integ' ? aopIgHtml() : before(key); };
 })();
 (function aopStyle() {
   if (document.getElementById('aop-style')) return;
@@ -345,7 +441,10 @@ function aopLogCsv() {
     + '.aop-chk{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer;background:#fff;user-select:none}'
     + '.aop-chk.on{border-color:var(--sk-blue,#2563eb);background:#eff6ff;color:#1d4ed8}'
     + '.adm-pill.aop-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.adm-pill.aop-purple{background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe}.aop-scr{font-size:13px;color:#0f172a}.aop-scr-sel{max-width:220px}.apb-red{color:#b80022}'
-    + '.aop-table td{vertical-align:middle}.aop-fail{margin-left:10px;font-size:12px;font-weight:800;color:#b80022}'
+    + '.aop-table td{vertical-align:middle}.aop-fail{margin-left:10px;padding:3px 10px;border:1px solid #fecaca;border-radius:999px;background:#fff1f2;font:inherit;font-size:12.5px;font-weight:800;color:#b80022;cursor:pointer}.aop-fail:hover{background:#ffe4e6;text-decoration:underline}'
+    + '.aop-wrap .adm-muted{color:#475569}.aop-wrap .adm-pill{font-size:12px}.aop-wrap .adm-pill.gray{color:#475569;background:#eef2f7}.aop-ok{font-size:13px;color:#475569}.aop-http{font-size:12.5px;color:#475569}'
+    + '.adm-table.aop-table{overflow:visible}.aop-table thead th{position:sticky;top:45px;z-index:2;box-shadow:0 1px 0 #e2e8f0}.aop-table tbody tr:hover td{background:#f1f5f9}.aop-table tbody tr.apb-fail:hover td{background:#ffe4e6}.aop-table tbody tr{cursor:pointer}'
+    + '.apb-nav .adm-btn:disabled{opacity:.45;cursor:default}'
     + '.apb-fail td{background:#fff7f7}.apb-nav{display:inline-flex;gap:4px;margin-right:10px}.apb-range{display:flex;align-items:center;gap:6px}.apb-range input{width:150px}'
     + '.aco-in{padding:5px 8px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:13px;box-sizing:border-box;font-family:inherit}'
     + '.abd-pager{display:flex;justify-content:center;gap:4px;margin:14px 0 4px}.abd-pg{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:8px;font-family:inherit;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer}'
