@@ -832,6 +832,20 @@ AS-IS 회계결산일자 관리(`admin/accountday/AccountDayManagement.vue`)는 
 - 바뀐 것이 없을 때 [저장]은 회색 — 관리자 전체 공통(아래 '관리자 글꼴 · 공통 버튼').
 - 공유 스타일은 고치지 않고 이 화면 안(`.aar-wrap` · `.aip-wrap`)에서만 덮음. 탭 닫기 확인은 `admin-asis-role.js` 에서 `adminCloseTab` · `adminClearTabs` 를 데코레이터로 감쌈(`admin.js` 는 고치지 않음). IP 조회 칸 이름은 `admin-asis-ip.js` 에서 `AAS_SC.ip` 를 덮음(`admin-asis.js` 는 고치지 않음). API 변경 없음.
 
+## 관리자 글꼴 · 공통 버튼 (2026.12.07)
+
+| 고친 것 | 이유 |
+|---|---|
+| 관리자 화면 전체 글꼴 **Pretendard**(메인 화면 `sk-theme.css` 와 같은 글꼴 · 같은 CDN 버전) — 코드 · 경로 · 사번 칸의 고정폭 글꼴도 Pretendard 로 | 메인과 관리자 글꼴이 달랐음(Noto Sans KR). 고정폭 글꼴이 'B I Z_USER' · '/budget/BudgetSt at us' 처럼 글자 사이가 벌어져 보였음(요청) |
+| 표 · 입력칸 · 코드의 숫자는 자릿수 폭을 맞춤(tabular-nums) | 고정폭 글꼴을 안 써도 금액 · 날짜 · 사번이 세로로 줄 맞음 |
+| 바뀐 것이 없어 누를 수 없는 **[저장](파랑 주 버튼)은 회색** | 연한 파랑은 눌러도 되는 버튼처럼 보였음 |
+| **글자 한 단계 키움** — 표 본문 13 → 14px · 표 제목 줄 12.5 → 13px · 번호 · 이메일 같은 보조 글자 / 코드 11 ~ 12.5 → 13 ~ 13.5px · 버튼 · 조회 칸 이름 13 ~ 13.5px · 입력칸 14px · 상태 표시 11 → 12px (팝업 안도 같게) | 표 본문의 약 40%가 11 ~ 11.5px 라 읽기 힘들었음(사용자 30대 후반 이상 PM). Pretendard 는 글자 폭이 좁아 14px 도 예전 Noto Sans KR 13 ~ 13.5px 폭과 비슷함. 줄 높이(칸 안 위아래 여백)는 그대로라 한 화면에 보이는 줄 수는 같음(결정 — 적용 전후 비교 후) |
+| 1280px 에서 밀리게 된 표 3개는 칸 안 좌우 여백만 줄임 — 사용자 목록 10 → 6px · 조직도 · 권한 그룹 사용자목록 10 → 8px | 글자를 키운 뒤 52 · 4 · 11px 밀렸음. 각 화면 파일(`admin-asis-user.js` · `admin-asis-org.js` · `admin-asis-role.js`) 안에서만 |
+
+- `public/css/admin-font.css`(새 파일)를 `admin.html` 의 `<style>` 뒤에서 불러 덮음 — `admin.html` 의 스타일은 고치지 않고 Pretendard CDN · 이 파일 링크만 추가. 메인(index.html)은 그대로.
+- 글자 크기는 화면마다 나중에 넣는 `<style>` 보다 이겨야 해서 `admin-font.css` 에서 `!important`. 'B 시작 ~ B 끝' 덩어리만 지우면 예전 크기로 돌아감.
+- 1280 · 1440px 에서 관리자 메뉴 11개(묶음 안 탭 포함 20개 화면) 표 너비를 다시 재 봄 — 새로 밀리는 표 없음. 사용자 수정 모드 표는 원래 옆으로 밀어 보게 만든 표(최소 너비 1006px)라 그대로.
+
 ## 게시판 · 자료 관리 — AS-IS 칸 그대로 · 버그 고침 (2026.12.02)
 
 AS-IS `board/notice/NoticeAdmin.vue` · `board/qna/QnaAdmin.vue` · `attachedFile/AttachedFileManagement.vue`. **표 칸은 AS-IS 와 같게**, AS-IS 버그는 고치고, 쓸모 있는 것만 더함.

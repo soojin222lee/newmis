@@ -1,0 +1,41 @@
+/* ════════════════════════════════════════
+   관리자(admin.html) 전체 — 글꼴 · 공통 버튼 상태                 작성: 남주
+   ════════════════════════════════════════
+   [2026.12.07] 글꼴을 Pretendard 로 통일(메인 화면 sk-theme.css 와 같은 글꼴).
+     · admin.html 기본 글꼴(Noto Sans KR)과 화면별 코드 글꼴(ui-monospace · Consolas)을 모두 덮음 — 코드 · 경로가 'B I Z_USER' 처럼 벌어져 보이던 것도 없어짐
+     · 숫자는 자릿수 폭을 맞춤(tabular-nums) — 고정폭 글꼴을 안 써도 표의 금액 · 날짜 · 사번이 세로로 줄 맞음
+   [2026.12.07] 바뀐 것이 없어 누를 수 없는 [저장](파랑 주 버튼)은 회색 — 연한 파랑은 눌러도 되는 버튼처럼 보였음
+   admin.html 의 <style> 은 고치지 않고, 그 뒤에 이 파일을 불러 덮음 */
+
+body, body *:not(svg):not(path):not(circle) {
+  font-family: 'Pretendard', 'Pretendard Variable', 'Noto Sans KR', 'Malgun Gothic', -apple-system, sans-serif !important;
+}
+table, input, .adm-code { font-variant-numeric: tabular-nums; }
+
+/* ── [2026.12.07] 글자 한 단계 키우기(B, 적용 전후 비교 후 결정) — 표 본문 13 → 14px · 제목 줄 12.5 → 13px · 작은 글자(11 ~ 12.5px) → 13px ──
+   줄 높이(칸 안 위아래 여백)는 그대로. 화면별 스타일(나중에 주입되는 <style>)보다 이겨야 해서 !important.
+   1280px 에서 밀리게 된 표는 각 화면 파일에서 칸 좌우 여백만 줄임(사용자 목록 · 조직도 · 권한 그룹 사용자목록).
+   되돌리려면 이 덩어리(B 시작 ~ B 끝)만 지우면 됨 */
+/* B 시작 */
+.asite-content .adm-table td, .adm-modal .adm-table td { font-size: 14px !important; }
+.asite-content .adm-table th, .adm-modal .adm-table th { font-size: 13px !important; }
+.asite-content .adm-muted, .adm-modal .adm-muted,
+.asite-content .adm-table td.num, .adm-modal .adm-table td.num { font-size: 13px !important; }
+.asite-content .adm-code, .adm-modal .adm-code { font-size: 13.5px !important; }
+.asite-content .adm-pill, .adm-modal .adm-pill { font-size: 12px !important; }
+.asite-content .adm-btn, .adm-modal .adm-btn { font-size: 13.5px !important; }
+.asite-content .adm-btn.sm, .adm-modal .adm-btn.sm { font-size: 13px !important; }
+.asite-content input:not([type=checkbox]):not([type=radio]), .asite-content select, .asite-content textarea,
+.adm-modal input:not([type=checkbox]):not([type=radio]), .adm-modal select, .adm-modal textarea { font-size: 14px !important; }
+.asite-content .aas-sf label, .adm-modal label { font-size: 13.5px !important; }
+.asite-content .adm-note { font-size: 13.5px !important; }
+/* B 끝 */
+
+.adm-btn.pri:disabled,
+.adm-btn.pri:disabled:hover {
+  background: #e2e8f0 !important;
+  border-color: #e2e8f0 !important;
+  color: #64748b !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
+}
