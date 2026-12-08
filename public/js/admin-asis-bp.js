@@ -313,10 +313,11 @@ function afxDow(d) { var t = new Date(d + 'T00:00:00'); return isNaN(t) ? '' : '
   if (typeof ADM_SCHEMA === 'undefined' || !ADM_SCHEMA.fx) return;
   var sc = ADM_SCHEMA.fx;
   sc.cols = sc.cols.filter(function (c) { return c.k !== 'source' && c.k !== 'apply'; });   // 적용일은 표 위 '○○ 기준'으로 한 번만
-  sc.note = '※ ERP 에서 매일 자동으로 받는 매매기준율을 조회만 합니다(등록 · 수정 · 삭제 없음).<br>※ 매매기준율은 외화 포함 계약 · 경비 환산에 사용됩니다.';
+  sc.cols.forEach(function (c) { if (c.k === 'rate') c.label = '기준환율(원)'; });   // [2026.12.07] AS-IS 칸 이름 그대로(목업 '매매기준율(원)')
+  sc.note = '※ ERP 에서 매일 자동으로 받는 기준환율을 조회만 합니다(등록 · 수정 · 삭제 없음).<br>※ 기준환율은 외화 포함 계약 · 경비 환산에 사용됩니다.';
   if (typeof ADMIN_SECTIONS !== 'undefined') {
     var sec = ADMIN_SECTIONS.find(function (s) { return s.key === 'fx'; });
-    if (sec) sec.desc = '기준일을 골라 그날의 매매기준율을 봅니다. 처음 열면 가장 최근 고시일입니다.';
+    if (sec) sec.desc = '기준일을 골라 그날의 기준환율을 봅니다. 처음 열면 가장 최근 고시일입니다.';
   }
 })();
 
