@@ -112,6 +112,7 @@ function amgBody(grp, inner) {
       g.desc = g.desc || o.desc; g.src = o.src;
     } else {
       g.src = '';                                       // 출처는 탭마다 달라 탭 설명 줄에서 보여 줌
+      if (typeof ADMIN_SECTION_FALLBACK !== 'undefined' && ADMIN_SECTION_FALLBACK[g.key]) ADMIN_SECTION_FALLBACK[g.key].src = '';   // [2026.12.08] 묶음 키가 옛 메뉴 키와 같으면(golden) 옛 출처가 머리에 한 번 더 나오던 것 막음
     }
   });
   if (typeof ADMIN_GROUPS !== 'undefined') { ADMIN_GROUPS.length = 0; AMG_RAIL.forEach(function (r) { ADMIN_GROUPS.push(r); }); }

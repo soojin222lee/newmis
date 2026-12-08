@@ -4,6 +4,8 @@
 //
 // [2026.12.02 남주] 석완 admin-golden.js 는 고치지 않고 이 파일에서 화면을 덮음(메뉴 묶음 탭 3개로).
 // AS-IS 에 없는 새 화면 — 목적(docs/09): Agent 를 바꿀 때마다 기준 질문을 다시 돌려 답이 맞는지 확인.
+// [2026.12.08 UX 점검] 두 표의 '사용' · '관리' 칸 뺌 → 제외만 이름 옆 '제외' 배지, 수정 · 사용 여부는 이름을 눌러 팝업에서(기준 데이터 팝업에 '사용' 체크 추가) /
+//   판정 기준 글자가 중간에서 끊기지 않게 · 표 아래 안내 한 줄로 · 흐린 글자 진하게
 // 고친 것
 //   · 저장: 예전엔 [저장]을 눌러도 새로고침하면 사라짐(공통 저장소 ADM 에 없음) → localStorage(budgetai.admin.golden.v1), 저장은 팝업에서 바로
 //   · 탭: 질문 · 정답 셋 / 기준 데이터 셋 / 평가 이력 (다른 관리 화면처럼 위쪽 탭 + 조회 조건 + 팝업)
@@ -192,19 +194,18 @@ function agdQaHtml() {
     if ((x.alts || []).length) tags += '<span class="agd2-mini">바꿔 말하기 ' + x.alts.length + '</span>';
     if ((x.turns || []).length) tags += '<span class="agd2-mini">대화 ' + (x.turns.length + 1) + '단계</span>';
     var crit = [];
-    if ((x.nums || []).length) crit.push('수치 ' + x.nums.length);
-    if ((x.must || []).length) crit.push('필수 문구 ' + x.must.length);
-    if ((x.mustNot || []).length) crit.push('금지 문구 ' + x.mustNot.length);
+    if ((x.nums || []).length) crit.push('<span class="agd2-nw">수치 ' + x.nums.length + '</span>');
+    if ((x.must || []).length) crit.push('<span class="agd2-nw">필수 문구 ' + x.must.length + '</span>');
+    if ((x.mustNot || []).length) crit.push('<span class="agd2-nw">금지 문구 ' + x.mustNot.length + '</span>');
     var refs = (x.refs || []).map(function (id) { return '<span class="agd2-ref' + (agdRef(id) ? '' : ' gone') + '">' + agdE(id) + '</span>'; }).join('');
     return '<tr class="' + (x.on ? '' : 'agd2-off') + '"><td class="agd2-ck"><input type="checkbox"' + (agdSel[x.id] ? ' checked' : '') + ' onclick="agdSelOne(\'' + x.id + '\',this.checked)"></td>'
       + '<td class="adm-code" style="white-space:nowrap">' + agdE(x.id) + '</td>'
-      + '<td><button class="agd2-link" onclick="agdQaForm(\'' + x.id + '\')" title="눌러서 수정">' + agdE(x.q) + '</button><div class="agd2-sub">' + agdE(x.a) + '</div>' + (tags ? '<div class="agd2-tags">' + tags + '</div>' : '') + '</td>'
+      + '<td><button class="agd2-link" onclick="agdQaForm(\'' + x.id + '\')" title="눌러서 수정">' + agdE(x.q) + '</button>' + (x.on ? '' : ' <span class="agd2-offtag">제외</span>') + '<div class="agd2-sub">' + agdE(x.a) + '</div>' + (tags ? '<div class="agd2-tags">' + tags + '</div>' : '') + '</td>'
       + '<td><span class="adm-tag">' + agdE(agdIntent(x.intent)) + '</span></td>'
       + '<td class="agd2-crit">' + (crit.join(' · ') || '<span class="adm-muted">요지만</span>') + (refs ? '<div>' + refs + '</div>' : '') + '</td>'
       + '<td style="white-space:nowrap">' + (st === 'none' ? agdPill(st) : '<button class="agd2-res" onclick="agdResult(\'' + x.id + '\')" title="판정 상세">' + agdPill(st) + '</button>') + '</td>'
-      + '<td style="white-space:nowrap"><button class="adm-toggle ' + (x.on ? 'on' : 'off') + '" onclick="agdToggleQa(\'' + x.id + '\')">' + (x.on ? '사용' : '제외') + '</button></td>'
-      + '<td style="white-space:nowrap;text-align:center"><button class="adm-btn sm" onclick="agdQaForm(\'' + x.id + '\')">수정</button></td></tr>';
-  }).join('') : '<tr><td colspan="8" class="aas-empty">조건에 맞는 질문이 없습니다.</td></tr>';
+      + '</tr>';
+  }).join('') : '<tr><td colspan="6" class="aas-empty">조건에 맞는 질문이 없습니다.</td></tr>';
   return '<div class="agd2-sum">' + card('', '평가 대상', act.length, '') + card('pass', '통과', cnt('pass'), 'ok') + card('fail', '실패', cnt('fail'), 'fail') + card('stale', '재평가 필요', cnt('stale'), 'warn')
     + '<div class="agd2-card agd2-last"><span>현재 통과율 <em>(사용 중 질문 기준)</em></span>' + (last ? '<b class="' + (rate < AGD.passRate ? 'fail' : 'ok') + '">' + rate + '%</b> <em>최근 평가 ' + agdE(last.ver) + ' · ' + agdE(last.at) + '</em>'
       + (rate < AGD.passRate ? '<div class="agd2-hold">통과 기준 ' + AGD.passRate + '% 미만 — 배포 보류</div>' : '') : '<em>없음</em>') + '</div></div>'
@@ -214,15 +215,14 @@ function agdQaHtml() {
     + '<div class="aas-sf"><label>최근 결과</label><select class="adm-filter" onchange="agdSet(\'st\',this.value)"><option value="">전체</option>' + ['pass', 'fail', 'stale', 'none'].map(function (s) { return '<option value="' + s + '"' + (d.st === s ? ' selected' : '') + '>' + AGD_ST[s][0] + '</option>'; }).join('') + '</select></div>'
     + '<div class="aas-sf"><label>사용</label><select class="adm-filter" onchange="agdSet(\'on\',this.value)"><option value="">전체</option><option value="on"' + (d.on === 'on' ? ' selected' : '') + '>사용</option><option value="off"' + (d.on === 'off' ? ' selected' : '') + '>제외</option></select></div>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="agdReset()">초기화</button><button class="adm-btn pri" onclick="agdSearch()">조회</button></div></div>'
-    + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + AGD.qa.length + '건</span></span><span class="aas-sp"></span>'
+    + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="agd2-tot">/ 총 ' + AGD.qa.length + '건</span></span><span class="aas-sp"></span>'
     + '<button class="adm-btn" onclick="agdRunAsk(\'sel\')"' + (nSel ? '' : ' disabled') + '>선택 ' + nSel + '건 평가</button>'
     + '<button class="adm-btn" onclick="agdRunAsk(\'redo\')">실패 · 재평가 필요만 평가</button>'
     + '<button class="adm-btn" onclick="agdRunAsk(\'all\')">전체 평가</button>'
     + '<button class="adm-btn" onclick="agdCsv()">엑셀 내려받기</button>'
     + '<button class="adm-btn pri" onclick="agdQaForm(null)">＋ 질문 등록</button></div>'
-    + '<div class="aas-scroll"><table class="adm-table aas-table agd2-table"><thead><tr><th class="agd2-ck"><input type="checkbox"' + (allOn ? ' checked' : '') + ' onclick="agdSelAll(this.checked)" title="보이는 질문 모두"></th><th>ID</th><th>질문 · 기대 답변</th><th>기대 의도</th><th>판정 기준 · 근거</th><th>최근 결과</th><th>사용</th><th style="text-align:center">관리</th></tr></thead><tbody>' + body + '</tbody></table></div>'
-    + '<div class="adm-note">※ 평가는 사용 중인 질문을 예산관리 Agent 에 보내, 의도와 판정 기준(꼭 들어갈 수치 · 문구, 들어가면 안 되는 문구, 이어지는 대화)이 맞는지 봅니다. 결과를 누르면 Agent 실제 답변과 틀린 항목을 볼 수 있습니다.<br>'
-    + '※ 질문의 판정 기준이나 연결된 기준 데이터가 바뀌면 <b>재평가 필요</b>가 됩니다. (목업: 평가는 정해진 판정을 만들어 보여 줌)</div>';
+    + '<div class="aas-scroll"><table class="adm-table aas-table agd2-table"><thead><tr><th class="agd2-ck"><input type="checkbox"' + (allOn ? ' checked' : '') + ' onclick="agdSelAll(this.checked)" title="보이는 질문 모두"></th><th>ID</th><th>질문 · 기대 답변</th><th>기대 의도</th><th>판정 기준 · 근거</th><th>최근 결과</th></tr></thead><tbody>' + body + '</tbody></table></div>'
+    + '<div class="adm-note agd2-note">※ 결과를 누르면 Agent 실제 답변과 틀린 항목을 봅니다. 판정 기준이나 연결된 기준 데이터가 바뀌면 <b>재평가 필요</b>가 됩니다.</div>';
 }
 function agdSelOne(id, on) { agdSel[id] = on; asiteRender(); }
 function agdSelAll(on) { agdQaRows().forEach(function (x) { agdSel[x.id] = on; }); asiteRender(); }
@@ -383,26 +383,24 @@ function agdRefHtml() {
   var body = rows.length ? rows.map(function (r) {
     var users = agdQaUsingRef(r.id), old = agdDays(r.base) > 90, diff = agdDiff(r);
     return '<tr class="' + (r.on ? '' : 'agd2-off') + '"><td class="adm-code" style="white-space:nowrap">' + agdE(r.id) + '</td>'
-      + '<td><button class="agd2-link" onclick="agdRefForm(\'' + r.id + '\')">' + agdE(r.item) + '</button>' + (r.desc ? '<div class="agd2-sub">' + agdE(r.desc) + '</div>' : '') + '</td>'
+      + '<td><button class="agd2-link" onclick="agdRefForm(\'' + r.id + '\')" title="눌러서 수정">' + agdE(r.item) + '</button>' + (r.on ? '' : ' <span class="agd2-offtag">제외</span>') + (r.desc ? '<div class="agd2-sub">' + agdE(r.desc) + '</div>' : '') + '</td>'
       + '<td>' + agdE(r.pjt) + '</td>'
       + '<td class="num" style="white-space:nowrap">' + agdFmtVal(r) + '</td>'
       + '<td class="num" style="white-space:nowrap">' + (diff ? '<span class="agd2-diff">' + agdFmtVal(r, r.cur) + '</span><div><button class="adm-btn sm" onclick="agdRefSync(\'' + r.id + '\')">출처 값으로 갱신</button></div>' : '<span class="adm-muted">같음</span>') + '</td>'
       + '<td><span class="adm-tag">' + agdE(r.src) + '</span></td>'
       + '<td style="white-space:nowrap">' + agdE(r.base) + (old ? '<div class="agd2-old">' + agdDays(r.base) + '일 지남</div>' : '') + '</td>'
       + '<td style="text-align:center">' + (users.length ? '<button class="agd2-res" onclick="agdRefUsers(\'' + r.id + '\')">' + users.length + '건</button>' : '<span class="adm-muted">-</span>') + '</td>'
-      + '<td style="white-space:nowrap"><button class="adm-toggle ' + (r.on ? 'on' : 'off') + '" onclick="agdToggleRef(\'' + r.id + '\')">' + (r.on ? '사용' : '제외') + '</button></td>'
-      + '<td style="text-align:center"><button class="adm-btn sm" onclick="agdRefForm(\'' + r.id + '\')">수정</button></td></tr>';
-  }).join('') : '<tr><td colspan="10" class="aas-empty">조건에 맞는 기준 데이터가 없습니다.</td></tr>';
+      + '</tr>';
+  }).join('') : '<tr><td colspan="8" class="aas-empty">조건에 맞는 기준 데이터가 없습니다.</td></tr>';
   return '<div class="aas-searchbox">'
     + '<div class="aas-sf"><label>항목</label><input class="adm-search agd2-q" value="' + agdE(d.q || '') + '" placeholder="항목 · 설명 · 프로젝트 · ID" oninput="agdRSet(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')agdRSearch()"></div>'
     + '<div class="aas-sf"><label>출처 시스템</label><select class="adm-filter" onchange="agdRSet(\'src\',this.value)"><option value="">전체</option>' + AGD_SRCS.map(function (s) { return '<option' + (d.src === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>'
     + '<div class="aas-sf"><label>&nbsp;</label><label class="agd2-chk"><input type="checkbox"' + (d.diff ? ' checked' : '') + ' onchange="agdRSet(\'diff\',this.checked)"> 출처 값과 다른 것만</label></div>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="agdRReset()">초기화</button><button class="adm-btn pri" onclick="agdRSearch()">조회</button></div></div>'
-    + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">/ 총 ' + AGD.ref.length + '건</span>' + (nDiff ? ' <span class="agd2-diff">출처 값과 다름 ' + nDiff + '건</span>' : '') + '</span><span class="aas-sp"></span>'
+    + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="agd2-tot">/ 총 ' + AGD.ref.length + '건</span>' + (nDiff ? ' <span class="agd2-diff">출처 값과 다름 ' + nDiff + '건</span>' : '') + '</span><span class="aas-sp"></span>'
     + '<button class="adm-btn pri" onclick="agdRefForm(null)">＋ 기준 데이터 등록</button></div>'
-    + '<div class="aas-scroll"><table class="adm-table aas-table agd2-table"><thead><tr><th>ID</th><th>항목</th><th>프로젝트</th><th class="num">기준값</th><th class="num">현재 출처 값</th><th>출처 시스템</th><th>기준일</th><th style="text-align:center">연결 질문</th><th>사용</th><th style="text-align:center">관리</th></tr></thead><tbody>' + body + '</tbody></table></div>'
-    + '<div class="adm-note">※ Agent 답변과 제안이 근거로 쓰는 기준값입니다. 출처 시스템의 지금 값과 다르면 빨갛게 보이고, [출처 값으로 갱신]을 누르면 기준값 · 기준일이 바뀌며 연결된 질문이 <b>재평가 필요</b>가 됩니다.<br>'
-    + '※ 기준일이 90일 넘게 지나면 \'N일 지남\'을 보여 줍니다. 질문이 연결된 기준 데이터는 지울 수 없습니다. (목업: 현재 출처 값은 예시)</div>';
+    + '<div class="aas-scroll"><table class="adm-table aas-table agd2-table"><thead><tr><th>ID</th><th>항목</th><th>프로젝트</th><th class="num">기준값</th><th class="num">현재 출처 값</th><th>출처 시스템</th><th>기준일</th><th style="text-align:center">연결 질문</th></tr></thead><tbody>' + body + '</tbody></table></div>'
+    + '<div class="adm-note agd2-note">※ [출처 값으로 갱신]을 누르면 기준값 · 기준일이 바뀌고, 연결된 질문이 <b>재평가 필요</b>가 됩니다.</div>';
 }
 function agdToggleRef(id) { var r = agdRef(id); if (!r) return; r.on = !r.on; agdPersist(); asiteRender(); }
 function agdMarkStale(refId) {
@@ -436,6 +434,7 @@ function agdRefForm(id) {
     + inp('val', '기준값', 1, '', '숫자(원은 쉼표 없이도 됨)')
     + '<div class="adm-field"><label>단위</label><select id="agd-r-unit">' + AGD_UNITS.map(function (u) { return '<option' + (o.unit === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></div>'
     + inp('base', '기준일', 1, 'date')
+    + '<div class="adm-field"><label>사용</label><label class="agd2-chk"><input id="agd-r-on" type="checkbox"' + (o.on ? ' checked' : '') + '> Agent 근거로 쓰기</label></div>'
     + '</div><div class="adm-modal-foot">' + (r ? '<button class="adm-btn del" onclick="agdRefDelAsk(\'' + r.id + '\')">삭제</button>' : '') + '<span class="aas-sp"></span>'
     + '<button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="agdRefSave()">' + (r ? '저장' : '등록') + '</button></div></div>');
 }
@@ -447,7 +446,7 @@ function agdRefSave() {
   if (g('unit') === '월(YYYYMM)' && !/^\d{6}$/.test(raw)) { admToast('월은 202608 처럼 6자리로 입력해 주세요.'); return; }
   if (!g('base')) { admToast('기준일을 입력해 주세요.'); return; }
   var num = Number(raw), val = isNaN(num) ? raw : num;
-  var body = { item: item, desc: g('desc'), pjt: g('pjt') || '전사 공통', val: val, unit: g('unit'), src: g('src'), base: g('base') };
+  var body = { item: item, desc: g('desc'), pjt: g('pjt') || '전사 공통', val: val, unit: g('unit'), src: g('src'), base: g('base'), on: (function () { var el = document.getElementById('agd-r-on'); return el ? el.checked : true; })() };
   var id = AGD_RFD && AGD_RFD.id, msg;
   if (id) {
     var r = agdRef(id), valChg = String(r.val) !== String(val) || r.unit !== body.unit;
@@ -456,7 +455,7 @@ function agdRefSave() {
     msg = id + ' 를 저장했습니다.' + (n ? ' 연결된 질문 ' + n + '건을 재평가 필요로 표시했습니다.' : '');
   } else {
     var nid = agdNextId(AGD.ref, 'GD');
-    AGD.ref.push(Object.assign({ id: nid, cur: val, on: true, by: AGD_ME, at: agdToday(), mby: AGD_ME, mat: agdToday() }, body));
+    AGD.ref.push(Object.assign({ id: nid, cur: val, by: AGD_ME, at: agdToday(), mby: AGD_ME, mat: agdToday() }, body));
     msg = nid + ' 를 등록했습니다.';
   }
   AGD_RFD = null; agdPersist(); admCloseModal(); asiteRender(); admToast(msg);
@@ -489,10 +488,10 @@ function agdRunsHtml() {
       + '<td>' + agdE(r.by || '-') + '</td><td style="text-align:center"><button class="adm-btn sm" onclick="agdRunDetail(\'' + r.id + '\')">상세</button></td></tr>';
   }).join('') : '<tr><td colspan="11" class="aas-empty">평가한 기록이 없습니다.</td></tr>';
   return '<div class="agd2-set"><b>통과 기준</b> 통과율 <input id="agd-pass" type="number" min="0" max="100" value="' + AGD.passRate + '"> % 이상'
-    + '<button class="adm-btn sm" onclick="agdPassSave()">저장</button><span class="adm-muted">전체 평가 회차가 이보다 낮으면 \'배포 보류\'로 표시합니다(일부만 평가한 회차는 제외). 막대의 세로선이 기준입니다.</span></div>'
+    + '<button class="adm-btn sm" onclick="agdPassSave()">저장</button><span class="agd2-hint">전체 평가 회차가 이보다 낮으면 \'배포 보류\'로 표시합니다(일부만 평가한 회차는 제외). 막대의 세로선이 기준입니다.</span></div>'
     + '<div class="adm-toolbar aas-bar"><span class="aas-cnt">총 <b>' + runs.length + '</b>회 평가</span></div>'
     + '<div class="aas-scroll"><table class="adm-table aas-table agd2-table"><thead><tr><th>회차</th><th>실행일시</th><th>Agent 버전</th><th>범위</th><th class="num">대상</th><th class="num">통과</th><th class="num">실패</th><th>통과율</th><th class="num">퇴행</th><th>실행자</th><th style="text-align:center">상세</th></tr></thead><tbody>' + body + '</tbody></table></div>'
-    + '<div class="adm-note">※ Agent 를 바꿀 때마다 평가해 회차별로 비교합니다. <b>퇴행</b> = 바로 앞에 평가했을 때는 통과였는데 이번에 실패한 질문(Agent 를 바꾸며 망가진 것).</div>';
+    + '<div class="adm-note agd2-note">※ Agent 를 바꿀 때마다 평가해 회차별로 비교합니다. <b>퇴행</b> = 바로 앞에 평가했을 때는 통과였는데 이번에 실패한 질문(Agent 를 바꾸며 망가진 것).</div>';
 }
 function agdPassSave() {
   var el = document.getElementById('agd-pass'), v = el ? Number(el.value) : NaN;
@@ -524,9 +523,9 @@ function agdRunDetail(id) {
     + '.agd2-card span{display:block;font-weight:800;margin-bottom:2px}.agd2-card b{font-size:20px;font-weight:900;color:#0f172a;margin-right:2px;font-variant-numeric:tabular-nums}'
     + '.agd2-card b.ok{color:#167a4a}.agd2-card b.fail{color:#c40025}.agd2-card b.warn{color:#b45309}.agd2-card em{font-style:normal;font-size:12.5px}.agd2-hold{color:#c40025;font-weight:800;font-size:12.5px;margin-top:2px}'
     + '.aas-searchbox .agd2-q{width:260px}'
-    + '.agd2-table td{vertical-align:top;font-size:13.5px}.agd2-ck{width:30px;text-align:center}.agd2-off td{color:#94a3b8}'
+    + '.agd2-table td{vertical-align:top;font-size:13.5px}.agd2-ck{width:30px;text-align:center}.agd2-off td{color:#64748b}.agd2-nw{white-space:nowrap}.agd2-table td{word-break:keep-all}.agd2-table .adm-muted{color:#64748b}.agd2-last b+em{display:block;margin-top:2px}.agd2-note{color:#475569}.agd2-tot{color:#475569}.agd2-hint{color:#475569;font-size:13px}.agd2-offtag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:4px;background:#eef2f7;color:#475569;font-size:12px;font-weight:700;vertical-align:1px}'
     + '.agd2-link{border:0;background:none;padding:0;font:inherit;font-weight:800;color:#0f172a;cursor:pointer;text-align:left}.agd2-link:hover{color:var(--sk-blue-deep,#1d4ed8);text-decoration:underline}'
-    + '.agd2-sub{margin-top:3px;font-size:12.5px;color:#64748b;line-height:1.55}.agd2-tags{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}'
+    + '.agd2-sub{margin-top:3px;font-size:12.5px;color:#475569;line-height:1.55}.agd2-tags{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}'
     + '.agd2-mini{font-size:11.5px;font-weight:700;color:#475569;background:#f1f5f9;border-radius:5px;padding:1px 6px}'
     + '.agd2-crit{font-size:12.5px;color:#475569;line-height:1.6}.agd2-ref{display:inline-block;font-family:var(--sk-mono,ui-monospace,Consolas,monospace);font-size:11.5px;background:#eef2ff;color:#3730a3;border-radius:4px;padding:0 5px;margin:2px 3px 0 0}.agd2-ref.gone{background:#fee2e2;color:#b91c1c;text-decoration:line-through}'
     + '.agd2-res{border:0;background:none;padding:0;cursor:pointer}.agd2-res:hover .adm-pill{filter:brightness(.95);text-decoration:underline}'

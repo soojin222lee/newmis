@@ -6,6 +6,8 @@
 #   저장 버그 고침(예전엔 새로고침하면 사라짐) · 판정 상세 · 평가 이력(퇴행 · 통과 기준 · 배포 보류) · 판정 기준(수치 · 필수/금지 문구 · 허용 오차) ·
 #   근거 기준 데이터 연결(바뀌면 재평가 필요) · 테스트 전제 · 바꿔 말하기 · 이어지는 대화 · 되묻기/거절 의도 · 출처 값 비교 · 선택/실패만 평가 · 등록/수정자 · 검색 · 엑셀
 
+# [2026.12.08 남주] UX 점검 — 두 표의 '사용' · '관리' 칸 뺌(제외만 이름 옆 '제외' 배지, 수정 · 사용 여부는 이름을 눌러 팝업에서 — 기준 데이터 팝업에 '사용' 체크 추가) · 판정 기준 · 프로젝트 글자가 중간에서 안 끊기게 · 표 아래 안내 한 줄 · 메뉴 머리의 데이터 출처 중복 뺌 · 글자 대비
+
 screen:
   id: s-admin-golden
   name: Golden Data set 관리 (Agent 평가 질문 · 정답 셋 + 기준 데이터 셋 + 평가 이력)
@@ -50,13 +52,13 @@ elements:
       front: { handler: "agdCsv()", file: "admin-asis-golden.js:agdCsv", logic: "CSV(엑셀에서 열림, BOM) — 판정 기준 · 근거 · 대화 · 최근 결과 · 수정자 포함" }, backend: null, result: 파일 }
   - { id: btn-golden-add, label: "＋ 질문 등록 (팝업 열기)", type: button, crud: C, area: "표 위 툴바", event: onclick,
       front: { handler: "agdQaForm(null)", file: "admin-asis-golden.js:agdQaForm", logic: "등록 팝업" }, backend: null, result: 등록 팝업 }
-  - { id: grid-golden-qa, label: "질문 표 (ID · 질문 · 기대 답변 · 기대 의도 · 판정 기준 · 근거 · 최근 결과 · 사용 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
-      front: { handler: "agdQaHtml", file: "admin-asis-golden.js:agdQaHtml", logic: "질문 아래 기대 답변 요지 · '바꿔 말하기 N' · '대화 N단계'. 판정 기준 = 수치 · 필수 문구 · 금지 문구 수 + 근거 GD 배지(지워진 GD 는 줄 그음). 제외 질문은 흐리게. 1366 가로 스크롤 없음" }, backend: null, result: 질문 목록 }
+  - { id: grid-golden-qa, label: "질문 표 (선택 · ID · 질문 · 기대 답변 · 기대 의도 · 판정 기준 · 근거 · 최근 결과)", type: grid, crud: R, area: 본문 표, event: none,
+      front: { handler: "agdQaHtml", file: "admin-asis-golden.js:agdQaHtml", logic: "질문 아래 기대 답변 요지 · '바꿔 말하기 N' · '대화 N단계'. 판정 기준 = 수치 · 필수 문구 · 금지 문구 수 + 근거 GD 배지(지워진 GD 는 줄 그음). 제외 질문은 질문 옆 회색 '제외' 배지 + 조금 흐리게. 판정 기준은 항목('금지 문구 1')이 중간에서 줄바꿈되지 않음. 1366 가로 스크롤 없음" }, backend: null, result: 질문 목록 }
   - { id: btn-golden-result, label: "최근 결과 (눌러서 판정 상세 팝업 열기)", type: link, crud: R, area: 본문 표, event: onclick,
       front: { handler: "agdResult(id[,회차])", file: "admin-asis-golden.js:agdResult", logic: "결과 · 퇴행/개선 · 회차 · Agent 버전 · 응답 시간 · 기대 의도 vs Agent 가 읽은 의도 · 기대 답변 요지 · Agent 실제 답변 · 판정 항목별 맞음/틀림 · 지난 결과" }, backend: null, result: 판정 상세 팝업 }
-  - { id: btn-golden-toggle-qa, label: "사용 / 제외 (질문)", type: toggle, crud: U, area: 본문 표, event: onclick,
-      front: { handler: "agdToggleQa(id)", file: "admin-asis-golden.js:agdToggleQa", logic: "평가 대상 포함 여부 — 바로 저장" }, backend: null, result: 목록 갱신 }
-  - { id: btn-golden-edit-qa, label: "수정 · 질문 제목 (질문 수정 팝업 열기)", type: button, crud: U, area: 본문 표, event: onclick,
+  - { id: txt-golden-qa-off, label: "제외 배지 (질문)", type: text, crud: R, area: 본문 표, event: none,
+      front: { handler: "agdQaHtml", file: "admin-asis-golden.js:agdQaHtml", logic: "평가에서 뺀 질문만 질문 옆에 '제외'. 사용 · 제외는 질문 팝업의 '사용(평가에 넣기)' 체크로 바꿈. [2026.12.08] 예전 '사용' 칸 토글은 줄마다 초록 '사용'이 반복돼 뺌" }, backend: null, result: 표시 }
+  - { id: btn-golden-edit-qa, label: "질문 제목 (눌러서 질문 수정 팝업 열기)", type: button, crud: U, area: 본문 표, event: onclick,
       front: { handler: "agdQaForm(id)", file: "admin-asis-golden.js:agdQaForm", logic: "입력값은 AGD_FD 에(대화 단계를 추가 · 빼도 남음)" }, backend: null, result: 수정 팝업 }
   - { id: inp-golden-qa-form, label: "질문 팝업 입력 (질문* · 기대 의도* · 사용 · 바꿔 말하기 · 기대 답변 요지* · 프로젝트 · 예산 버전 · 시나리오 · 꼭 들어갈 수치 · 허용 오차 · 꼭 들어갈 문구 · 들어가면 안 되는 문구 · 근거 기준 데이터)", type: input, crud: U, area: "질문 팝업", event: oninput,
       front: { handler: "agdFd · agdFdLines(한 줄에 하나) · agdFdRef(체크)", file: "admin-asis-golden.js:agdQaFormRender", logic: "근거 기준 데이터는 GD 목록에서 체크(값 함께 보임). 위쪽에 등록 · 수정자와 날짜" }, backend: null, result: 입력값 }
@@ -69,16 +71,16 @@ elements:
   # ── ② 기준 데이터 셋 ──
   - { id: inp-golden-ref-q, label: "항목 · 출처 시스템 · 출처 값과 다른 것만", type: input, crud: R, area: "기준 데이터 조회 조건", event: oninput,
       front: { handler: "agdRSet(키,값) · agdRSearch() · agdRReset()", file: "admin-asis-golden.js:agdRSet", logic: "[조회]를 눌러야 적용" }, backend: null, result: 조회 조건 }
-  - { id: grid-golden-ref, label: "기준 데이터 표 (ID · 항목 · 설명 · 프로젝트 · 기준값 · 현재 출처 값 · 출처 시스템 · 기준일 · 연결 질문 · 사용 · 관리)", type: grid, crud: R, area: 본문 표, event: none,
+  - { id: grid-golden-ref, label: "기준 데이터 표 (ID · 항목 · 설명 · 프로젝트 · 기준값 · 현재 출처 값 · 출처 시스템 · 기준일 · 연결 질문)", type: grid, crud: R, area: 본문 표, event: none,
       front: { handler: "agdRefHtml", file: "admin-asis-golden.js:agdRefHtml", logic: "현재 출처 값이 다르면 빨강 + [출처 값으로 갱신], 같으면 '같음'. 단위별 표시(월은 2026-08). 기준일 90일 넘으면 'N일 지남'" }, backend: "출처 시스템 현재 값 조회(개발 필요)", result: 기준 데이터 목록 }
   - { id: btn-golden-ref-sync, label: "출처 값으로 갱신", type: button, crud: U, area: 본문 표, event: onclick,
       front: { handler: "agdRefSync(id)", file: "admin-asis-golden.js:agdRefSync", logic: "기준값 = 출처 값, 기준일 = 오늘. 연결된(평가한 적 있는) 질문을 재평가 필요로" }, backend: null, result: "갱신 + 토스트(재평가 필요 N건)" }
   - { id: btn-golden-ref-users, label: "연결 질문 N건 (목록 팝업 열기)", type: link, crud: R, area: 본문 표, event: onclick,
       front: { handler: "agdRefUsers(id)", file: "admin-asis-golden.js:agdRefUsers", logic: "이 기준 데이터를 근거로 쓰는 질문 · 최근 결과 · [열기]" }, backend: null, result: 연결 질문 팝업 }
-  - { id: btn-golden-toggle-ref, label: "사용 / 제외 (기준 데이터)", type: toggle, crud: U, area: 본문 표, event: onclick,
-      front: { handler: "agdToggleRef(id)", file: "admin-asis-golden.js:agdToggleRef", logic: "바로 저장" }, backend: null, result: 목록 갱신 }
-  - { id: btn-golden-add-ref, label: "＋ 기준 데이터 등록 · 수정 · 항목 제목 (팝업 열기)", type: button, crud: C, area: "표 위 툴바 · 본문 표", event: onclick,
-      front: { handler: "agdRefForm(id|null)", file: "admin-asis-golden.js:agdRefForm", logic: "입력: 항목* · 설명 · 프로젝트 · 출처 시스템 · 기준값* · 단위(고르기) · 기준일*" }, backend: null, result: 기준 데이터 팝업 }
+  - { id: txt-golden-ref-off, label: "제외 배지 (기준 데이터)", type: text, crud: R, area: 본문 표, event: none,
+      front: { handler: "agdRefHtml", file: "admin-asis-golden.js:agdRefHtml", logic: "쓰지 않는 기준 데이터만 항목 옆에 '제외'. 사용 · 제외는 기준 데이터 팝업의 '사용(Agent 근거로 쓰기)' 체크로 바꿈" }, backend: null, result: 표시 }
+  - { id: btn-golden-add-ref, label: "＋ 기준 데이터 등록 · 항목 제목 (눌러서 수정 팝업 열기)", type: button, crud: C, area: "표 위 툴바 · 본문 표", event: onclick,
+      front: { handler: "agdRefForm(id|null)", file: "admin-asis-golden.js:agdRefForm", logic: "입력: 항목* · 설명 · 프로젝트 · 출처 시스템 · 기준값* · 단위(고르기) · 기준일* · 사용(Agent 근거로 쓰기, 기본 켬 — 2026.12.08 추가)" }, backend: null, result: 기준 데이터 팝업 }
   - { id: btn-golden-save-ref, label: "등록 · 저장 (기준 데이터 팝업)", type: button, crud: U, area: "기준 데이터 팝업", event: onclick,
       front: { handler: "agdRefSave()", file: "admin-asis-golden.js:agdRefSave", logic: "검사: 항목 · 기준값 · 기준일, 월은 6자리. 값 · 단위가 바뀌면 연결 질문 재평가 필요" }, backend: null, result: "목록 갱신 + 토스트" }
   - { id: btn-golden-del-ref, label: "삭제 (기준 데이터 팝업 → 확인)", type: button, crud: D, area: "기준 데이터 팝업", event: onclick,
