@@ -43,10 +43,10 @@ var AMG_GROUPS = [
   { key: 'batch',   icon: '⏱', title: '배치 / 스케줄',    group: 'ops',    tabs: ['batch'] },
   // [2026.12.01 6차] 운영 알림 + 로그 · 이력 + 외부 연동 → 한 메뉴(키는 예전 이력 조회 'hist' 그대로, 옛 주소 #notify 는 이 메뉴의 운영 알림 탭으로)
   // [2026.12.03] 운영 알림 탭 없앰(요청 — AS-IS 에도 없는 화면) → 탭: 로그 · 이력 · 외부 연동. 옛 주소 #notify 는 로그 · 이력 탭으로(AMG_ALIAS)
-  { key: 'hist',    icon: '🔔', title: '운영 관리',        group: 'ops',    tabs: ['log', 'integ'],
+  { key: 'hist',    icon: '🔔', title: '운영 관리 (수정중)', group: 'ops',    tabs: ['log', 'integ'],
     desc: '사용자 활동 로그와 외부 시스템 연동 상태를 탭으로 나눠 봅니다.' },   // [2026.12.08] 괄호 안내 뺌(UX 점검)
   // [2026.12.02] Golden 화면을 탭 3개로(admin-asis-golden.js — 석완 admin-golden.js 의 화면 안 탭을 덮음)
-  { key: 'golden',  icon: '🏅', title: 'Golden Data set 관리', group: 'agent', tabs: ['goldqa', 'goldref', 'goldrun'],
+  { key: 'golden',  icon: '🏅', title: 'Golden Data set 관리 (수정중)', group: 'agent', tabs: ['goldqa', 'goldref', 'goldrun'],
     desc: '예산관리 Agent 평가용 질문 · 정답 셋과 답변 근거가 되는 기준 데이터를 관리하고, Agent 를 바꿀 때마다 평가해 회차별로 비교합니다.' },
 ];
 // 예전 묶음 주소 → 지금 묶음 (2차 개편으로 없어진 묶음)
