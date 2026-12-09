@@ -374,6 +374,7 @@ AS-IS 버그(따라 하지 않음): 조회 조건 '식별자' 칸 값이 `name`(
 | 그대로 | `GET /accountDays` (QueryDSL · 페이지) · `GET /accountDays/:applyYearList` · `GET /accountDays/search/findFirstByApplyYearMonth` (`basis:accountDay/rest/AccountDayRestController.java`) | 조회 · 연도 목록 · 한 달 | 같음 |
 | 바꿈 | `POST /accountDays/:saveList` (`basis:accountDay/AccountDayLogic.java` `saveListAccountDay`) | 연월 순으로 정렬 → 줄마다 **앞 달 결산일을 이전 결산일에 넣고 저장**. 앞 달이 없으면 오류. **표가 비어 있을 때 첫 줄은 저장하지 않고 넘어감**(버그). 이전 마감일은 안 채움. 같은 연월 중복을 막는 설정이 엔티티에 없음(DB 제약은 확인 필요) | 추가 · 수정을 한 번에. 같은 연월이면 고치기(지금은 새 줄이 생길 수 있음), 결산일 ≤ 마감일 · 앞 달보다 뒤 검사(목업 규칙)를 서버에도 |
 | 그대로 | `DELETE /accountDays/:deleteList` | 실제 삭제 | 마감일이 안 온 줄만 지우게 서버에서도 막기 |
+| 바꿈 | `POST /accountDays/:saveList` 의 수정 | 마감 지난 달도 고침 | **2026.12.09** 마감일이 지난 달은 화면에서 고치지 못함 → 저장 때 서버에서도 그 달 값 바꿈을 막기 |
 | 확인 | 권한 | `saveList` · `deleteList` 에 **권한 검사가 없음** | 운영자 · 시스템관리자 + IP 로 막기 |
 
 #### 목업에서 틀린 곳
