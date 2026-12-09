@@ -238,6 +238,8 @@ function ausEdSave() {
   AUS_ED = null; ausPersist(); asiteRender();
   admToast('저장했습니다. (' + n + '건' + (add ? ' · 새 사용자 ' + add + '명' : '') + (del ? ' · 삭제 ' + del + '명' : '') + (back ? ' · 되살림 ' + back + '명' : '') + ')');
 }
+// [2026.12.09] 새 줄의 조직 · 직위 · 직책 — 입력 막음(회색 칸)
+function ausEdLock() { return '<td><input class="aus-in aus-lock" value="" placeholder="-" disabled title="사용자 등록 때는 넣지 않습니다"></td>'; }
 // 수정 모드에서 고칠 수 있는 줄(임시사용자 · 새 줄) — n: 목록 번호(새 줄은 null)
 function ausEdRowHtml(r, n) {
   var E = (AUS_ED.err || {})[r._key] || {};
@@ -251,7 +253,7 @@ function ausEdRowHtml(r, n) {
   return '<tr class="aus-edrow' + (r._new ? ' aus-new' : '') + (r._del ? ' aus-del' : '') + '">'
     + '<td class="num adm-muted">' + (n == null ? '-' : n + 1) + '</td>'
     + (r._new ? cell('emp', '예: T0020') : '<td class="adm-code">' + ausE(r.emp) + '</td>')
-    + cell('name', '필수') + cell('dept', '예: (외부) 협력사 파견') + cell('pos', '') + cell('duty', '') + cell('email', '필수') + cell('phone', '')
+    + cell('name', '필수') + (r._new ? ausEdLock() + ausEdLock() + ausEdLock() : cell('dept', '예: (외부) 협력사 파견') + cell('pos', '') + cell('duty', '')) + cell('email', '필수')   // [2026.12.09] 행 추가(새 줄)는 조직 · 직위 · 직책 막음(현업) + cell('phone', '')
     + '<td><span class="aus-src own">직접 등록</span></td>'
     + '<td><select class="aus-in" onchange="ausEdSet(' + q + ",'status'" + ',this.value)"' + (r._del ? ' disabled' : '') + '>' + ['활성', '비활성'].map(function (s) { return '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td>'
     + (r._new ? cell('pw', '영문 · 숫자 · 특수문자 8자 이상', 'password')
@@ -309,6 +311,7 @@ function ausDel(emp) {
     + '.aus-edbar{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:13.5px;color:#92400e}.aus-edbar b{color:#78350f}'
     + '.aus-edtable{table-layout:fixed;width:100%}.aus-edtable td,.aus-edtable th{padding-left:5px;padding-right:5px}.aus-edtable td{vertical-align:top;padding-top:8px;padding-bottom:8px}.aus-edtable .aus-in{width:100%;min-width:0;padding:5px 7px;font-size:13px}.aus-edtable{min-width:1006px}.aus-edtable th:nth-child(1){width:40px}.aus-edtable th:nth-child(2){width:70px}.aus-edtable th:nth-child(3){width:84px}.aus-edtable th:nth-child(4){width:130px}.aus-edtable th:nth-child(5){width:64px}.aus-edtable th:nth-child(6){width:64px}.aus-edtable th:nth-child(7){width:140px}.aus-edtable th:nth-child(8){width:104px}.aus-edtable th:nth-child(9){width:76px}.aus-edtable th:nth-child(10){width:70px}.aus-edtable th:nth-child(11){width:76px}.aus-edtable th:nth-child(12){width:88px}.aus-edtable td.aus-stick{white-space:normal;line-height:1.5}.aus-edtable .aus-del-tag{display:block}.aus-edtable tr.aus-lock td:not(:nth-child(3)){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aus-edtable tr.aus-del td.aus-stick{opacity:1;background:#fef2f2}.aus-edtable tr.aus-lock td{color:#64748b;vertical-align:middle}.aus-edtable .aus-err{font-size:11.5px}.aus-edtable th .req{color:#dc2626}'
     // [2026.12.07 UX 점검 3번 — A] 수정 모드 칸 구성은 그대로, 칸 너비를 px 로 좁혀 넘침을 줄임(1180 → 1006px). 남는 넘침은 옆으로 밀어 보고, 삭제 칸은 오른쪽 고정 + 그림자
+    + '.aus-in.aus-lock{background:#eef1f5;border-color:#e2e8f0;cursor:not-allowed}.aus-in.aus-lock::placeholder{color:#64748b}'
     + '.aus-edtable tr.aus-new td{background:#f0f9ff}.aus-edtable td.aus-stick{vertical-align:middle}.aus-edtable tr.aus-del td{background:#fef2f2;opacity:.75}.aus-edtable tr.aus-del .aus-in{text-decoration:line-through}.aus-del-tag{color:#b91c1c;font-size:12px;font-weight:700}'
     + '.aas-dt .req{color:#dc2626;margin-left:2px}.aus-new-guide{margin:14px 20px 0;padding:9px 12px;border-radius:8px;background:#f8fafc;color:#475569;font-size:13px;line-height:1.6}'
     + '.aus-editing{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;vertical-align:2px}'

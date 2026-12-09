@@ -22,6 +22,7 @@
 # [2026.12.07 남주] 삭제 = 지우지 않고 '삭제됨'으로 남김(조직도와 같은 방식) · 비활성 · 삭제된 사용자는 기본 숨김, [비활성 · 삭제된 사용자 보기] 체크로 봄 ·
 #   수정 모드에서 삭제된 줄에 [되살리기] → [저장] · 상태 표시 비활성 = 회색, 삭제됨 = 빨강(조직도의 폐쇄 · 삭제됨과 같은 색) · 수정 중 줄의 'HR 줄은 HR 에서 바뀝니다'는 표 아래 안내로 옮김
 # [2026.12.07 남주] 수정 모드 선택 입력칸(직위 · 직책 · 연락처) 안의 '선택' 글자 없앰(드롭다운처럼 읽힘 — 공통코드와 같게)
+# [2026.12.09 남주] [＋ 행 추가]로 넣는 새 줄은 조직 · 직위 · 직책 칸을 막음(회색 · '-' · 마우스 올리면 '사용자 등록 때는 넣지 않습니다') — 이미 있는 직접 등록 줄은 그대로 고침
 screen:
   id: s-admin-user
   name: 사용자
@@ -78,17 +79,17 @@ elements:
   - { id: btn-user-add, label: "＋ 사용자 등록", type: button, crud: C, area: "목록 위 툴바", event: "onclick",
       front: { handler: "ausEditStart(true)", file: "admin-asis-user.js:ausEditStart", logic: "수정 모드로 들어가며 맨 위에 빈 줄을 하나 더함(첫 칸에 커서)" }, backend: null, result: "수정 모드 + 빈 줄" }
   - { id: btn-user-row-add, label: "＋ 행 추가 (수정 모드)", type: button, crud: C, area: "수정 중 줄", event: "onclick",
-      front: { handler: "ausEdAdd()", file: "admin-asis-user.js:ausEdAdd", logic: "맨 위에 새 사용자 빈 줄" }, backend: null, result: "빈 줄" }
+      front: { handler: "ausEdAdd()", file: "admin-asis-user.js:ausEdAdd", logic: "맨 위에 새 사용자 빈 줄. 새 줄은 조직 · 직위 · 직책 칸이 막혀 있음(ausEdLock, 2026.12.09) — 사번 · 이름 · 이메일 · 연락처 · 비밀번호만 넣음" }, backend: null, result: "빈 줄" }
   - { id: inp-user-ed-emp, label: "사번 (새 줄만, 필수)", type: input, crud: C, area: "수정 표", event: "oninput",
       front: { handler: "ausEdSet(줄,'emp',값)", file: "admin-asis-user.js:ausEdSet", logic: "사번 = Login ID(사번@skcc.com). 저장 때 비었거나 이미 있는 사번이면 칸 아래 빨간 글씨. 있던 사람은 사번을 못 바꿈(글자)" }, backend: null, result: "입력값" }
   - { id: inp-user-ed-name, label: "이름 (필수)", type: input, crud: U, area: "수정 표", event: "oninput",
       front: { handler: "ausEdSet(줄,'name',값)", file: "admin-asis-user.js:ausEdSet", logic: "비면 '※ 필수 항목입니다.' — 입력하면 그 칸 오류 표시가 바로 사라짐" }, backend: null, result: "입력값" }
   - { id: inp-user-ed-dept, label: "조직 (선택)", type: input, crud: U, area: "수정 표", event: "oninput",
-      front: { handler: "ausEdSet(줄,'dept',값)", file: "admin-asis-user.js:ausEdSet", logic: "예: (외부) 협력사 파견" }, backend: null, result: "입력값" }
+      front: { handler: "ausEdSet(줄,'dept',값)", file: "admin-asis-user.js:ausEdSet", logic: "이미 있는 직접 등록 줄만. 예: (외부) 협력사 파견. [＋ 행 추가] 새 줄은 막힘(ausEdLock, 2026.12.09)" }, backend: null, result: "입력값" }
   - { id: inp-user-ed-pos, label: "직위 (선택)", type: input, crud: U, area: "수정 표", event: "oninput",
-      front: { handler: "ausEdSet(줄,'pos',값)", file: "admin-asis-user.js:ausEdSet", logic: "필수 아님" }, backend: null, result: "입력값" }
+      front: { handler: "ausEdSet(줄,'pos',값)", file: "admin-asis-user.js:ausEdSet", logic: "필수 아님. 이미 있는 직접 등록 줄만 — 새 줄은 막힘(2026.12.09)" }, backend: null, result: "입력값" }
   - { id: inp-user-ed-duty, label: "직책 (선택)", type: input, crud: U, area: "수정 표", event: "oninput",
-      front: { handler: "ausEdSet(줄,'duty',값)", file: "admin-asis-user.js:ausEdSet", logic: "필수 아님" }, backend: null, result: "입력값" }
+      front: { handler: "ausEdSet(줄,'duty',값)", file: "admin-asis-user.js:ausEdSet", logic: "필수 아님. 이미 있는 직접 등록 줄만 — 새 줄은 막힘(2026.12.09)" }, backend: null, result: "입력값" }
   - { id: inp-user-ed-email, label: "이메일 (필수)", type: input, crud: U, area: "수정 표", event: "oninput",
       front: { handler: "ausEdSet(줄,'email',값)", file: "admin-asis-user.js:ausEdSet", logic: "필수 · 형식 검사 '※ 유효한 이메일 값을 입력하세요.'(AS-IS 문구)" }, backend: null, result: "입력값" }
   - { id: inp-user-ed-phone, label: "연락처 (선택)", type: input, crud: U, area: "수정 표", event: "oninput",
@@ -118,7 +119,7 @@ requirements:
   - { id: FR-USR-03, text: "관리자는 왼쪽 조직을 눌러 그 조직(하위 포함) 사용자만 볼 수 있어야 한다" }
   - { id: FR-USR-04, text: "목록은 사번 · 이름 · 조직 · 직위 · 직책(한 칸) · 이메일 · 연락처 · 구분을 보여야 한다" }
   - { id: FR-USR-05, text: "HR 사람의 정보는 이 화면에서 고칠 수 없어야 하며, [수정]을 누르면 지금 보던 목록 그대로에서 직접 등록 줄만 입력칸으로 바뀌어 고칠 수 있어야 한다(팝업 없음)" }
-  - { id: FR-USR-06, text: "관리자는 [＋ 사용자 등록]으로 새 줄에 사번 · 이름 · 이메일 · 비밀번호(필수)와 조직 · 직위 · 직책 · 연락처(선택)를 넣어 등록할 수 있어야 하며, Login ID 는 사번이어야 한다" }
+  - { id: FR-USR-06, text: "관리자는 [＋ 사용자 등록]으로 새 줄에 사번 · 이름 · 이메일 · 비밀번호(필수)와 연락처(선택)를 넣어 등록할 수 있어야 하며(새 줄의 조직 · 직위 · 직책은 막힘), Login ID 는 사번이어야 한다" }
   - { id: FR-USR-07, text: "관리자는 직접 등록한 사용자를 비활성으로 바꾸고, 비밀번호를 초기화하고, 삭제할 수 있어야 한다(삭제는 저장 때 반영, 권한 그룹에서도 빠짐)" }
   - { id: FR-USR-11, text: "삭제한 사용자는 실제로 지우지 않고 삭제됨으로 남겨야 하며, 비활성 · 삭제된 사용자는 기본으로 숨기고 필요할 때 켜서 볼 수 있어야 한다" }
   - { id: FR-USR-12, text: "관리자는 삭제된 직접 등록 사용자를 되살릴 수 있어야 한다(저장 때 반영)" }
