@@ -44,7 +44,7 @@ var AMG_GROUPS = [
   // [2026.12.01 6차] 운영 알림 + 로그 · 이력 + 외부 연동 → 한 메뉴(키는 예전 이력 조회 'hist' 그대로, 옛 주소 #notify 는 이 메뉴의 운영 알림 탭으로)
   // [2026.12.03] 운영 알림 탭 없앰(요청 — AS-IS 에도 없는 화면) → 탭: 로그 · 이력 · 외부 연동. 옛 주소 #notify 는 로그 · 이력 탭으로(AMG_ALIAS)
   { key: 'hist',    icon: '🔔', title: '운영 관리', group: 'ops',    tabs: ['log', 'integ'],
-    desc: '사용자 활동 로그와 외부 시스템 연동 작업의 실행 기록을 탭으로 나눠 봅니다.' },   // [2026.12.08] 괄호 안내 뺌(UX 점검)
+    desc: '로그인 이력과 외부 시스템 연동 작업의 실행 기록을 탭으로 나눠 봅니다.' },   // [2026.12.08] 괄호 안내 뺌(UX 점검)
   // [2026.12.02] Golden 화면을 탭 3개로(admin-asis-golden.js — 석완 admin-golden.js 의 화면 안 탭을 덮음)
   { key: 'golden',  icon: '🏅', title: 'Golden Data set 관리 (수정중)', group: 'agent', tabs: ['goldqa', 'goldref', 'goldrun'],
     desc: '예산관리 Agent 평가용 질문 · 정답 셋과 답변 근거가 되는 기준 데이터를 관리하고, Agent 를 바꿀 때마다 평가해 회차별로 비교합니다.' },
@@ -64,7 +64,7 @@ var AMG_SUB = {
   goldqa:  { title: '질문 · 정답 셋', icon: '🏅', desc: '평가 질문과 판정 기준(기대 의도 · 꼭 들어갈 수치 · 문구 · 이어지는 대화)을 관리하고 평가를 실행합니다. 결과를 누르면 판정 상세.', src: '관리자 직접 등록 · 평가는 예산관리 Agent 호출', render: function () { return agdQaHtml(); } },
   goldref: { title: '기준 데이터 셋', icon: '🏅', desc: 'Agent 답변 · 제안의 근거가 되는 기준값을 출처 시스템 값과 비교해 관리합니다.', src: '관리자 직접 등록 · 출처 시스템(AI PMO · ERP 등) 값 비교', render: function () { return agdRefHtml(); } },
   goldrun: { title: '평가 이력', icon: '🏅', desc: '평가 회차별 Agent 버전 · 통과율 · 퇴행 건수를 비교하고 통과 기준을 정합니다.', src: '평가 실행 기록', render: function () { return agdRunsHtml(); } },
-  log:    { title: '로그 · 이력', desc: '사용자가 어느 화면에 접속해 무엇을 했는지 시스템이 자동으로 남긴 기록입니다. 줄을 누르면 요청 · 오류 내용을 봅니다.' }, integ: { title: '외부 연동', desc: 'ERP · HR · 구매 등 외부 시스템과 주고받는 연동 작업이 언제 돌았고 성공했는지 봅니다. 줄을 누르면 실행 이력을 봅니다.', src: '연동 작업 실행 기록 (배치 Job · proxy, 보기 전용)' }, batch: { title: '배치 / 스케줄' }, file: { title: '첨부파일' },
+  log:    { title: '로그 · 이력', desc: '누가 언제 어디(IP)서 로그인 · 로그아웃했는지, 로그인에 실패했다면 왜 실패했는지 봅니다.' }, integ: { title: '외부 연동', desc: 'ERP · HR · 구매 등 외부 시스템과 주고받는 연동 작업이 언제 돌았고 성공했는지 봅니다. 줄을 누르면 실행 이력을 봅니다.', src: '연동 작업 실행 기록 (배치 Job · proxy, 보기 전용)' }, batch: { title: '배치 / 스케줄' }, file: { title: '첨부파일' },
 };
 
 var AMG_ORIG = {};          // 원래 메뉴 정의(key → section)
