@@ -1,6 +1,10 @@
 # rawdata: 관리자 > 운영 관리 > [외부 연동] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
-# [2026.12.08 남주] 등록 · 수정 표(admin.js admTable('integ')) → 연동 상태판(보기 전용)으로 바꿈 — 헬스 체크(응답하나) + 마지막 데이터 수신(제때 들어왔나)
+# [2026.12.08 남주] 등록 · 수정 표(admin.js admTable('integ')) → 연동 상태판(보기 전용)으로 바꿈 — 헬스 체크 + 마지막 데이터 수신
+# [2026.12.09 남주 2차] 작업 이름을 파란 링크 글자로 · '예시' 태그 · '마지막 실행 실패 N개' 배지 · 건수 칸 뺌 · 메뉴 이름 '운영 관리 (수정중)' → '운영 관리'
+# [2026.12.09 남주] 현업 설명으로 다시 만듦 — 외부 시스템 연동 작업(배치 Job · 프로세스)을 proxy 로 딸 수 있음.
+#   헬스 체크(상태 · 응답 시간 · 최근 7일 · [지금 확인] · 자동 확인)는 뺌 → 시스템 - 연동 작업 목록(예: ERP - 환율, ERP - 전표 생성) + 시스템 필터 + 줄을 누르면 실행 이력 팝업.
+#   백엔드에서 연동 범위를 정하면 목록 · 칸이 바뀔 수 있음(현업).
 
 screen:
   id: s-admin-integ
@@ -8,44 +12,60 @@ screen:
   menu_path: "관리자 > 운영 관리 > [외부 연동] 탭"
   route: "/admin.html#hist (옛 주소 #integ 로 와도 이 탭으로 열림)"
   entry: "adminGo('hist') → amgTab('hist','integ') → amgBody → admSectionBody('integ') → aopIgHtml"
-  data_source: "헬스 체크 결과 · 연동 수신 기록 (보기 전용)"
-  asis_source: "없음 — AS-IS 관리자에 외부 연동 화면이 없음. 연동 주소는 서버 설정(application.yml 의 service-urls), 받는 데이터는 base-biz-integration 이 BZI_* 테이블로 받아 둠(조회 API 만 있음). 서버 헬스 체크 주소(/actuator/health)는 쿠버네티스 배포 설정에 있음(base-biz-basis/k8s/deployment.yml)"
+  data_source: "연동 작업 실행 기록 (배치 Job · proxy, 보기 전용)"
+  asis_source: "AS-IS 관리자에 외부 연동 화면 없음. 목록 근거 = base-batch 의 Job(패키지 erp · hr · epis · ams · serviceflow · salesforce)과 BaseScheduler 주석의 실행 주기, 받는 곳은 base-biz-integration *Proxy · BZI_* 테이블"
   source_files:
-    - public/js/admin-asis-ops.js   # 상태판(aopIgHtml) · 상세(aopIgOpen) · 지금 확인(aopIgCheck) · 목업 데이터(AOP_IG) — admin.js 의 admTable('integ') 를 admSectionBody 데코레이터로 덮음
+    - public/js/admin-asis-ops.js   # 목록(aopIgHtml) · 조건(aopIgSet · aopIgSearch · aopIgReset · aopIgFail) · 실행 이력 팝업(aopIgOpen · aopIgPop · aopIgHq · aopIgHqGo · aopIgHpGo) · 목업(AOP_IG · aopIgRunsOn) — admin.js 의 admTable('integ') 를 admSectionBody 데코레이터로 덮음
+    - public/js/admin-asis.js       # 실행일 달력 막기(aasRange · aasRangeSync)
     - public/js/admin-menu-group.js # 탭 소개 · 데이터 출처(AMG_SUB.integ)
     - public/js/admin.js            # 원래 등록 · 수정 표(ADM.integ) — 수정하지 않음
   purpose: >
-    연결된 다른 시스템(ERP · HR · 구매 · 그룹포털)이 지금 응답하는지와, 받아 와야 할 데이터가 제때 들어왔는지를 한 표로 보고,
-    문제가 있는 곳을 눌러 받는 데이터별 마지막 수신 · 최근 확인 기록을 본다.
-  asis_diff: "AS-IS 에 없는 새 화면. 예전 목업의 연동 등록 · 수정 · 삭제 · [저장] · 엔드포인트 · 인증 칸은 뺌 — 연동 추가 · 주소 변경은 개발 코드(받는 테이블마다 조회 코드) + 서버 설정 + 네트워크 작업이라 화면에서 행을 넣어도 데이터가 들어오지 않음"
+    ERP · HR · 구매(EPIS) · AMS · 서비스플로우 · Salesforce 와 주고받는 연동 작업을 시스템 - 작업 단위로 보고,
+    마지막 실행이 언제였고 성공했는지 확인한 뒤, 줄을 눌러 그 작업의 실행 이력(시작 · 종료 · 결과 · 건수 · 오류 내용)을 본다.
+  asis_diff: "AS-IS 에 없는 새 화면. 연동 등록 · 수정 · 삭제는 없음(연동 추가는 개발 작업). 12/08 헬스 체크 상태판은 현업 설명에 따라 뺌"
   to_confirm:
-    - "어떤 시스템을 볼지 — 목업은 base-biz-integration 테이블 주석으로 ERP(회계 · 원가) · HR(인사 · 근태) · 구매(협력사 · 외주) · 그룹포털(전자결재)로 묶음. 어느 테이블이 어느 시스템에서 오는지는 제 해석"
-    - "데이터 수신까지 볼지(받는 배치와 겹침 — 배치 / 스케줄 화면과 나눌 범위)"
-    - "확인 주기(목업 5분) · '느림' 기준(목업 2초) · 응답 없음일 때 메일 알림을 보낼지"
-    - "시스템별 운영 담당 · 연락처"
-  mock: "ERP · HR 정상, 구매 느림(4.8초), 그룹포털 응답 없음(최근 3번). 최근 7일은 날짜로 만든 목업, 오늘 칸은 지금 상태"
+    - "연동 범위 — 백엔드에서 proxy 로 딸 수 있는 작업 목록이 정해지면 목록 · 칸이 바뀔 수 있음(현업)"
+    - "'ERP - 전표 생성'(송신)은 AS-IS 에 없음 — 현업이 든 예라 목업에 넣음(화면에 따로 표시 안 함 — 12/09 '예시' 태그 뺌)"
+    - "Salesforce 고객사 Job 실행 주기(BaseScheduler 에 주석 없음)"
+    - "배치 / 스케줄 화면(Job 관리 · 실행 현황)과 겹치는 범위 — 외부 연동은 외부 시스템 작업만 모아 보는 화면으로 둠(제 해석)"
+    - "실행 이력 보관 기간 · 조회 최대 기간(목업 7일)"
+  mock: "base-batch Job 20개(전표 생성 예시 포함). 실행 기록은 주기대로 날짜마다 만들고 3% 정도 실패. 구매(EPIS) 협력사 매입금액은 오늘 01:00 실패(EPIS DB 연결 시간 초과)"
 
 elements:
-  - { id: txt-integ-checked, label: "마지막 확인 HH:MM · 5분마다 자동 확인 · 확인 필요 N곳(또는 모두 정상)", type: text, crud: R, area: "표 위 왼쪽", event: none,
-      front: { handler: "aopIgHtml", file: "admin-asis-ops.js:aopIgHtml", logic: "확인 필요 = 상태가 정상이 아닌(느림 · 응답 없음) 시스템 수. 있으면 빨간 배지, 없으면 초록 글자" }, backend: null, result: "요약" }
-  - { id: txt-integ-legend, label: "최근 7일 범례 (정상 · 느림 · 응답 없음)", type: text, crud: R, area: "표 위 오른쪽", event: none,
-      front: { handler: "aopIgHtml", file: "admin-asis-ops.js:aopIgHtml", logic: "색만으로 뜻을 알 수 없어 범례를 둠. 칸마다 마우스를 올리면 날짜(요일) · 상태" }, backend: null, result: "범례" }
-  - { id: btn-integ-check, label: "지금 확인", type: button, crud: R, area: "표 위 오른쪽", event: onclick,
-      front: { handler: "aopIgCheck()", file: "admin-asis-ops.js:aopIgCheck", logic: "목업: 마지막 확인 시각을 지금으로 바꾸고 'N곳을 확인했습니다. 확인 필요 N곳' 토스트. 실제로는 모든 시스템 헬스 체크를 바로 한 번 실행(예전 [연결 테스트] 역할)" }, backend: null, result: "상태 다시 확인" }
-  - { id: grid-integ, label: "연동 상태 표 (시스템 · 상태 · 응답 · 마지막 데이터 수신 · 최근 7일)", type: grid, crud: R, area: "외부 연동", event: onclick,
-      front: { handler: "aopIgHtml · 줄 누르면 aopIgOpen(순번)", file: "admin-asis-ops.js:aopIgHtml", logic: "시스템 = 이름 + 무엇을 주고받는지(회계 · 원가 등). 상태 = 정상(초록) · 느림(주황, 2초 넘음) · 응답 없음(빨강). 응답 = 초. 마지막 데이터 수신 = 오늘 가장 늦게 받은 시각 · 오늘 받은 건수 합('○○ 어제 뒤로 안 들어옴' 같은 늦은 데이터 표시는 넣지 않음 — 2026.12.08 요청). 그룹포털처럼 쌓지 않고 화면에서 바로 부르는 연동은 '쌓지 않음 · 화면에서 바로 조회'. 최근 7일 = 날마다 색 칸. 확인 필요 줄은 붉은 바탕" }, backend: null, result: "연동 상세 팝업" }
-  - { id: pop-integ-detail, label: "연동 상세 (받는 데이터 · 최근 확인 기록 · 문의 담당)", type: modal, crud: R, area: "연동 상세 팝업", event: none,
-      front: { handler: "aopIgOpen(순번)", file: "admin-asis-ops.js:aopIgOpen", logic: "받는 데이터 = 데이터 이름 · 테이블 · 마지막 수신 · 건수. 바로 조회형은 설명 한 줄. 최근 확인 기록 = 5분마다 8번(시각 · 결과 · 응답 · 내용 — 예: 연결 시간 초과(10초)). 문의 담당은 현업 확인 필요" }, backend: null, result: "상세" }
-  - { id: btn-integ-close, label: "닫기 · ✕ (상세 팝업)", type: button, crud: N, area: "연동 상세 팝업", event: onclick,
+  - { id: sel-integ-sys, label: "시스템 (조회 조건 — 전체 · ERP · HR · 구매(EPIS) · AMS · 서비스플로우 · Salesforce)", type: select, crud: R, area: "조회 조건", event: onchange,
+      front: { handler: "aopIgSet('sys',값)", file: "admin-asis-ops.js:aopIgSet", logic: "같은 시스템에 작업이 여러 개(ERP - 환율 · ERP - 전표 생성 …)라 시스템으로 거름. [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
+  - { id: sel-integ-result, label: "마지막 결과 (조회 조건 — 전체 · 성공 · 실패)", type: select, crud: R, area: "조회 조건", event: onchange,
+      front: { handler: "aopIgSet('st',값)", file: "admin-asis-ops.js:aopIgSet", logic: "마지막 실행의 결과로 거름. [조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
+  - { id: inp-integ-name, label: "연동 작업 (조회 조건 — 작업 이름 · Job ID)", type: input, crud: R, area: "조회 조건", event: oninput,
+      front: { handler: "aopIgSet('q',값) · Enter=aopIgSearch()", file: "admin-asis-ops.js:aopIgSet", logic: "작업 이름이나 Job ID 에 글자가 들어간 작업만" }, backend: null, result: "조회 조건 입력값" }
+  - { id: btn-integ-reset, label: 초기화, type: button, crud: N, area: "조회 조건", event: onclick,
+      front: { handler: "aopIgReset()", file: "admin-asis-ops.js:aopIgReset", logic: "조건을 모두 비우고 전체 목록" }, backend: null, result: "전체 목록" }
+  - { id: btn-integ-search, label: 조회, type: button, crud: R, area: "조회 조건", event: onclick,
+      front: { handler: "aopIgSearch()", file: "admin-asis-ops.js:aopIgSearch", logic: "입력한 조건을 적용" }, backend: "새로 — 연동 작업 목록 + 마지막 실행 조회 API(백엔드 범위 확정 뒤)", result: "연동 작업 목록" }
+  - { id: txt-integ-count, label: "연동 작업 N개", type: text, crud: R, area: "표 위 왼쪽", event: none,
+      front: { handler: "aopIgHtml", file: "admin-asis-ops.js:aopIgHtml", logic: "조건에 맞는 작업 수" }, backend: null, result: "건수 표시" }
+  - { id: grid-integ, label: "연동 작업 표 (시스템 · 연동 작업 · 방향 · 실행 주기 · 마지막 실행 · 결과)", type: grid, crud: R, area: "외부 연동", event: onclick,
+      front: { handler: "aopIgHtml · 줄 누르면 aopIgOpen(순번)", file: "admin-asis-ops.js:aopIgHtml", logic: "방향 = 수신(그 시스템 → 우리) · 송신(우리 → 그 시스템). 마지막 실행 = 오늘 / 어제 / 날짜 + 시각 · 걸린 시간. 결과 = 성공은 글자, 실패는 빨간 표시 + 줄 연한 빨강(표 위 '마지막 실행 실패 N개' 배지는 12/09 뺌 — 마지막 결과 조건으로 거름). 건수 칸은 12/09 뺌(실행 이력 팝업에만). 작업 이름은 파란 링크 글자(눌러서 이력이 열린다는 표시)" }, backend: null, result: "실행 이력 팝업" }
+  - { id: btn-integ-hist-open, label: "연동 작업 이름 (파란 링크 — 실행 이력 보기)", type: button, crud: R, area: "연동 작업 표 > 연동 작업 칸", event: onclick,
+      front: { handler: "aopIgOpen(순번)", file: "admin-asis-ops.js:aopIgHtml", logic: "[2026.12.09] 줄을 누르면 이력이 열린다는 걸 알기 어려워 작업 이름을 파란 링크 글자로 보임('이력 ›' 글자는 붙였다가 뺌). 줄 어디를 눌러도 같음" }, backend: null, result: "실행 이력 팝업" }
+  - { id: pop-integ-hist, label: "실행 이력 팝업 (방향 · 실행 주기 · Job ID · 저장 테이블 + 실행 기록 표)", type: modal, crud: R, area: "실행 이력 팝업", event: none,
+      front: { handler: "aopIgOpen(순번) → aopIgPop()", file: "admin-asis-ops.js:aopIgPop", logic: "위에 작업 정보, 아래에 실행 기록(시작 · 종료(걸린 시간) · 결과 · 건수 · 오류 내용), 최근 것부터 20건씩. 처음 기간은 하루 여러 번 도는 작업은 오늘, 하루 한 번은 최근 7일. 표 위에 '실행 N회 · 성공 N · 실패 N'" }, backend: "새로 — 작업별 실행 기록 조회 API(Spring Batch 실행 기록 BATCH_JOB_EXECUTION 등 — 개발 확인)", result: "실행 기록" }
+  - { id: inp-integ-hist-date, label: "실행일 시작 ~ 끝 (실행 이력 팝업 조회 조건)", type: input, crud: R, area: "실행 이력 팝업", event: onchange,
+      front: { handler: "aopIgHq('from'|'to',값) · aasRangeSync(this)", file: "admin-asis-ops.js:aopIgHq", logic: "달력에서 아예 못 고름(admin-asis.js:aasRange · aasRangeSync — 시작은 끝보다 뒤 X · 끝은 시작보다 앞 X · 오늘 뒤 X · 최대 7일). 손으로 친 경우만 [조회] 때 알림. 옆에 '최대 7일'" }, backend: null, result: "조회 조건 입력값" }
+  - { id: sel-integ-hist-result, label: "결과 (실행 이력 팝업 — 전체 · 성공 · 실패)", type: select, crud: R, area: "실행 이력 팝업", event: onchange,
+      front: { handler: "aopIgHq('st',값)", file: "admin-asis-ops.js:aopIgHq", logic: "[조회]를 눌러야 적용" }, backend: null, result: "조회 조건 입력값" }
+  - { id: btn-integ-hist-search, label: "조회 (실행 이력 팝업)", type: button, crud: R, area: "실행 이력 팝업", event: onclick,
+      front: { handler: "aopIgHqGo()", file: "admin-asis-ops.js:aopIgHqGo", logic: "비었으면 '실행일 기간을 정해 주세요.', 시작이 끝보다 늦으면 '실행일 시작이 끝보다 늦습니다.', 7일 넘으면 '실행일은 최대 7일까지 조회할 수 있습니다.' — 통과하면 1쪽부터" }, backend: null, result: "실행 기록 거름" }
+  - { id: btn-integ-hist-page, label: "‹ 이전 · 다음 › (실행 이력 쪽 넘김)", type: button, crud: R, area: "실행 이력 팝업", event: onclick,
+      front: { handler: "aopIgHpGo(쪽)", file: "admin-asis-ops.js:aopIgHpGo", logic: "20건씩. 한 쪽뿐이면 숨김" }, backend: null, result: "다음 · 이전 20건" }
+  - { id: btn-integ-close, label: "닫기 · ✕ (실행 이력 팝업)", type: button, crud: N, area: "실행 이력 팝업", event: onclick,
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "팝업 닫기(바깥 클릭 · Esc 도)" }, backend: null, result: "팝업 닫힘" }
-  - { id: txt-integ-note, label: "※ 연동 추가 · 주소 변경은 개발 작업이라 개발 담당에게 요청합니다.", type: text, crud: N, area: "표 아래", event: none,
-      front: { handler: "aopIgHtml", file: "admin-asis-ops.js:aopIgHtml", logic: "예전 [연동 등록]이 왜 없는지 알려 주는 한 줄" }, backend: null, result: "안내" }
 
 requirements:
-  - { id: FR-INT-01, text: "관리자는 연결된 시스템마다 지금 응답하는지(정상 · 느림 · 응답 없음)와 응답 시간을 볼 수 있어야 한다" }
-  - { id: FR-INT-02, text: "관리자는 시스템마다 받아 오는 데이터가 언제 몇 건 들어왔는지 볼 수 있어야 한다" }
-  - { id: FR-INT-03, text: "시스템은 정해진 주기(목업 5분)마다 자동으로 상태를 확인하고, 화면은 마지막 확인 시각을 보여 줘야 한다" }
-  - { id: FR-INT-04, text: "관리자는 [지금 확인]으로 모든 시스템 상태를 바로 다시 확인할 수 있어야 한다" }
-  - { id: FR-INT-05, text: "관리자는 시스템별 최근 7일 상태를 한눈에 보고, 색의 뜻을 범례로 알 수 있어야 한다" }
-  - { id: FR-INT-06, text: "관리자는 시스템을 눌러 받는 데이터별 마지막 수신 · 최근 확인 기록(오류 내용 포함) · 문의 담당을 볼 수 있어야 한다" }
-  - { id: FR-INT-07, text: "외부 연동 화면은 보기 전용이어야 하며, 연동 추가 · 주소 변경은 개발 요청으로 처리해야 한다" }
+  - { id: FR-INT-01, text: "관리자는 외부 시스템 연동 작업을 시스템 - 작업 단위(예: ERP - 환율, ERP - 전표 생성)로 볼 수 있어야 한다" }
+  - { id: FR-INT-02, text: "관리자는 작업마다 방향(수신 · 송신) · 실행 주기 · 마지막 실행 시각 · 결과를 볼 수 있어야 한다" }
+  - { id: FR-INT-03, text: "관리자는 시스템(드롭다운) · 마지막 결과 · 작업 이름(또는 Job ID)으로 목록을 거를 수 있어야 한다" }
+  - { id: FR-INT-04, text: "마지막 실행이 실패한 작업은 눈에 띄게 보여야 하고, 마지막 결과 조건으로 실패한 작업만 볼 수 있어야 한다" }
+  - { id: FR-INT-05, text: "관리자는 작업을 눌러 실행 이력(시작 · 종료 · 걸린 시간 · 결과 · 건수 · 오류 내용)을 볼 수 있어야 한다" }
+  - { id: FR-INT-06, text: "실행 이력은 실행일 기간(최대 7일, 달력에서 막음) · 결과로 조회하고 20건씩 넘겨 볼 수 있어야 한다" }
+  - { id: FR-INT-07, text: "외부 연동 화면은 보기 전용이어야 하며, 연동 추가 · 변경은 개발 요청으로 처리해야 한다" }
