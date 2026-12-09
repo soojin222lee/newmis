@@ -5,7 +5,7 @@
 
 # [2026.12.01 오후 남주] 현업: 서비스가 하나로 통일됨 → 조회 · 표 · 수정에서 서비스 구분 뺌(화면 탭도 같이)
 # [2026.12.07 남주] ui-ux-pro-max 점검 → 표(칸 10개를 그 자리에서 고침)를 **왼쪽 트리 + 오른쪽 상세**로 바꿈(공통코드와 같은 모양).
-#   [트리로 보기 | 표로 보기] 전환으로 예전 표(amnHtml)도 남겨 둠 — 현업이 둘 다 써 보고 고름. 고른 보기는 localStorage(budgetai.admin.menulayout.v1). 저장 · 검사 · 권한 연동 로직은 같음.
+#   (12/07 에 [트리로 보기 | 표로 보기] 전환으로 예전 표도 남겼으나 2026.12.09 현업 결정으로 표로 보기 · 전환 버튼 뺌 — 트리 화면만)
 #   수정 중 트리 줄마다 ▲▼ — 같은 상위 안에서 한 칸 옮기고 정렬 순서를 1, 2, 3 … 으로 다시 매김
 #   조회 '서비스 모드' → '운영 모드'(표 칸 이름과 통일) · 메뉴명 검색 더함 · 오른쪽에 연결 화면 주소 · 하위 메뉴 · 보는 권한 그룹을 보여 줌
 
@@ -14,11 +14,11 @@ screen:
   name: 메뉴
   menu_path: "관리자 > 메뉴 · 화면 관리 > [메뉴] 탭"
   route: "/admin.html#menu"
-  entry: "adminGo('menu') → amgTab('menu','menu') → admSectionBody → amgBody → amnTreeHtml (트리로 보기) / amnHtml (표로 보기) — AMN_LAYOUT"
+  entry: "adminGo('menu') → amgTab('menu','menu') → admSectionBody → amgBody → amnTreeHtml"
   data_source: "관리자 직접 설정 (AS-IS 메뉴 관리)"
   asis_source: "base-front src/views/admin/menu/MenuManagement.vue · Menu.ts(MenuTypes · ServiceTypes · ServiceModes)"
   source_files:
-    - public/js/admin-asis-menu.js    # 렌더(amnTreeHtml · amnDetailHtml, 예전 표 amnHtml) · 핸들러 · 메뉴 데이터(AMN.menus) · 전용 CSS(.amn-* · .amnt-*)
+    - public/js/admin-asis-menu.js    # 렌더(amnTreeHtml · amnDetailHtml) · 핸들러 · 메뉴 데이터(AMN.menus) · 전용 CSS(.amn-* · .amnt-*)
     - public/js/admin-asis-role.js    # 권한 관리 메뉴 트리(AAR.menus) · 허용 설정(AAR.perm) — 보는 권한 그룹 표시에 읽기만. 수정하지 않음
     - public/js/admin-asis.js         # 페이지 선택지 = [화면] 탭의 화면(AAS.page) — 라우팅경로 · 파일 경로 표시
     - public/js/admin.js              # 예전 메뉴 표(ADM.menu) — 수정하지 않음
@@ -30,8 +30,8 @@ screen:
     AS-IS 그대로: 메뉴 칸(메뉴 구분 · 메뉴아이콘 · 정렬 순서 · 메뉴명 · 타이틀 · 비고 · 페이지 · 사용 여부 · 운영 모드) · [수정] 모드 · 최상위/하위 메뉴 추가 · 삭제 · 저장 · 취소 · 엑셀 · 모두 접기/펼침.
     목업에서 바꾼 것: AS-IS 는 트리 표 한 장에서 고침 → 왼쪽 트리 + 오른쪽 상세(칸이 많아 1280px 에서 표가 넘쳤음). 메뉴명 검색 더함.
     오른쪽에 연결 화면의 라우팅경로 · 파일 경로, 하위 메뉴, 보는 권한 그룹을 보여 줌(AS-IS 는 다른 화면에서 확인).
-    엑셀은 스텁. 삭제는 AS-IS 는 바로 서버 삭제, 목업은 [저장] 때 확정. 하위 메뉴가 있는 메뉴는 삭제를 막음(목업 규칙).
-  before_mockup: "예전 목업: (1) 수진 한 줄 목록 + 팝업 (2) 2026.11.30 ~ 12.07 남주 트리 표 11칸에서 바로 고침 — 지금도 [표로 보기]로 볼 수 있음"
+    엑셀은 스텁. 삭제는 AS-IS 와 같이 바로 삭제(12/09 — 예전 목업은 [저장] 때 확정이었으나 저장 · 삭제가 섞여 반쯤 저장될 수 있어 바꿈). 하위 메뉴가 있는 메뉴는 삭제를 막음(AS-IS MENU_DELETE_FAIL_SUBMENU_EXIST).
+  before_mockup: "예전 목업: (1) 수진 한 줄 목록 + 팝업 (2) 2026.11.30 ~ 12.07 남주 트리 표 11칸에서 바로 고침 — 12/07 ~ 12/08 [표로 보기]로 남겼다가 12/09 뺌"
 
 elements:
   - { id: inp-menu-q, label: "메뉴명 (메뉴명 · 타이틀 · 페이지 검색)", type: input, crud: R, area: 조회 영역, event: oninput,
@@ -44,17 +44,13 @@ elements:
       front: { handler: "amnReset()", file: "admin-asis-menu.js:amnReset", logic: "조회 조건을 모두 비움" }, backend: null, result: 전체 트리 }
   - { id: btn-menu-search, label: 조회, type: button, crud: R, area: 조회 영역, event: onclick,
       front: { handler: "amnSearch()", file: "admin-asis-menu.js:amnSearch", logic: "지금 조건으로 다시 그림" }, backend: null, result: 메뉴 트리 }
-  - { id: btn-menu-view-tree, label: "트리로 보기 (보기 전환)", type: toggle, crud: N, area: 툴바 왼쪽, event: onclick,
-      front: { handler: "amnLayout('tree')", file: "admin-asis-menu.js:amnLayout", logic: "왼쪽 트리 + 오른쪽 상세(기본). 고른 보기는 localStorage 에 남음. 수정 중에 바꿔도 고치던 내용은 그대로(같은 작업본 amnEdit)" }, backend: null, result: 트리 화면 }
-  - { id: btn-menu-view-table, label: "표로 보기 (보기 전환)", type: toggle, crud: N, area: 툴바 왼쪽, event: onclick,
-      front: { handler: "amnLayout('table')", file: "admin-asis-menu.js:amnLayout", logic: "예전 트리 표(No. · 메뉴명 · 메뉴 구분 · 메뉴아이콘 · 정렬 순서 · 타이틀 · 비고 · 페이지 · 사용 여부 · 운영 모드 · 수정 중 [＋ 하위] · [삭제])를 그대로 보여 줌(amnHtml). 1280px 수정 모드는 옆으로 넘겨 봄" }, backend: null, result: 표 화면 }
   - { id: txt-menu-count, label: "메뉴 N개 (조회 조건 적용)", type: text, crud: R, area: 툴바, event: none,
       front: { handler: "amnCount()", file: "admin-asis-menu.js:amnCount", logic: "조건에 맞는 저장된 메뉴 수" }, backend: null, result: 건수 표시 }
   - { id: btn-menu-excel, label: "엑셀", type: button, crud: R, area: 툴바, event: onclick,
       front: { handler: "amnExcel()", file: "admin-asis-menu.js:amnExcel", logic: "목업 스텁, 동작 없음 — 안내 토스트만" }, backend: null, result: 토스트 }
   - { id: btn-menu-edit, label: "수정 (수정 모드 시작)", type: button, crud: N, area: 툴바, event: onclick,
       front: { handler: "amnStartEdit()", file: "admin-asis-menu.js:amnStartEdit", logic: "작업본(amnEdit)을 만들고 오른쪽 상세 칸을 입력칸으로. 왼쪽에서 메뉴를 바꿔 가며 여러 메뉴를 고친 뒤 한 번에 저장" }, backend: null, result: 수정 모드 }
-  - { id: tree-menu, label: "메뉴 트리 (아이콘 · 메뉴명 · 하위 개수 · 미사용 / 숨김 / 새 메뉴 / 삭제 예정 표시)", type: grid, crud: R, area: 왼쪽 트리, event: onclick,
+  - { id: tree-menu, label: "메뉴 트리 (아이콘 · 메뉴명 · 하위 개수 · 미사용 / 숨김 / 새 메뉴 표시)", type: grid, crud: R, area: 왼쪽 트리, event: onclick,
       front: { handler: "amnPick(id)", file: "admin-asis-menu.js:amnPick", logic: "누르면 오른쪽에 그 메뉴 상세. 최상위는 굵게 + 하위 개수. 같은 상위 안에서 정렬 순서대로. 수정 중엔 바뀐 메뉴 노란 점, 틀린 칸이 있는 메뉴 빨간 점. 고른 메뉴가 접히면 보이는 상위를 고름" }, backend: null, result: 상세 표시 }
   - { id: btn-menu-fold, label: "꺾쇠 (메뉴 접기 · 펼치기)", type: button, crud: N, area: 왼쪽 트리, event: onclick,
       front: { handler: "amnToggleFold(id)", file: "admin-asis-menu.js:amnToggleFold", logic: "하위가 있는 메뉴만. 누르면 선택은 바뀌지 않음" }, backend: null, result: 하위 메뉴 접힘/펼침 }
@@ -63,17 +59,21 @@ elements:
   - { id: btn-menu-unfold-all, label: "모두 펼침", type: button, crud: N, area: 트리 머리, event: onclick,
       front: { handler: "amnFoldAll(false)", file: "admin-asis-menu.js:amnFoldAll", logic: "모두 펼침" }, backend: null, result: 트리 갱신 }
   - { id: btn-menu-move, label: "▲ 위로 · ▼ 아래로 (수정 모드 — 트리 줄마다)", type: button, crud: U, area: "왼쪽 트리(수정 모드)", event: onclick,
-      front: { handler: "amnMove(id, -1 | 1)", file: "admin-asis-menu.js:amnMove", logic: "같은 상위 안에서 한 칸 옮기고 형제의 정렬 순서를 1, 2, 3 … 으로 다시 매김(바뀐 메뉴 노란 점). 맨 위 ▲ · 맨 아래 ▼ 는 꺼짐. 삭제 예정 메뉴에는 없음. 정렬 순서 칸에 숫자를 직접 넣어도 됨" }, backend: null, result: 순서 갱신 }
+      front: { handler: "amnMove(id, -1 | 1)", file: "admin-asis-menu.js:amnMove", logic: "같은 상위 안에서 한 칸 옮기고 형제의 정렬 순서를 1, 2, 3 … 으로 다시 매김(바뀐 메뉴 노란 점). 맨 위 ▲ · 맨 아래 ▼ 는 꺼짐. 정렬 순서 칸에 숫자를 직접 넣어도 됨" }, backend: null, result: 순서 갱신 }
   - { id: btn-menu-add-top, label: "＋ 최상위 메뉴 추가 (수정 모드)", type: button, crud: C, area: "왼쪽 트리 아래(수정 모드)", event: onclick,
       front: { handler: "amnAddTop()", file: "admin-asis-menu.js:amnAddTop", logic: "새 최상위 메뉴(메뉴 구분 LNB · 운영 모드 ON · 정렬 순서 = 최상위 중 가장 큰 값 + 1 — AS-IS onAddParentMenu)를 만들고 오른쪽에 열어 메뉴명 칸에 커서" }, backend: null, result: 새 메뉴 }
   - { id: btn-menu-crumb, label: "상위 메뉴 이름 (상세 위 경로)", type: button, crud: N, area: 오른쪽 상세 머리, event: onclick,
       front: { handler: "amnPick(상위 id)", file: "admin-asis-menu.js:amnPick", logic: "고른 메뉴의 상위 경로(최상위 › … ›). 누르면 그 상위 메뉴로 이동" }, backend: null, result: 상세 표시 }
   - { id: btn-menu-add-child, label: "＋ 하위 메뉴 추가 (수정 모드)", type: button, crud: C, area: "오른쪽 상세 머리(수정 모드)", event: onclick,
       front: { handler: "amnAddChild(id)", file: "admin-asis-menu.js:amnAddChild", logic: "고른 메뉴 아래에 새 메뉴(메뉴 구분 · 운영 모드는 상위 값, 정렬 순서 = 형제 중 가장 큰 값 + 1 — AS-IS onAddChildMenu). 상위를 펼치고 새 메뉴를 열어 메뉴명 칸에 커서" }, backend: null, result: 새 메뉴 }
-  - { id: btn-menu-del, label: "삭제 (수정 모드)", type: button, crud: D, area: "오른쪽 상세 머리(수정 모드)", event: onclick,
-      front: { handler: "amnDel(id,true)", file: "admin-asis-menu.js:amnDel", logic: "저장 전까지 '삭제 예정'(트리 취소선, 상세는 보기만 + 안내). 새 메뉴는 바로 빠지고 상위를 고름. 하위 메뉴가 남아 있으면 '하위 메뉴를 먼저 삭제하세요.'" }, backend: null, result: 삭제 예정 }
-  - { id: btn-menu-undel, label: "되살리기 (삭제 예정 메뉴)", type: button, crud: N, area: "오른쪽 상세 머리(수정 모드)", event: onclick,
-      front: { handler: "amnDel(id,false)", file: "admin-asis-menu.js:amnDel", logic: "삭제 예정 취소. 상위가 삭제 예정이면 '상위 메뉴를 먼저 되살려 주세요.'" }, backend: null, result: 원래 메뉴 }
+  - { id: btn-menu-del, label: "삭제 (보기 모드 — 고른 메뉴, 삭제 확인 팝업 열기)", type: button, crud: N, area: "오른쪽 상세 머리(보기 모드)", event: onclick,
+      front: { handler: "amnDelAsk(id)", file: "admin-asis-menu.js:amnDelAsk", logic: "하위 메뉴가 있으면 버튼이 꺼지고 옆에 '하위 메뉴가 있어 삭제할 수 없습니다'. 없으면 확인 팝업(메뉴명 · '바로 삭제되며 되돌릴 수 없습니다' · 허용한 권한 그룹 수). 수정 모드에서는 안 보임" }, backend: null, result: 삭제 확인 팝업 }
+  - { id: btn-menu-del-ok, label: "삭제 (삭제 확인 팝업)", type: button, crud: D, area: 삭제 확인 팝업, event: onclick,
+      front: { handler: "amnDelGo(id)", file: "admin-asis-menu.js:amnDelGo", logic: "AS-IS 와 같이 바로 삭제(MenuManagement.vue onRemoveMenu). 하위 메뉴가 있으면 막음. 목록 · localStorage · 권한 관리 메뉴 트리(amnSyncPerm) 갱신 후 상위 메뉴를 고름 — '삭제했습니다. 리소스 갱신이 필요합니다.'" }, backend: { api: "POST /menus/{id}/:deleteMenu", note: "응답 본문 없음 · 하위 메뉴가 있으면 MENU_DELETE_FAIL_SUBMENU_EXIST (12/09 확정)" }, result: 메뉴 삭제 }
+  - { id: btn-menu-del-cancel, label: "취소 (삭제 확인 팝업)", type: button, crud: N, area: 삭제 확인 팝업, event: onclick,
+      front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "지우지 않고 닫기" }, backend: null, result: 팝업 닫힘 }
+  - { id: btn-menu-remove-new, label: "빼기 (수정 모드 — 저장 전 새 메뉴만)", type: button, crud: N, area: "오른쪽 상세 머리(수정 모드)", event: onclick,
+      front: { handler: "amnDel(id)", file: "admin-asis-menu.js:amnDel", logic: "아직 저장하지 않은 새 메뉴를 작업본에서 뺌(서버 호출 없음). 그 아래 새 하위 메뉴가 있으면 '하위 메뉴를 먼저 빼 주세요.' 저장한 메뉴는 수정 모드에서 지울 수 없음" }, backend: null, result: 새 메뉴 빠짐 }
   - { id: inp-menu-name, label: "메뉴명 *", type: input, crud: U, area: "상세 기본 정보(수정 모드)", event: oninput,
       front: { handler: "amnSetQuiet(id,'name',값)", file: "admin-asis-menu.js:amnSetQuiet", logic: "DB MENU_NM — 겹칠 수 없음(저장 때 검사, AS-IS unique). 입력 중엔 다시 그리지 않고 왼쪽 트리 · 상세 제목 글자만 바꿈. 바뀐 칸 노란 배경" }, backend: null, result: 칸 갱신 }
   - { id: inp-menu-title, label: "타이틀 *", type: input, crud: U, area: "상세 기본 정보(수정 모드)", event: oninput,
@@ -91,7 +91,7 @@ elements:
   - { id: inp-menu-note, label: "비고", type: input, crud: U, area: "상세 기본 정보(수정 모드)", event: oninput,
       front: { handler: "amnSetQuiet(id,'note',값)", file: "admin-asis-menu.js:amnSetQuiet", logic: "선택 칸" }, backend: null, result: 칸 갱신 }
   - { id: chk-menu-used, label: "사용 여부 (사용 체크)", type: toggle, crud: U, area: "상세 노출(수정 모드)", event: onclick,
-      front: { handler: "amnSet(id,'used',값)", file: "admin-asis-menu.js:amnSet", logic: "상위가 미사용(또는 삭제 예정)이면 하위는 자기 값은 그대로 두고 '숨김 · 상위「이름」미사용'으로 표시(amnHiddenBy)" }, backend: null, result: 칸 갱신 }
+      front: { handler: "amnSet(id,'used',값)", file: "admin-asis-menu.js:amnSet", logic: "상위가 미사용이면 하위는 자기 값은 그대로 두고 '숨김 · 상위「이름」미사용'으로 표시(amnHiddenBy)" }, backend: null, result: 칸 갱신 }
   - { id: sel-menu-mode-ed, label: "운영 모드 (ON · OFF)", type: select, crud: U, area: "상세 노출(수정 모드)", event: onchange,
       front: { handler: "amnSet(id,'mode',값)", file: "admin-asis-menu.js:amnSet", logic: "운영 모드 ON = 운영모드(긴급) 중에도 열리는 메뉴(운영모드 전환은 IP접근제어에서 잠깐 숨김 — 12/07)" }, backend: null, result: 칸 갱신 }
   - { id: sel-menu-page, label: "페이지 (화면 관리의 화면, (없음) 가능)", type: select, crud: U, area: "상세 연결(수정 모드)", event: onchange,
@@ -101,11 +101,11 @@ elements:
   - { id: txt-menu-roles, label: "보는 권한 그룹 (상세 연결)", type: text, crud: R, area: 상세 연결, event: none,
       front: { handler: "amnRoleNames(id)", file: "admin-asis-menu.js:amnRoleNames", logic: "권한 관리 > 허용 설정(AAR.perm[그룹].menus)에서 이 메뉴를 허용한 권한 그룹 이름. 여기서는 보기만 — 바꾸는 곳 안내. 새 메뉴는 '저장한 뒤 정합니다'" }, backend: null, result: 칩 표시 }
   - { id: txt-menu-dirty, label: "저장 안 한 변경 N건 / 변경 없음", type: text, crud: N, area: "수정 중 줄", event: none,
-      front: { handler: "amnDirtyDom", file: "admin-asis-menu.js:amnDirtyDom", logic: "원래 값과 다른 메뉴 수(새 메뉴 · 지울 메뉴 포함)" }, backend: null, result: 상태 표시 }
+      front: { handler: "amnDirtyDom", file: "admin-asis-menu.js:amnDirtyDom", logic: "원래 값과 다른 메뉴 수(새 메뉴 포함)" }, backend: null, result: 상태 표시 }
   - { id: btn-menu-cancel, label: "취소 (수정 모드 끝)", type: button, crud: N, area: "수정 중 줄", event: onclick,
       front: { handler: "amnCancel() → amnCancelGo()", file: "admin-asis-menu.js:amnCancel", logic: "변경이 있으면 '저장하지 않은 변경 N건이 사라집니다' 확인([계속 수정] · [변경 버리기]), 없으면 바로 보기 모드" }, backend: null, result: 보기 모드 }
   - { id: btn-menu-save, label: "저장 (바뀐 게 있을 때만 켜짐)", type: button, crud: U, area: "수정 중 줄", event: onclick,
-      front: { handler: "amnSave()", file: "admin-asis-menu.js:amnSave", logic: "검사(amnCheck): 메뉴 구분 · 정렬 순서(숫자) · 메뉴명 · 타이틀 · 메뉴명 중복(AS-IS DB MENU_NM unique — 겹치는 메뉴 모두에 '이미 있는 메뉴명입니다. (타이틀은 같아도 됨)', 12/07). 틀리면 그 메뉴를 오른쪽에 열고 칸 아래 안내 + 트리 빨간 점, 토스트 '빨간 칸 N곳을 확인해 주세요.' 통과하면 지울 메뉴는 빼고 localStorage(budgetai.admin.asismenu.v1) + 권한 관리 메뉴 트리(amnSyncPerm) — '저장했습니다. (변경 N건) 리소스 갱신이 필요합니다.'" }, backend: null, result: 보기 모드 + 목록 갱신 }
+      front: { handler: "amnSave()", file: "admin-asis-menu.js:amnSave", logic: "검사(amnCheck): 메뉴 구분 · 정렬 순서(숫자) · 메뉴명 · 타이틀 · 메뉴명 중복(AS-IS DB MENU_NM unique — 겹치는 메뉴 모두에 '이미 있는 메뉴명입니다. (타이틀은 같아도 됨)', 12/07). 틀리면 그 메뉴를 오른쪽에 열고 칸 아래 안내 + 트리 빨간 점, 토스트 '빨간 칸 N곳을 확인해 주세요.' 통과하면 localStorage(budgetai.admin.asismenu.v1) + 권한 관리 메뉴 트리(amnSyncPerm) — '저장했습니다. (변경 N건) 리소스 갱신이 필요합니다.'" }, backend: null, result: 보기 모드 + 목록 갱신 }
 
 requirements:
   - { id: FR-MNU-01, text: "관리자는 메뉴를 왼쪽 트리로 보고, 하위 메뉴를 접고 펼칠 수 있어야 하며, 최상위와 하위가 한눈에 구분되어야 한다" }
@@ -113,7 +113,7 @@ requirements:
   - { id: FR-MNU-03, text: "관리자는 트리에서 메뉴를 고르면 오른쪽에서 그 메뉴의 기본 정보 · 노출 · 연결을 볼 수 있어야 한다" }
   - { id: FR-MNU-04, text: "관리자는 [수정]을 누른 뒤 메뉴를 바꿔 가며 메뉴명 · 타이틀 · 메뉴 구분 · 정렬 순서 · 아이콘 · 비고 · 사용 여부 · 운영 모드 · 페이지를 고치고 한 번에 저장할 수 있어야 한다" }
   - { id: FR-MNU-05, text: "관리자는 최상위 메뉴와 하위 메뉴를 추가할 수 있어야 하며, 하위 메뉴는 상위의 메뉴 구분 · 운영 모드를 받아야 한다" }
-  - { id: FR-MNU-06, text: "관리자는 메뉴를 삭제할 수 있어야 하며, 저장 전에는 되살릴 수 있고, 하위 메뉴가 남은 메뉴는 삭제할 수 없어야 한다" }
+  - { id: FR-MNU-06, text: "관리자는 고른 메뉴를 확인 후 바로 삭제할 수 있어야 하며, 하위 메뉴가 남은 메뉴는 삭제할 수 없어야 한다" }
   - { id: FR-MNU-07, text: "메뉴의 페이지는 [화면] 탭에 등록한 화면 중에서 고를 수 있어야 하며, 고른 화면의 라우팅경로 · 파일 경로가 보여야 한다" }
   - { id: FR-MNU-08, text: "관리자는 메뉴아이콘을 AS-IS 아이콘 파일 목록에서 그림을 보고 고를 수 있어야 한다" }
   - { id: FR-MNU-09, text: "관리자는 이 메뉴를 보는 권한 그룹을 볼 수 있어야 하며, 바꾸는 것은 권한 관리 > 허용 설정에서 해야 한다. 메뉴 화면에서 바꾼 메뉴는 허용 설정의 메뉴 트리에도 반영되어야 한다" }
@@ -122,4 +122,3 @@ requirements:
   - { id: FR-MNU-12, text: "상위 메뉴가 미사용이면 하위 메뉴는 숨김으로 표시되어야 한다" }
   - { id: FR-MNU-13, text: "서비스가 하나로 통일되어 메뉴에는 서비스 구분이 없어야 한다" }
   - { id: FR-MNU-14, text: "관리자는 수정 중 트리에서 ▲▼로 같은 상위 안의 메뉴 순서를 바꿀 수 있어야 하며, 정렬 순서는 자동으로 다시 매겨져야 한다" }
-  - { id: FR-MNU-15, text: "관리자는 트리로 보기와 표로 보기를 바꿔 볼 수 있어야 하며, 수정 중에 바꿔도 고치던 내용이 유지되어야 한다" }

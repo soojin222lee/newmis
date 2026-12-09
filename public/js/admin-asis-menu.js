@@ -85,7 +85,9 @@ function amnSyncPerm() {
 //   · 상위가 미사용이면 하위는 '숨김'으로 표시(하위 자기 값은 그대로) · 접기 버튼은 SG&A 조직 트리와 같은 꺾쇠
 var amnQ = { type: '', mode: '', q: '' };
 var amnDraft = { type: '', mode: '', q: '' };   // [2026.11.30] 고른 값은 [조회]를 눌러야 적용(관리자 검색 영역 통일)
-var amnEdit = null;        // 수정 모드면 고치는 중인 복사본(지울 줄은 del: true)
+var amnEdit = null;        // 수정 모드면 고치는 중인 복사본
+// [2026.12.09 남주] 삭제는 AS-IS 처럼 바로 반영 — 보기 모드 상세 제목 줄 [삭제] → 확인 → POST /menus/{id}/:deleteMenu
+//   · '삭제 예정' · [되살리기] 는 뺌(저장 때 삭제를 섞으면 반쯤 저장될 수 있어서) · 수정 중엔 저장 전 새 메뉴만 [빼기]
 var amnErrs = {};          // 'id:칸' → 안내 문구
 var amnFold = {};          // 접힌 메뉴 id
 var amnSeq = 0;
@@ -107,21 +109,21 @@ function amnRows() {
   })('', 0, false);
   return out;
 }
-function amnCount() { return amnList().filter(function (m) { return !m.del && !m.isNew && amnHit(m); }).length; }
+function amnCount() { return amnList().filter(function (m) { return !m.isNew && amnHit(m); }).length; }
 function amnOrig(id) { return AMN.menus.find(function (m) { return m.id === id; }); }
 function amnRowDirty(m) {
-  if (m.isNew) return !m.del;
+  if (m.isNew) return true;
   var o = amnOrig(m.id); if (!o) return false;
-  return !!m.del || AMN_FIELDS.some(function (f) { return String(m[f]) !== String(o[f]); });
+  return AMN_FIELDS.some(function (f) { return String(m[f]) !== String(o[f]); });
 }
 function amnDirtyN() { return amnEdit ? amnEdit.filter(amnRowDirty).length : 0; }
-function amnCellDirty(m, f) { if (m.isNew || m.del) return false; var o = amnOrig(m.id); return !!o && String(m[f]) !== String(o[f]); }
-// 상위 중 미사용(또는 지울 예정)이 있으면 이 메뉴는 보이지 않음
+function amnCellDirty(m, f) { if (m.isNew) return false; var o = amnOrig(m.id); return !!o && String(m[f]) !== String(o[f]); }
+// 상위 중 미사용이 있으면 이 메뉴는 보이지 않음
 function amnHiddenBy(m) {
   var list = amnList(), up = m.up, guard = 0;
   while (up && guard++ < 50) {
     var p = list.find(function (x) { return x.id === up; }); if (!p) break;
-    if (!p.used || p.del) return p;
+    if (!p.used) return p;
     up = p.up;
   }
   return null;
@@ -145,94 +147,13 @@ function amnIconPick(id) {
 }
 function amnIconSet(id, f) { admCloseModal(); amnSet(id, 'icon', f); }
 // 글자 칸: 입력 중엔 다시 그리지 않음(입력 직후 [저장] 클릭이 사라지지 않게)
-function amnInp(id, val, k, w, ph) {
-  return '<input id="amn-' + id + '-' + k + '" class="amn-in' + (amnErrs[id + ':' + k] ? ' asg-bad' : '') + '" style="width:' + (w || 120) + 'px" value="' + amnE(val) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + ' oninput="amnSetQuiet(\'' + id + '\',\'' + k + '\',this.value)">';
-}
-function amnTd(m, k, html, cls) {
-  var e = amnErrs[m.id + ':' + k];
-  return '<td class="' + (cls || '') + (amnEdit && amnCellDirty(m, k) ? ' amn-chg' : '') + '">' + html + (e ? '<div class="asg-ferr">' + amnE(e) + '</div>' : '') + '</td>';
-}
 
-function amnHtml() {
-  var ed = !!amnEdit;
-  var q = function (k, label, opts) {
-    return '<div class="aas-sf"><label>' + label + '</label><select class="adm-filter" onchange="amnSetQ(\'' + k + '\',this.value)"><option value="">전체</option>'
-      + opts.map(function (o) { return '<option' + (amnDraft[k] === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>';
-  };
-  var search = '<div class="aas-searchbox">' + q('type', '메뉴 구분', AMN_TYPES) + q('mode', '운영 모드', ['ON', 'OFF'])
-    + '<div class="aas-sbtns"><button class="adm-btn" onclick="amnReset()">초기화</button><button class="adm-btn pri" onclick="amnSearch()">조회</button></div></div>';
-
-  var n = amnDirtyN();
-  var bar = '<div class="adm-toolbar aas-bar">' + amnViewSw() + '<span class="aas-cnt">검색결과 <b>' + amnCount() + '</b> 건</span><span class="aas-sp"></span>'
-    + (ed ? '<span id="amn-dirty" class="' + (n ? 'amn-dirty' : 'adm-muted amn-saved') + '">' + (n ? '저장 안 한 변경 ' + n + '건' : '변경 없음') + '</span>'
-      + '<button class="adm-btn sm" onclick="amnAddTop()">＋ 최상위 메뉴 추가</button><button class="adm-btn sm" onclick="amnCancel()">취소</button>'
-      + '<button id="amn-save" class="adm-btn sm pri" onclick="amnSave()"' + (n ? '' : ' disabled') + '>저장</button>'
-      : '<button class="adm-btn sm pri" onclick="amnStartEdit()">수정</button>')
-    + '<button class="adm-btn sm" onclick="amnExcel()">⬇ 엑셀</button><button class="adm-btn sm" onclick="amnFoldAll(true)">모두 접기</button><button class="adm-btn sm" onclick="amnFoldAll(false)">모두 펼침</button></div>';
-
-  var rows = amnRows();
-  var body = rows.length ? rows.map(function (x, i) {
-    var m = x.m, id = m.id, hidBy = amnHiddenBy(m);
-    var open = !amnFold[id];
-    var fold = x.kids ? '<button class="aorg-tog" onclick="amnToggleFold(\'' + id + '\')" title="' + (open ? '접기' : '펼치기') + '"><span class="aorg-chev' + (open ? ' on' : '') + '"></span></button>' : '<span class="aorg-tog aorg-tog-x"></span>';
-    var tree = function (inner) { return '<span class="amn-tree" style="padding-left:' + (x.lv * (ed ? 16 : 20)) + 'px">' + fold + inner + '</span>'; };
-    var usedPill = function () {
-      var p = '<span class="adm-pill ' + (m.used ? 'green' : 'gray') + '">' + (m.used ? '사용' : '미사용') + '</span>';
-      if (ed) p = '<button class="adm-pill ' + (m.used ? 'green' : 'gray') + ' aas-pillbtn" onclick="amnSet(\'' + id + '\',\'used\',' + !m.used + ')" title="눌러서 바꾸기">' + (m.used ? '사용' : '미사용') + '</button>';
-      return p + (m.used && hidBy ? '<div class="amn-hid" title="상위 메뉴「' + amnE(hidBy.name) + '」가 ' + (hidBy.del ? '지울 예정' : '미사용') + '이라 보이지 않습니다">숨김 · 상위 ' + (hidBy.del ? '삭제' : '미사용') + '</div>' : '');
-    };
-    if (!ed) {
-      return '<tr class="' + (m.used && !hidBy ? '' : 'amn-off') + '">'
-        + '<td class="num">' + (i + 1) + '</td><td>' + tree('<b>' + amnE(m.name) + '</b>') + '</td><td>' + amnE(m.type) + '</td>'
-        + '<td>' + (m.icon ? '<span class="amn-icv" title="' + amnE(m.icon) + '">' + amnIconImg(m.icon) + '<span>' + amnE(m.icon.replace(/\.svg$/, '')) + '</span></span>' : '<span class="adm-muted">-</span>') + '</td>'
-        + '<td class="amn-c">' + amnE(m.order) + '</td><td>' + amnE(m.title) + '</td>'
-        + '<td>' + (amnE(m.note) || '<span class="adm-muted">-</span>') + '</td><td>' + (amnE(m.page) || '<span class="adm-muted">-</span>') + '</td>'
-        + '<td class="amn-c">' + usedPill() + '</td>'
-        + '<td class="amn-c"><span class="adm-pill ' + (m.mode === 'ON' ? 'blue' : 'gray') + '">' + amnE(m.mode) + '</span></td></tr>';
-    }
-    if (m.del) {
-      return '<tr class="amn-del"><td class="num">' + (m.isNew ? '' : i + 1) + '</td><td>' + tree('<span>' + amnE(m.name) + '</span>') + '</td><td>' + amnE(m.type) + '</td><td>' + (m.icon ? amnIconImg(m.icon) : '') + '</td>'
-        + '<td class="amn-c">' + amnE(m.order) + '</td><td>' + amnE(m.title) + '</td><td>' + amnE(m.note) + '</td><td>' + amnE(m.page) + '</td>'
-        + '<td class="amn-c"><span class="amn-del-tag">삭제 예정</span></td><td></td>'
-        + '<td class="amn-c"><button class="adm-btn sm" onclick="amnDel(\'' + id + '\',false)">되살리기</button></td></tr>';
-    }
-    return '<tr class="' + (m.isNew ? 'amn-new' : '') + '">'
-      + '<td class="num">' + (m.isNew ? '' : i + 1) + '</td>'
-      + amnTd(m, 'name', tree(amnInp(id, m.name, 'name', 140, '메뉴명') + '<button class="adm-btn sm amn-kid" onclick="amnAddChild(\'' + id + '\')" title="이 메뉴 아래에 하위 메뉴 추가">＋ 하위</button>'))
-      // 하위 메뉴의 메뉴 구분은 상위를 따름(추가할 때 상위 값을 받음) → 글자로만, 최상위에서 바꾸면 하위도 함께
-      + amnTd(m, 'type', m.up ? '<span class="amn-inh" title="상위 메뉴를 따릅니다">' + amnE(m.type) + '</span>' : amnSel2(id, m.type, AMN_TYPES, 'type'))
-      // 수정 모드는 칸이 많아 그림만(파일 이름은 마우스를 올리면) — 1366 에서 옆으로 넘기지 않게
-      + amnTd(m, 'icon', '<button class="amn-icbtn amn-icbtn-s" onclick="amnIconPick(\'' + id + '\')" title="' + (m.icon ? amnE(m.icon) + ' — 눌러서 바꾸기' : '아이콘 고르기') + '">' + (m.icon ? amnIconImg(m.icon) : '<span class="amn-ic-none amn-ic-none-s"></span>') + '</button>', 'amn-c')
-      + amnTd(m, 'order', amnInp(id, m.order, 'order', 40), 'amn-c')
-      + amnTd(m, 'title', amnInp(id, m.title, 'title', 130, '타이틀'))
-      + amnTd(m, 'note', amnInp(id, m.note, 'note', 48))
-      + amnTd(m, 'page', amnPageSel(m))
-      + amnTd(m, 'used', usedPill(), 'amn-c')
-      + amnTd(m, 'mode', amnSel2(id, m.mode, ['ON', 'OFF'], 'mode'), 'amn-c')
-      + '<td class="amn-c"><button class="adm-btn sm del" onclick="amnDel(\'' + id + '\',true)">삭제</button></td></tr>';
-  }).join('') : '<tr><td colspan="' + (ed ? 11 : 10) + '" class="aas-empty">조건에 맞는 메뉴가 없습니다.</td></tr>';
-
-  return search + bar
-    + (ed ? '<div class="amn-editing">수정 중입니다. 표에서 바로 고치고, 하위 메뉴는 메뉴명 옆 [＋ 하위]로 추가합니다. 고친 칸은 노란색으로 보이고, 바뀐 게 있을 때만 [저장]이 켜집니다.</div>' : '')
-    + '<div class="aas-scroll amn-scroll"><table class="adm-table aas-table amn-table' + (ed ? ' amn-editmode' : '') + '"><thead><tr><th class="num">No.</th><th>메뉴명</th><th>메뉴 구분</th><th>' + (ed ? '메뉴<br>아이콘' : '메뉴아이콘') + '</th><th class="amn-c">' + (ed ? '정렬<br>순서' : '정렬 순서') + '</th><th>타이틀</th><th>비고</th><th>페이지</th><th class="amn-c">' + (ed ? '사용<br>여부' : '사용 여부') + '</th><th class="amn-c">' + (ed ? '운영<br>모드' : '운영 모드') + '</th>' + (ed ? '<th class="amn-c">삭제</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
-    + '<div class="adm-note">※ 메뉴는 트리입니다. 같은 상위 안에서는 정렬 순서대로 나옵니다. 페이지는 [화면] 탭에 등록한 화면에서 고릅니다. 서비스는 하나로 통일되어 서비스 구분이 없습니다.<br>'
-    + '※ 누가 이 메뉴를 보는지는 [권한 관리 > 메뉴 권한]에서 정합니다. 여기서 추가 · 이름 변경 · 삭제한 메뉴는 메뉴 권한의 메뉴 트리에도 바로 반영됩니다.<br>'
-    + '※ 사용 여부를 끄면 그 메뉴와 하위 메뉴가 모두 보이지 않습니다(하위는 \'숨김\'으로 표시).</div>';
-}
 
 // ════ [2026.12.07 남주] 트리 + 오른쪽 상세 화면 (ui-ux-pro-max 점검: 관리자 화면 = 왼쪽 트리 + 오른쪽 상세 패널) ════
-// 되돌리기: AMN_LAYOUT = 'table' 로 바꾸면 위의 예전 표 화면(amnHtml)이 그대로 나옴. 저장 · 검사 · 권한 연동 로직은 두 화면이 같이 씀.
-//   · 왼쪽: 메뉴 트리(아이콘 · 이름 · 미사용 / 숨김 / 삭제 예정 표시). 최상위는 굵게 + 하위 개수
+// [2026.12.09] 예전 표 화면(amnHtml)과 [트리로 보기 | 표로 보기] 전환은 뺌 — 트리 화면 하나만 씀.
+//   · 왼쪽: 메뉴 트리(아이콘 · 이름 · 미사용 / 숨김 표시). 최상위는 굵게 + 하위 개수
 //   · 오른쪽: 고른 메뉴의 기본 정보 · 노출 · 연결(페이지의 라우팅경로 · 파일 경로, 하위 메뉴, 보는 권한 그룹)
 //   · 수정은 공통코드와 같음 — [수정] → 왼쪽에서 메뉴를 바꿔 가며 고친 뒤 [저장] 한 번. 바뀐 메뉴는 노란 점, 틀린 메뉴는 빨간 점
-var AMN_LAYOUT_KEY = 'budgetai.admin.menulayout.v1';
-var AMN_LAYOUT = (function () { try { return localStorage.getItem(AMN_LAYOUT_KEY) === 'table' ? 'table' : 'tree'; } catch (e) { return 'tree'; } })();
-// [2026.12.07] 트리 / 표 전환 — 현업이 둘 다 써 보고 고르게. 고른 보기는 localStorage 에 남음. 수정 중에 바꿔도 고치던 내용은 그대로(두 화면이 같은 작업본 amnEdit)
-function amnViewSw() {
-  return '<span class="amnt-sw" role="group" aria-label="보기 방식"><button class="' + (AMN_LAYOUT === 'tree' ? 'on' : '') + '" onclick="amnLayout(\'tree\')">트리로 보기</button>'
-    + '<button class="' + (AMN_LAYOUT === 'table' ? 'on' : '') + '" onclick="amnLayout(\'table\')">표로 보기</button></span>';
-}
-function amnLayout(v) { AMN_LAYOUT = v; amnErrs = amnErrs || {}; try { localStorage.setItem(AMN_LAYOUT_KEY, v); } catch (e) {} asiteRender(); }
 // [2026.12.07] ▲▼ — 같은 상위 안에서 한 칸 옮기고 정렬 순서를 1, 2, 3 … 으로 다시 매김(수정 중에만)
 function amnMove(id, dir) {
   var m = amnFind(id); if (!m || !amnEdit) return;
@@ -282,23 +203,23 @@ function amnTreeHtml() {
 
   var n = amnDirtyN();
   var bar = ed
-    ? '<div class="adm-toolbar aas-bar amnt-edbar">' + amnViewSw() + '<b>수정 중</b><span>메뉴를 바꿔 가며 고친 뒤 [저장] · 순서는 ▲▼</span><span class="aas-sp"></span>'
+    ? '<div class="adm-toolbar aas-bar amnt-edbar">' + '<b>수정 중</b><span>메뉴를 바꿔 가며 고친 뒤 [저장] · 순서는 ▲▼</span><span class="aas-sp"></span>'
       + '<span id="amn-dirty" class="' + (n ? 'amn-dirty' : 'adm-muted amn-saved') + '">' + (n ? '저장 안 한 변경 ' + n + '건' : '변경 없음') + '</span>'
       + '<button class="adm-btn" onclick="amnCancel()">취소</button><button id="amn-save" class="adm-btn pri" onclick="amnSave()"' + (n ? '' : ' disabled') + '>저장</button></div>'
-    : '<div class="adm-toolbar aas-bar">' + amnViewSw() + '<span class="aas-cnt">메뉴 <b>' + amnCount() + '</b>개' + (amnQ.type || amnQ.mode || amnQ.q ? ' <span class="adm-muted">(조회 조건 적용)</span>' : '') + '</span><span class="aas-sp"></span>'
+    : '<div class="adm-toolbar aas-bar">' + '<span class="aas-cnt">메뉴 <b>' + amnCount() + '</b>개' + (amnQ.type || amnQ.mode || amnQ.q ? ' <span class="adm-muted">(조회 조건 적용)</span>' : '') + '</span><span class="aas-sp"></span>'
       + '<button class="adm-btn" onclick="amnExcel()">엑셀</button><button class="adm-btn pri" onclick="amnStartEdit()">수정</button></div>';
 
   // ── 왼쪽 트리 ──
   var items = rows.map(function (x) {
     var m = x.m, id = m.id, hidBy = amnHiddenBy(m), open = !amnFold[id];
     var fold = x.kids ? '<span class="amnt-tog" onclick="event.stopPropagation();amnToggleFold(\'' + id + '\')" title="' + (open ? '접기' : '펼치기') + '"><span class="aorg-chev' + (open ? ' on' : '') + '"></span></span>' : '<span class="amnt-tog amnt-tog-x"></span>';
-    var tag = m.del ? '<em class="amnt-tag del">삭제 예정</em>' : m.isNew ? '<em class="amnt-tag new">새 메뉴</em>' : !m.used ? '<em class="amnt-tag">미사용</em>' : hidBy ? '<em class="amnt-tag" title="상위 메뉴「' + amnE(hidBy.name) + '」가 미사용이라 보이지 않습니다">숨김</em>' : '';
+    var tag = m.isNew ? '<em class="amnt-tag new">새 메뉴</em>' : !m.used ? '<em class="amnt-tag">미사용</em>' : hidBy ? '<em class="amnt-tag" title="상위 메뉴「' + amnE(hidBy.name) + '」가 미사용이라 보이지 않습니다">숨김</em>' : '';
     var dot = ed && amnErrOf(id) ? '<i class="amnt-dot red" title="고칠 칸이 있음"></i>' : ed && amnRowDirty(m) ? '<i class="amnt-dot" title="바뀐 것 있음"></i>' : '';
-    return '<button class="amnt-i lv' + Math.min(x.lv, 2) + (id === AMN_SEL ? ' on' : '') + (m.del ? ' del' : '') + (!m.used || hidBy ? ' off' : '') + '" style="padding-left:' + (8 + x.lv * 18) + 'px" onclick="amnPick(\'' + id + '\')">'
+    return '<button class="amnt-i lv' + Math.min(x.lv, 2) + (id === AMN_SEL ? ' on' : '') + (!m.used || hidBy ? ' off' : '') + '" style="padding-left:' + (8 + x.lv * 18) + 'px" onclick="amnPick(\'' + id + '\')">'
       + fold + (m.icon ? amnIconImg(m.icon, 16) : (x.lv ? '' : '<span class="amnt-ic0"></span>'))
       + '<span class="amnt-nm" id="amnt-ti-' + id + '">' + amnE(m.name || '(새 메뉴)') + '</span>'
       + (x.lv === 0 && x.kids ? '<span class="amnt-cnt">' + x.kids + '</span>' : '')
-      + '<span class="amnt-sd">' + dot + tag + (ed && !m.del ? amnMoveBtns(m) : '') + '</span></button>';
+      + '<span class="amnt-sd">' + dot + tag + (ed ? amnMoveBtns(m) : '') + '</span></button>';
   }).join('') || '<div class="amnt-empty-s">조건에 맞는 메뉴가 없습니다.</div>';
   var side = '<div class="aas-side amnt-side"><div class="amnt-side-h"><b>메뉴 트리</b><span class="aas-sp"></span>'
     + '<button class="amnt-lnk" onclick="amnFoldAll(true)">모두 접기</button><button class="amnt-lnk" onclick="amnFoldAll(false)">모두 펼침</button></div>'
@@ -326,9 +247,9 @@ function amnDetailHtml(m, ed) {
   var inp = function (k, ph, w) {
     return '<input id="amn-' + id + '-' + k + '" class="amn-in amnt-in' + (amnErrs[id + ':' + k] ? ' asg-bad' : '') + '"' + (w ? ' style="width:' + w + '"' : '') + ' value="' + amnE(m[k]) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + ' oninput="amnSetQuiet(\'' + id + '\',\'' + k + '\',this.value)">';
   };
-  var lock = ed && m.del;   // 삭제 예정이면 보기만
-  var usedV = '<span class="adm-pill ' + (m.used ? 'green' : 'gray') + '">' + (m.used ? '사용' : '미사용') + '</span>' + (m.used && hidBy ? ' <span class="amnt-hid">숨김 · 상위「' + amnE(hidBy.name) + '」' + (hidBy.del ? ' 삭제 예정' : ' 미사용') + '</span>' : '');
-  var usedE = '<label class="amnt-tg"><input type="checkbox"' + (m.used ? ' checked' : '') + ' onclick="amnSet(\'' + id + '\',\'used\',this.checked)"> 사용</label>' + (m.used && hidBy ? ' <span class="amnt-hid">숨김 · 상위「' + amnE(hidBy.name) + '」' + (hidBy.del ? ' 삭제 예정' : ' 미사용') + '</span>' : '');
+  var lock = false;
+  var usedV = '<span class="adm-pill ' + (m.used ? 'green' : 'gray') + '">' + (m.used ? '사용' : '미사용') + '</span>' + (m.used && hidBy ? ' <span class="amnt-hid">숨김 · 상위「' + amnE(hidBy.name) + '」 미사용</span>' : '');
+  var usedE = '<label class="amnt-tg"><input type="checkbox"' + (m.used ? ' checked' : '') + ' onclick="amnSet(\'' + id + '\',\'used\',this.checked)"> 사용</label>' + (m.used && hidBy ? ' <span class="amnt-hid">숨김 · 상위「' + amnE(hidBy.name) + '」 미사용</span>' : '');
   var modeV = '<span class="adm-pill ' + (m.mode === 'ON' ? 'blue' : 'gray') + '">' + amnE(m.mode) + '</span>';
   var iconV = m.icon ? '<span class="amn-icv">' + amnIconImg(m.icon, 20) + '<span>' + amnE(m.icon.replace(/\.svg$/, '')) + '</span></span>' : dash;
   var iconE = '<button class="amn-icbtn" onclick="amnIconPick(\'' + id + '\')">' + (m.icon ? amnIconImg(m.icon) + '<span>' + amnE(m.icon.replace(/\.svg$/, '')) + '</span>' : '<span class="amn-ic-none amn-ic-none-s"></span><span>고르기</span>') + '</button>';
@@ -336,9 +257,10 @@ function amnDetailHtml(m, ed) {
 
   var head = '<div class="amnt-head">'
     + '<div class="amnt-crumb">' + (path.length ? path.map(function (p) { return '<button class="amnt-lnk" onclick="amnPick(\'' + p.id + '\')">' + amnE(p.name || '(새 메뉴)') + '</button>'; }).join('<span class="amnt-sep">›</span>') + '<span class="amnt-sep">›</span>' : '<span class="adm-muted">최상위 메뉴</span>') + '</div>'
-    + '<div class="amnt-title">' + (m.icon ? amnIconImg(m.icon, 22) : '') + '<b id="amnt-h-' + id + '">' + amnE(m.name || '(새 메뉴)') + '</b>' + (m.del ? '<em class="amnt-tag del">삭제 예정</em>' : m.isNew ? '<em class="amnt-tag new">새 메뉴</em>' : '') + '<span class="aas-sp"></span>'
-    + (ed ? (m.del ? '<button class="adm-btn sm" onclick="amnDel(\'' + id + '\',false)">되살리기</button>'
-        : '<button class="adm-btn sm" onclick="amnAddChild(\'' + id + '\')">＋ 하위 메뉴 추가</button><button class="adm-btn sm del" onclick="amnDel(\'' + id + '\',true)">삭제</button>') : '')
+    + '<div class="amnt-title">' + (m.icon ? amnIconImg(m.icon, 22) : '') + '<b id="amnt-h-' + id + '">' + amnE(m.name || '(새 메뉴)') + '</b>' + (m.isNew ? '<em class="amnt-tag new">새 메뉴</em>' : '') + '<span class="aas-sp"></span>'
+    + (ed ? '<button class="adm-btn sm" onclick="amnAddChild(\'' + id + '\')">＋ 하위 메뉴 추가</button>' + (m.isNew ? '<button class="adm-btn sm" onclick="amnDel(\'' + id + '\')" title="저장 전 새 메뉴를 뺍니다">빼기</button>' : '')
+      : (kids.length ? '<span class="amnt-delno">하위 메뉴가 있어 삭제할 수 없습니다</span><button class="adm-btn sm del" disabled>삭제</button>'
+        : '<button class="adm-btn sm del" onclick="amnDelAsk(\'' + id + '\')">삭제</button>'))
     + '</div></div>';
 
   var e2 = lock ? null : undefined;   // lock 이면 edit 칸 대신 보기
@@ -356,7 +278,7 @@ function amnDetailHtml(m, ed) {
     + '</div></div>';
   var pageV = m.page ? '<b>' + amnE(m.page) + '</b>' + (pg ? ' <button class="amnt-lnk" onclick="aasPgFocus(\'' + amnE(m.page).replace(/'/g, '&#39;') + '\')">[화면] 탭에서 보기 ›</button>' : '') : '<span class="adm-muted">연결 안 함 (하위 메뉴를 묶는 메뉴)</span>';
   var pageInfo = pg ? '<div class="amnt-pg"><span>라우팅경로</span><code>' + amnE(pg.route || '-') + '</code><span>파일 경로</span><code>' + amnE(pg.file || '-') + '</code></div>' : '';
-  var kidsV = kids.length ? kids.map(function (k) { return '<button class="amnt-chip' + (k.del ? ' del' : '') + (!k.used ? ' off' : '') + '" onclick="amnPick(\'' + k.id + '\')">' + amnE(k.name || '(새 메뉴)') + '</button>'; }).join('') : dash;
+  var kidsV = kids.length ? kids.map(function (k) { return '<button class="amnt-chip' + (!k.used ? ' off' : '') + '" onclick="amnPick(\'' + k.id + '\')">' + amnE(k.name || '(새 메뉴)') + '</button>'; }).join('') : dash;
   var rolesV = m.isNew ? '<span class="adm-muted">저장한 뒤 [권한 관리 > 허용 설정]에서 정합니다.</span>'
     : roles.length ? roles.map(function (r) { return '<span class="amnt-chip ro">' + amnE(r) + '</span>'; }).join('') + ' <span class="adm-muted">[권한 관리 > 허용 설정]에서 바꿉니다.</span>'
     : '<span class="adm-muted">허용한 권한 그룹이 없습니다. [권한 관리 > 허용 설정]에서 정합니다.</span>';
@@ -365,7 +287,7 @@ function amnDetailHtml(m, ed) {
     + f('', '하위 메뉴 <span class="adm-muted">' + kids.length + '</span>', '<div class="amnt-chips">' + kidsV + '</div>', null, false, true)
     + f('', '보는 권한 그룹', '<div class="amnt-chips">' + rolesV + '</div>', null, false, true)
     + '</div></div>';
-  return head + (lock ? '<div class="amnt-notice">저장하면 지워질 메뉴입니다. [되살리기]로 되돌릴 수 있습니다.</div>' : '') + sec1 + sec2 + sec3;
+  return head + sec1 + sec2 + sec3;
 }
 
 (function amntStyle() {
@@ -380,7 +302,8 @@ function amnDetailHtml(m, ed) {
     + '.amnt-i{display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:6px 8px;border:0;border-radius:7px;background:none;font:inherit;font-size:13.5px;color:#1e293b;text-align:left;cursor:pointer}'
     + '.amnt-i:hover{background:#f1f5f9}.amnt-i.on{background:#e8f0fe;color:#1e3a8a;box-shadow:inset 3px 0 0 #2563eb}'
     + '.amnt-i.lv0{font-weight:800;font-size:14px;margin-top:4px}.amnt-i.lv0:first-child{margin-top:0}'
-    + '.amnt-i.off .amnt-nm{color:#64748b}.amnt-i.del .amnt-nm{color:#94a3b8;text-decoration:line-through}'
+    + '.amnt-i.off .amnt-nm{color:#64748b}'
+    + '.amnt-delno{font-size:12.5px;font-weight:600;color:#64748b}.amnt-title .adm-btn.del:disabled{opacity:1;color:#94a3b8;border-color:#e2e8f0;background:#f8fafc;cursor:not-allowed}'
     + '.amnt-tog{flex:none;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px}.amnt-tog:hover{background:#e2e8f0}.amnt-tog-x{visibility:hidden}'
     + '.amnt-ic0{flex:none;width:16px}.amnt-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}'
     + '.amnt-cnt{flex:none;font-size:11.5px;font-weight:700;color:#475569;background:#eef2f7;border-radius:999px;padding:0 7px;line-height:18px}'
@@ -404,7 +327,6 @@ function amnDetailHtml(m, ed) {
     + '.amnt-chip{border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;color:#1e293b;cursor:pointer}.amnt-chip:hover{border-color:#94a3b8;background:#f8fafc}.amnt-chip.off{color:#64748b}.amnt-chip.del{color:#94a3b8;text-decoration:line-through}.amnt-chip.ro{cursor:default;background:#f8fafc}'
     + '.amnt-notice{margin:0 0 14px;padding:9px 12px;border-radius:8px;background:#fef2f2;color:#991b1b;font-size:13px}'
     + '.amnt-edbar{gap:10px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13.5px;margin-bottom:10px}.amnt-edbar b{color:#78350f}'
-    + '.amnt-sw{display:inline-flex;border:1px solid var(--sk-border,#d6dbe4);border-radius:8px;overflow:hidden;margin-right:10px;flex:none;background:#fff}.amnt-sw button{border:0;background:#fff;font:inherit;font-size:13px;font-weight:600;color:#475569;padding:6px 12px;cursor:pointer}.amnt-sw button+button{border-left:1px solid var(--sk-border,#d6dbe4)}.amnt-sw button:hover{background:#f1f5f9}.amnt-sw button.on{background:#1e3a8a;color:#fff}'
     + '.amnt-mvs{display:inline-flex;gap:2px}.amnt-mv{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1px solid var(--sk-border,#d6dbe4);border-radius:5px;background:#fff;font-size:10px;color:#334155;cursor:pointer}.amnt-mv:hover{border-color:#64748b;background:#f1f5f9}.amnt-mv.off{color:#cbd5e1;cursor:default;background:#f8fafc}'
     + '.amnt-wrap .adm-pill.gray{color:#475569;background:#eef2f7}.amnt-wrap .adm-muted{color:#475569}.amnt-wrap .adm-note{color:#475569}';
   document.head.appendChild(st);
@@ -464,18 +386,34 @@ function amnAddChild(pid) {
   var m = { id: amnNewId(), up: p.id, type: p.type, svc: p.svc, icon: '', order: sib.length ? Math.max.apply(null, sib.map(function (s) { return Number(s.order) || 0; })) + 1 : 1, name: '', title: '', note: '', page: '', used: true, mode: p.mode, isNew: true };
   amnEdit.push(m); amnFold[p.id] = false; AMN_SEL = m.id; asiteRender(); amnFocusName(m.id);
 }
-function amnDel(id, on) {
-  var m = amnFind(id); if (!m) return;
-  if (on && amnKids(amnEdit, id).some(function (k) { return !k.del; })) { amnToast('하위 메뉴가 있는 메뉴는 하위 메뉴를 먼저 삭제하세요.'); return; }
-  if (!on && m.up) { var p = amnFind(m.up); if (p && p.del) { amnToast('상위 메뉴를 먼저 되살려 주세요.'); return; } }
-  if (on && m.isNew) { amnEdit = amnEdit.filter(function (x) { return x.id !== id; }); if (AMN_SEL === id) AMN_SEL = m.up || null; }   // 새 줄은 바로 빠짐
-  else m.del = on;
+// 수정 중: 저장 전 새 메뉴만 뺌(저장한 메뉴 삭제는 보기 모드 [삭제])
+function amnDel(id) {
+  var m = amnFind(id); if (!m || !amnEdit || !m.isNew) return;
+  if (amnKids(amnEdit, id).length) { amnToast('하위 메뉴를 먼저 빼 주세요.'); return; }
+  amnEdit = amnEdit.filter(function (x) { return x.id !== id; }); if (AMN_SEL === id) AMN_SEL = m.up || null;
   Object.keys(amnErrs).forEach(function (k) { if (k.indexOf(id + ':') === 0) delete amnErrs[k]; });
   asiteRender();
 }
+// 보기 모드 [삭제] → 확인 → 바로 삭제 (AS-IS MenuManagement.vue onRemoveMenu · POST /menus/{id}/:deleteMenu)
+function amnDelAsk(id) {
+  var m = amnFind(id); if (!m || amnEdit) return;
+  if (amnKids(AMN.menus, id).length) { amnToast('하위 메뉴가 있는 메뉴는 하위 메뉴를 먼저 삭제하세요.'); return; }
+  var roles = amnRoleNames(id);
+  admModal('<div class="adm-modal" style="width:420px"><div class="adm-modal-head"><b>메뉴 삭제</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
+    + '<div class="aas-confirm">「<b>' + amnE(m.name) + '</b>」 메뉴를 삭제할까요?<br>바로 삭제되며 되돌릴 수 없습니다.'
+    + (roles.length ? '<br><span style="color:#475569">이 메뉴를 허용한 권한 그룹 ' + roles.length + '개에서도 빠집니다.</span>' : '') + '</div>'
+    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn aas-danger" onclick="amnDelGo(\'' + id + '\')">삭제</button></div></div>');
+}
+function amnDelGo(id) {
+  var m = AMN.menus.find(function (x) { return x.id === id; }); admCloseModal(); if (!m) return;
+  if (amnKids(AMN.menus, id).length) { amnToast('하위 메뉴가 있는 메뉴는 하위 메뉴를 먼저 삭제하세요.'); return; }   // 백엔드 MENU_DELETE_FAIL_SUBMENU_EXIST 와 같음
+  AMN.menus = AMN.menus.filter(function (x) { return x.id !== id; });
+  AMN_SEL = m.up || null; amnPersist(); amnSyncPerm(); asiteRender();
+  amnToast('삭제했습니다. 리소스 갱신이 필요합니다.');
+}
 function amnCheck() {
   var errs = {};
-  amnEdit.filter(function (m) { return !m.del; }).forEach(function (m) {
+  amnEdit.forEach(function (m) {
     if (!m.type) errs[m.id + ':type'] = '메뉴 구분을 고르세요.';
     if (String(m.order).trim() === '') errs[m.id + ':order'] = '필수';
     else if (isNaN(Number(m.order))) errs[m.id + ':order'] = '숫자만';
@@ -484,7 +422,7 @@ function amnCheck() {
   });
   // [2026.12.07] 메뉴명은 겹칠 수 없음 — AS-IS DB MENU_NM unique(base-biz-system core/menu/model/Menu.java). 타이틀은 겹쳐도 됨
   var seen = {};
-  amnEdit.filter(function (m) { return !m.del && String(m.name).trim(); }).forEach(function (m) { var k = String(m.name).trim(); (seen[k] = seen[k] || []).push(m); });
+  amnEdit.filter(function (m) { return String(m.name).trim(); }).forEach(function (m) { var k = String(m.name).trim(); (seen[k] = seen[k] || []).push(m); });
   Object.keys(seen).forEach(function (k) { if (seen[k].length > 1) seen[k].forEach(function (m) { if (!errs[m.id + ':name']) errs[m.id + ':name'] = '이미 있는 메뉴명입니다. (타이틀은 같아도 됨)'; }); });
   return errs;
 }
@@ -494,13 +432,13 @@ function amnSave() {
   var ne = Object.keys(amnErrs).length;
   if (ne) {
     Object.keys(amnErrs).forEach(function (k) { var id = k.split(':')[0], m = amnFind(id); for (var up = m && m.up; up; up = (amnFind(up) || {}).up) amnFold[up] = false; });   // 틀린 줄이 접혀 있으면 펼침
-    if (AMN_LAYOUT === 'tree' && !Object.keys(amnErrs).some(function (k) { return k.split(':')[0] === AMN_SEL; })) AMN_SEL = Object.keys(amnErrs)[0].split(':')[0];   // 트리 화면: 틀린 메뉴를 오른쪽에 엶
+    if (!Object.keys(amnErrs).some(function (k) { return k.split(':')[0] === AMN_SEL; })) AMN_SEL = Object.keys(amnErrs)[0].split(':')[0];   // 틀린 메뉴를 오른쪽에 엶
     asiteRender(); amnToast('빨간 칸 ' + ne + '곳을 확인해 주세요.');
-    var first = document.querySelector('.amn-table .asg-bad, .amnt-wrap .asg-bad'); if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); first.focus({ preventScroll: true }); }
+    var first = document.querySelector('.amnt-wrap .asg-bad'); if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); first.focus({ preventScroll: true }); }
     return;
   }
   var n = amnDirtyN();
-  AMN.menus = amnEdit.filter(function (m) { return !m.del; }).map(function (m) { var o = Object.assign({}, m); delete o.isNew; delete o.del; o.order = Number(o.order); return o; });
+  AMN.menus = amnEdit.map(function (m) { var o = Object.assign({}, m); delete o.isNew; o.order = Number(o.order); return o; });
   amnEdit = null; amnErrs = {}; amnPersist(); amnSyncPerm(); asiteRender();
   amnToast('저장했습니다. (변경 ' + n + '건) 리소스 갱신이 필요합니다.');
 }
@@ -511,7 +449,7 @@ function amnSave() {
   var sec = ADMIN_SECTIONS.find(function (x) { return x.key === 'menu'; });
   if (sec) { sec.desc = '메뉴 트리(메뉴 구분 · 정렬 순서 · 페이지 · 사용 여부 · 운영 모드)를 관리합니다. 누가 보는지는 권한 관리에서 정합니다.'; sec.src = '관리자 직접 설정 (AS-IS 메뉴 관리)'; }
   var before = admSectionBody;
-  admSectionBody = function (key) { return key === 'menu' ? (AMN_LAYOUT === 'tree' ? amnTreeHtml() : amnHtml()) : before(key); };
+  admSectionBody = function (key) { return key === 'menu' ? amnTreeHtml() : before(key); };
   // 처음 열 때 권한 관리 메뉴 트리와 맞춰 둠(저장값이 있으면 그 목록 기준)
   if (localStorage && (function () { try { return localStorage.getItem(AMN_KEY); } catch (e) { return null; } })()) amnSyncPerm();
 })();
@@ -520,22 +458,8 @@ function amnSave() {
   if (document.getElementById('amn-style')) return;
   var st = document.createElement('style'); st.id = 'amn-style';
   st.textContent = ''
-    + '.amn-editmode td,.amn-table th{white-space:nowrap}.amn-tree,.amn-icv,.amn-table td:nth-child(-n+3){white-space:nowrap}'
-    + '.amn-editmode td:first-child,.amn-editmode th:first-child{position:sticky;left:0;z-index:2;background:#fff;width:40px;min-width:40px;box-sizing:border-box}.amn-editmode td:nth-child(2),.amn-editmode th:nth-child(2){position:sticky;left:40px;z-index:2;background:#fff;box-shadow:8px 0 8px -8px rgba(15,23,42,.18)}.amn-editmode th:first-child,.amn-editmode th:nth-child(2){background:var(--sk-head,#f7f9fc)}.amn-new td:first-child,.amn-new td:nth-child(2){background:#f3f8ff}.amn-del td:first-child,.amn-del td:nth-child(2){background:#fafafa}'
-    + '.amn-editmode td,.amn-editmode th{padding-left:5px!important;padding-right:5px!important}.amn-editmode td:nth-child(3) select{width:64px}.amn-editmode td:nth-child(10) select{width:62px}.amn-editmode select.amn-in-page{width:108px}.amn-editmode th{white-space:normal!important;line-height:1.3}.amn-editmode td:last-child .adm-btn{padding-left:8px;padding-right:8px}.amn-editmode td:last-child,.amn-editmode th:last-child{width:54px!important;min-width:54px!important}'
-    + '.amn-icbtn-s{width:34px;justify-content:center;padding:0}.amn-ic-none-s{width:16px;height:16px}'
-    + '.amn-editmode .adm-btn.amn-kid{padding:3px 7px;font-size:11.5px}'
-    + '.amn-inh{color:#64748b;font-size:13px}.amn-scroll>.adm-table{overflow:visible}'
-    + '.amn-editmode td:nth-last-child(-n+2),.amn-editmode th:nth-last-child(-n+2){position:sticky;background:#fff;z-index:1;min-width:84px;width:84px}'
-    + '.amn-editmode td:last-child,.amn-editmode th:last-child{right:0}.amn-editmode td:nth-last-child(2),.amn-editmode th:nth-last-child(2){right:84px;box-shadow:-8px 0 8px -8px rgba(15,23,42,.18)}'
-    + '.amn-editmode th:nth-last-child(-n+2){background:var(--sk-head,#f7f9fc)}'
-    + '.amn-c{text-align:center!important}'
-    + '.amn-editmode td:nth-last-child(2),.amn-editmode th:nth-last-child(2){position:static;box-shadow:none;width:auto;min-width:0;background:transparent}'
-    + '.amn-editmode th:nth-last-child(2){background:var(--sk-head,#f7f9fc)}.amn-editmode td:last-child,.amn-editmode th:last-child{box-shadow:-8px 0 8px -8px rgba(15,23,42,.18)}'
-    + '.amn-table td.amn-chg{background:#fffbea!important}.amn-new td{background:#f3f8ff}'
-    + '.amn-del td{color:#94a3b8;text-decoration:line-through;background:#fafafa}.amn-del td:nth-last-child(-n+3){text-decoration:none}.amn-del-tag{font-size:12px;font-weight:800;color:#c40025}'
-    + '.amn-hid{margin-top:3px;font-size:11.5px;font-weight:700;color:#94a3b8;white-space:nowrap}'
-    + '.amn-table .adm-btn.amn-kid{margin-left:6px;padding:3px 9px;font-size:12px;min-height:0;white-space:nowrap}'
+    + '.amn-ic-none-s{width:16px;height:16px}'
+    + '.amn-inh{color:#64748b;font-size:13px}'
     + '.amn-dirty{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:999px;background:#fff4e5;color:#b45309;font-size:12.5px;font-weight:800}.amn-saved{font-size:12.5px}'
     + '.amn-in.asg-bad{border-color:#c40025!important;box-shadow:0 0 0 2px #fdecec}.amn-table .asg-ferr{font-size:11.5px;margin-top:3px;white-space:nowrap}'
     + 'select.amn-in{-webkit-appearance:none;appearance:none;height:30px;padding-right:24px;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 12 12%22%3E%3Cpath d=%22M2.5 4.5 6 8l3.5-3.5%22 fill=%22none%22 stroke=%22%23475569%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") no-repeat right 7px center}select.amn-in:hover{border-color:#94a3b8}input.amn-in{height:30px;box-sizing:border-box}'
@@ -545,9 +469,6 @@ function amnSave() {
     + '.amn-ici{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--sk-border,#e5e7eb);border-radius:8px;background:#fff;cursor:pointer;font:inherit;font-size:12.5px;color:#334155;text-align:left;min-width:0}.amn-ici span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.amn-ici:hover{border-color:#94a3b8;background:#f8fafc}.amn-ici.on{border-color:#2563eb;background:#eef5ff;box-shadow:0 0 0 1px #2563eb}'
     + '.amn-ic-none{width:24px;height:24px;border:1.5px dashed #cbd5e1;border-radius:6px;flex:none}'
-    + '.amn-tree{display:inline-flex;align-items:center;gap:2px}'
-    + '.amn-off td{color:#94a3b8}'
     + '.amn-in{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--sk-border,#e5e7eb);border-radius:6px;background:#fff;max-width:128px}.amn-table td,.amn-table th{padding-left:7px!important;padding-right:7px!important}'
-    + '.amn-editing{background:#fffbea;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;font-size:13px;color:#92400e;margin-bottom:10px}';
   document.head.appendChild(st);
 })();
