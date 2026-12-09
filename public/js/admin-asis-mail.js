@@ -7,7 +7,7 @@
 //   · MailingList.vue      → 메일링리스트(mailing): 어떤 이벤트에 · 누구에게 · 어떤 템플릿으로 보낼지
 //   · TemplateManagement.vue → 메일 템플릿(mailtpl): 제목 · 내용
 // admin.js · admin-mail.js 는 고치지 않고, 뒤에 로드되어 ADMIN_SECTIONS 에 두 화면을 넣고 admSectionBody 를 감싼다.
-// 메뉴 묶음(admin-menu-group.js)이 이 두 키를 '메일 관리' 탭(+ 발송 현황)으로 보여 준다.
+// 메뉴 묶음(admin-menu-group.js)이 이 화면을 '메일 관리'로 보여 준다. [2026.12.09] 발송 현황 탭은 뺌(amhHtml 코드만 남음 — 보기 · 재발송 팝업은 발송 이력이 같이 씀).
 //
 // AS-IS 와 다르게 한 것
 //   · 그리드 행추가 · 바로 입력 → 등록/수정 팝업(목업 어드민 공통 방식)
@@ -735,7 +735,7 @@ function amhLogManual(i) {
 var AMB_SEL = null;          // 고른 메일링 id | 'new'
 var AMB_TAB = 'form';        // 'form'(발송 설정) | 'tpl'(템플릿) | 'hist'(발송 이력)
 var AMB_ORIG = '';           // 고칠 때 처음 값(JSON) — 바뀜 판단
-function ambHqDef() { return { from: amhDay(1), to: amhDay(0), rcv: '', status: '' }; }
+function ambHqDef() { return { from: amhDay(0), to: amhDay(0), rcv: '', status: '' }; }   // [2026.12.09] 기본 오늘 하루(예전 어제~오늘)
 var AMB_HQ = ambHqDef(), AMB_HD = ambHqDef(), AMB_HP = 0, AMB_HSIZE = 20;   // 발송 이력 조건(적용 · 입력 중) · 쪽
 var AMS_ED_PREVIEW = 'vertical';         // 편집기 미리보기 모양 — [메일] 화면은 좁아서 'tab'(작성 | 미리보기)
 
@@ -972,14 +972,18 @@ function ambTestAsk() {
 }
 
 // ── 발송 이력(이 메일) ──
-// 양이 많아 기간 버튼(7 · 30 · 90일) 대신 발송일 기간을 직접 정하고 [조회] — 기본 어제~오늘, 20건씩 쪽 넘김
+// 양이 많아 기간 버튼(7 · 30 · 90일) 대신 발송일 기간을 직접 정하고 [조회] — 기본 오늘 하루(12/09), 최대 7일, 20건씩 쪽 넘김
+// [2026.12.09] 발송일은 최대 7일(시작일 · 끝일 포함, 예: 12/03 ~ 12/09) — 달력에서 아예 못 고름(aasRange). 손으로 친 경우는 [조회] 때 알림
+var AMB_HMAX = 7;
 function ambHq(k, v) { AMB_HD[k] = v; }
+function ambHDays(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) + 1; }
 function ambHqGo() {
-  if (AMB_HD.from && AMB_HD.to && AMB_HD.from > AMB_HD.to) { admToast('발송일 시작이 끝보다 늦습니다.'); return; }
   if (!AMB_HD.from || !AMB_HD.to) { admToast('발송일 기간을 정해 주세요.'); return; }
+  if (AMB_HD.from > AMB_HD.to) { admToast('발송일 시작이 끝보다 늦습니다.'); return; }
+  if (ambHDays(AMB_HD.from, AMB_HD.to) > AMB_HMAX) { admToast('발송일은 최대 ' + AMB_HMAX + '일까지 조회할 수 있습니다. (지금 ' + ambHDays(AMB_HD.from, AMB_HD.to) + '일)'); return; }
   AMB_HQ = JSON.parse(JSON.stringify(AMB_HD)); AMB_HP = 0; asiteRender();
 }
-function ambHqToday() { AMB_HD.from = AMB_HD.to = amhDay(0); ambHqGo(); }   // [오늘] — 발송 현황 탭과 같음(누르면 바로 조회)
+function ambHqToday() { AMB_HD.from = AMB_HD.to = amhDay(0); ambHqGo(); }   // [오늘] — 누르면 바로 조회
 function ambHpGo(p) { AMB_HP = p; asiteRender(); ambScrollHead(); }
 function ambHistHtml(all) {
   var q = AMB_HQ, dr = AMB_HD, r = (q.rcv || '').trim().toLowerCase();
@@ -1001,7 +1005,7 @@ function ambHistHtml(all) {
   }).join('') : amsEmpty(4, '조건에 맞는 발송 기록이 없습니다. 발송일 기간을 바꿔 보세요.');
   var enter = ' onkeydown="if(event.key===\'Enter\')ambHqGo()"';
   var cond = '<div class="amb-hbar">'
-    + '<span class="amb-hg"><label>발송일</label><input type="date" value="' + amsE(dr.from) + '" onchange="ambHq(\'from\',this.value)"><span>~</span><input type="date" value="' + amsE(dr.to) + '" onchange="ambHq(\'to\',this.value)"><button class="adm-btn sm" onclick="ambHqToday()">오늘</button></span>'
+    + '<span class="amb-hg"><label>발송일</label><input type="date" value="' + amsE(dr.from) + '"' + aasRange('from', dr.from, dr.to, AMB_HMAX) + ' onchange="ambHq(\'from\',this.value);aasRangeSync(this)"><span>~</span><input type="date" value="' + amsE(dr.to) + '"' + aasRange('to', dr.from, dr.to, AMB_HMAX) + ' onchange="ambHq(\'to\',this.value);aasRangeSync(this)"><button class="adm-btn sm" onclick="ambHqToday()">오늘</button><span class="amb-hmax">최대 ' + AMB_HMAX + '일</span></span>'
     + '<span class="amb-hg"><label>수신자</label><input class="amb-hrcv" value="' + amsE(dr.rcv) + '" placeholder="이름 · 사번" oninput="ambHq(\'rcv\',this.value)"' + enter + '>'
     + '<label class="amb-hl2">상태</label><select onchange="ambHq(\'status\',this.value)">' + ['', '성공', '실패'].map(function (s) { return '<option value="' + s + '"' + (dr.status === s ? ' selected' : '') + '>' + (s || '전체') + '</option>'; }).join('') + '</select><button class="adm-btn sm pri" onclick="ambHqGo()">조회</button></span></div>';
   var pager = pages > 1 ? '<div class="amb-pager"><button class="adm-btn sm" onclick="ambHpGo(' + (AMB_HP - 1) + ')"' + (AMB_HP ? '' : ' disabled') + '>‹ 이전</button>'
@@ -1034,6 +1038,7 @@ function ambHistHtml(all) {
     + '.amb-tplpick{display:flex;gap:6px;align-items:center}.amb-tplpick select{flex:1;min-width:0;height:34px;border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;padding:0 10px;font:inherit;font-size:13.5px;background:#fff}'
     + '.amb-share{font-size:13px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;line-height:1.7}.amb-share .adm-btn{margin-left:4px}'
     + '.amb-lnk{border:0;background:none;padding:0;font:inherit;color:#1d4ed8;text-decoration:underline;text-underline-offset:2px;cursor:pointer}.amb-lnk.del{color:#b91c1c}.amb-tpldel{font-size:12.5px}'
+    + '.amb-hmax{font-size:12.5px;color:#475569;white-space:nowrap}'
     + '.amb-hbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px}.amb-hg{display:inline-flex;align-items:center;gap:6px;margin-right:4px}.amb-hg:last-child{margin-left:auto;margin-right:0}.amb-hbar label{font-size:12.5px;font-weight:800;color:#475569}.amb-hbar input,.amb-hbar select{height:32px;border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;padding:0 8px;font:inherit;font-size:13px;background:#fff}.amb-hbar input[type=date]{width:128px}.amb-hrcv{width:96px}.amb-pager{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:13px;color:#475569}'
     + '.amb-ht .amb-htitle{max-width:100%;display:block}.amb-ht{table-layout:fixed}.amb-ht td{overflow:hidden;text-overflow:ellipsis}.amb-wrap .adm-muted{color:#475569}.amb-wrap .adm-note{color:#475569}';
   document.head.appendChild(st);

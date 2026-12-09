@@ -31,7 +31,7 @@ screen:
     - { menu: 결재라인 관리,        nav_group: "기준정보 (마스터)", tabs: [] }
     - { menu: 권한 관리,            nav_group: 권한,               tabs: [권한 그룹, 허용 설정, IP접근제어] }
     - { menu: "메뉴 · 화면 관리",    nav_group: 운영,               tabs: [메뉴, 화면] }
-    - { menu: 메일 관리,            nav_group: 운영,               tabs: [메일링리스트, 메일 템플릿, 발송 현황] }
+    - { menu: 메일 관리,            nav_group: 운영,               tabs: [] }   # 2026.12.07 [메일] 하나로 합침 · 12.09 발송 현황 뺌
     - { menu: "게시판 · 자료 관리",  nav_group: 운영,               tabs: [공지사항, Q&A, 첨부파일] }
     - { menu: "배치 / 스케줄",       nav_group: 운영,               tabs: [] }
     - { menu: "운영 관리",    nav_group: 운영,               tabs: ["로그 · 이력", 외부 연동] }
@@ -39,7 +39,7 @@ screen:
   excluded:
     - { item: 사용자 그룹, reason: "쓰지 않고 개발 측에서도 필요성이 낮아 제외 (메일링리스트 수신자유형에서도 뺌)" }
     - { item: 매뉴얼,     reason: "게시판에서 제외" }
-  old_routes: "#sysops → 배치 / 스케줄 · #notify → 운영 관리 > 로그 · 이력(운영 알림 탭은 12/03 없앰) · #log · #integ → 운영 관리 > 그 탭 · 옛 메뉴 키(#fx → 거래처 · 환율 조회 > 환율, #mail → 메일 관리 > 발송 현황 …)"
+  old_routes: "#sysops → 배치 / 스케줄 · #notify → 운영 관리 > 로그 · 이력(운영 알림 탭은 12/03 없앰) · #log · #integ → 운영 관리 > 그 탭 · 옛 메뉴 키(#fx → 거래처 · 환율 조회 > 환율, #mail → 메일 관리(발송 현황 탭은 12/09 없앰) …)"
 
 elements:
   - { id: nav-admin-group, label: "왼쪽 메뉴 (11개 묶음)", type: button, crud: N, area: 왼쪽 레일, event: onclick,
