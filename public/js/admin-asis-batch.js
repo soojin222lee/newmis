@@ -330,6 +330,8 @@ var APB_BEANS = ['projectAutoCloseJob', 'laborActualCreateJob', 'erpBudgetSendJo
   'exchangeRateSyncJob', 'mailSendJob', 'codeCacheRefreshJob', 'logCleanJob', 'platformUsageJob', 'estimateRecalcJob',
   'budgetMonthCloseJob', 'erpVoucherSendJob', 'mailRetryJob', 'fileTempCleanJob', 'stacMonthlySummaryJob'];
 function apbNameSel(r, k, m) {   // 다른 줄이 이미 쓰는 Job 은 빼고, 이 줄의 지금 값은 남김
+  // [2026.12.09 남주] 저장된 Job 은 Job명을 못 바꿈(실행 이력이 그 이름에 붙어 있음) — 글자로만. 새로 추가한 줄만 드롭다운
+  if (!r._new) return '<span class="apb-name-lock mono" title="저장된 Job 은 Job명을 바꿀 수 없습니다">' + apbE(r.name) + '</span>';
   var used = APB_ED.rows.filter(function (x) { return x !== r && x.name; }).map(function (x) { return x.name; });
   var list = APB_BEANS.filter(function (b) { return used.indexOf(b) < 0; });
   var out = r.name && APB_BEANS.indexOf(r.name) < 0 ? '<option value="' + apbE(r.name) + '" selected>' + apbE(r.name) + ' (등록 안 된 Job)</option>' : '';
@@ -408,7 +410,7 @@ function apbJobEditHtml() {
     + '<span class="adm-muted">바뀐 것 <b id="apb-ed-cnt">' + apbDirty() + '</b>건</span><button class="adm-btn" onclick="apbEdAdd()">＋ Job 추가</button>'
     + '<button class="adm-btn" onclick="apbEdCancel()">취소</button><button id="apb-ed-save" class="adm-btn pri" onclick="apbEdSave()"' + (apbDirty() ? '' : ' disabled') + '>저장</button></div>'
     + '<div class="aas-scroll"><table class="adm-table aas-table apb-table apb-ed"><colgroup><col style="width:36px"><col style="width:84px"><col style="width:250px"><col style="width:260px"><col style="width:180px"><col><col style="width:60px"></colgroup><thead><tr><th class="num">No</th><th style="text-align:center">사용여부 <span class="req">*</span></th><th>Job명 <span class="req">*</span></th><th>Job Parameter</th><th>스케줄 (초 분 시 일 월 요일)</th><th>설명</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    + '<div class="adm-note">※ 스케줄 예: <code>0 0 2 * * ?</code> 매일 02:00 · <code>0 0/10 * * * ?</code> 10분마다 · <code>0 30 6 * * MON-FRI</code> 평일 06:30. 칠 때마다 아래에 읽기 쉬운 글이 바뀝니다. Job Parameter 는 비우거나 JSON 객체({"key":"value"}).<br>※ Job명은 배치 서버에 등록된 Job 중에서 고릅니다(이미 다른 줄에 있는 Job 은 목록에서 빠짐).</div>';
+    + '<div class="adm-note">※ 스케줄 예: <code>0 0 2 * * ?</code> 매일 02:00 · <code>0 0/10 * * * ?</code> 10분마다 · <code>0 30 6 * * MON-FRI</code> 평일 06:30. 칠 때마다 아래에 읽기 쉬운 글이 바뀝니다. Job Parameter 는 비우거나 JSON 객체({"key":"value"}).<br>※ Job명은 [＋ Job 추가]한 줄에서만, 배치 서버에 등록된 Job 중에서 고릅니다(이미 다른 줄에 있는 Job 은 목록에서 빠짐). 저장된 Job 의 Job명은 바꿀 수 없습니다.</div>';
 }
 
 // ════ 상세 팝업 (AS-IS 탭 'BatchManagement' · 'JOB상세' · 'STEP상세' → 배치 정보 · 실행 상세 · Step) ════
@@ -539,7 +541,7 @@ function apbHtml() {
     + '.apb-mc{border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:999px;padding:3px 11px;font-family:inherit;font-size:13px;font-weight:700;color:#334155;cursor:pointer}.apb-mc b{margin-left:2px}.apb-mc:hover:not(:disabled){border-color:#94a3b8}'
     + '.apb-mc.ok b{color:#167a4a}.apb-mc.ng b{color:#b80022}.apb-mc.on{background:#0f172a;color:#fff;border-color:#0f172a}.apb-mc.on b{color:#fff}.apb-mc:disabled{cursor:default;color:#64748b;background:#f8fafc}'
     + '.apb-alh{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:13px;color:#334155}.apb-pgt{align-self:center;margin-left:8px;font-size:12px}'
-    + '.apb-jobs{table-layout:fixed}.apb-jobs .apb-jn{overflow-wrap:anywhere}.apb-row{cursor:pointer}.apb-row:hover td{background:#f8fafc}.apb-jobs td{padding-left:8px;padding-right:8px}.apb-jobs th{padding-left:8px;padding-right:8px;white-space:nowrap}.apb-nw{white-space:nowrap}.apb-cron{white-space:nowrap}.apb-param{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apb-param code,.apb-cron{font-size:12.5px;background:#eef2f7;padding:2px 5px;border-radius:5px;color:#334155}'
+    + '.apb-name-lock{display:block;padding:7px 2px;font-size:13.5px;color:#334155;overflow-wrap:anywhere}.apb-jobs{table-layout:fixed}.apb-jobs .apb-jn{overflow-wrap:anywhere}.apb-row{cursor:pointer}.apb-row:hover td{background:#f8fafc}.apb-jobs td{padding-left:8px;padding-right:8px}.apb-jobs th{padding-left:8px;padding-right:8px;white-space:nowrap}.apb-nw{white-space:nowrap}.apb-cron{white-space:nowrap}.apb-param{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apb-param code,.apb-cron{font-size:12.5px;background:#eef2f7;padding:2px 5px;border-radius:5px;color:#334155}'
     + '.apb-ct{font-size:12px;color:#475569;margin-top:3px}.apb-tm,.apb-lr{white-space:nowrap;font-variant-numeric:tabular-nums}'
     + '.apb-always{display:inline-block;padding:0 6px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:12px;font-weight:800}.apb-stop{display:inline-block;padding:0 6px;border-radius:999px;background:#fdecec;color:#b80022;font-size:12px;font-weight:800}'
     + '.apb-ed{table-layout:fixed}.apb-ed td{vertical-align:top;padding-top:7px;padding-bottom:7px}.apb-ed .aco-in{width:100%}.aco-in.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}.apb-esel{height:32px;padding:0 6px;background:#fff;cursor:pointer}'
