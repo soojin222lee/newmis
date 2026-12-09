@@ -4,6 +4,9 @@
 
 # [2026.12.07 남주] UX 점검 — 건수 · 목록 개수 · 안내 글자 진하게(대비 4.5:1 이상) · AS-IS 코드 13px · 수정 모드 식별자를 한 줄로(다른 입력칸 너비를 줄임) ·
 #   선택 입력칸(설명 · AS-IS 코드) 안의 '선택' 글자 없앰(드롭다운처럼 읽힘 — 필수 칸은 칸 이름의 * 로 구분)
+# [2026.12.09 남주] 목록(대분류) 머리에서 정렬순서 뺌(요청) — 보기 · 수정 모두. 값(sort)은 남겨 왼쪽 목록 순서에 쓰고, 새 목록은 맨 뒤 번호 자동. 값 표의 정렬순서는 그대로
+# [2026.12.09 남주] 2단계 → 여러 단계(AS-IS 처럼 트리, 목록 포함 최대 10단계 — 보통 3단계). 왼쪽 목록(대분류)은 그대로, 오른쪽 값 표를 접고 펼치는 트리 표로.
+#   수정 중 줄마다 [＋ 하위](10단계 줄은 꺼짐) · [모두 펼치기 · 접기] · 검색하면 걸린 값의 위 단계까지. 부모 옮기기는 없음(식별자가 바뀜). 검색 대상에서 설명 뺌(요청)
 screen:
   id: s-admin-code
   name: 공통코드
@@ -18,13 +21,15 @@ screen:
     - public/js/admin-menu-group.js # 코드 · 단가 관리 묶음 · 탭(amgTab)
     - public/admin.html             # admin-asis-code.js 로드(admin-asis-ip.js 다음, admin-menu-group.js 앞)
   purpose: >
-    다른 화면의 고르기 칸에 쓰는 코드를 목록(예: 국가_코드)과 그 값으로 관리한다. 다른 화면은 식별자로 목록을 부른다.
+    다른 화면의 고르기 칸에 쓰는 코드를 목록(예: 국가_코드)과 그 밑의 값(값 밑에 하위 값, 목록 포함 최대 10단계)으로 관리한다. 다른 화면은 식별자로 목록을 부른다.
   asis_diff: >
     AS-IS 는 단계 제한 없는 트리(하위 추가 = 상위 level + 1, 엑셀은 10단계까지 펼침)지만, 프론트 소스에서 공통코드를 부르는 곳은
-    '국가_코드'(목록) · '사원_소속_조직_구분_코드.LEADER'(목록.값) 뿐이라 2단계로 정리(제 해석 — 실제 데이터 최대 단계는 확인 필요).
+    '국가_코드'(목록) · '사원_소속_조직_구분_코드.LEADER'(목록.값) 뿐이라 처음엔 2단계로 정리했음 → [2026.12.09] AS-IS 처럼 여러 단계로 되돌림(현업: 보통 3단계, 제한은 10단계).
+    AS-IS 의 10은 트리 표시 단계(treeShowLevel=10)이고 하위 추가 자체엔 제한이 없음 — 목업은 10단계에서 하위 추가를 막음.
+    화면은 AS-IS 처럼 한 트리가 아니라 왼쪽 목록(1단계) + 오른쪽 트리 표(2단계부터).
     서비스 구분 칸 없음(현업: 서비스 통일). 목업의 2 · 4 · 6자리 숫자 코드는 AS-IS 에 없어 없앰.
     AS-IS '미사용' 체크 → '사용'. 표가 늘 수정 상태 → 평소 보기 전용 + [수정]. 행삭제 → 저장된 항목은 사용을 끔.
-    조회 6칸(서비스 구분 · 항목명 · 식별자 · AS-IS 코드 · 사용여부 · 설명) → 검색칸 하나 + 사용여부.
+    조회 6칸(서비스 구분 · 항목명 · 식별자 · AS-IS 코드 · 사용여부 · 설명) → 검색칸 하나(항목명 · 식별자 · AS-IS 코드 — 2026.12.09 설명 뺌) + 사용여부.
   asis_check:
     columns: "ID · 서비스 구분 · 항목명(트리) · 식별자 · AS-IS 코드 · 정렬순서 · 미사용 · 설명 (숨김: 분류체계 명 name · parent.id · level)"
     identity_rule: "항목명을 고치면 name = 항목명의 특수문자 · 띄어쓰기를 _ 로(onGridAfterEdit). 식별자가 비면 저장 때 상위식별자.name(getDefaultIdentityByRowId). 최상위는 식별자 · AS-IS 코드 못 고침(isEditableIdentity · isEditableAsIsCode)"
@@ -32,8 +37,8 @@ screen:
     paging: "AS-IS 는 60건씩 스크롤로 불러오고 정렬은 id 역순(최근 등록 먼저) — 목업은 정렬순서대로 모두"
 
 elements:
-  - { id: inp-code-q, label: "검색 (항목명 · 식별자 · AS-IS 코드 · 설명)", type: input, crud: R, area: "조회 조건", event: oninput,
-      front: { handler: "acoSet('q',값) · Enter=acoSearch()", file: "admin-asis-code.js:acoView", logic: "입력칸 하나로 네 칸을 함께 찾음(대소문자 무시). 목록 자체가 맞으면 그 목록의 값은 모두, 아니면 맞는 값만. 맞는 값이 있는 목록만 왼쪽에 남음" }, backend: null, result: "조회 조건 입력값" }
+  - { id: inp-code-q, label: "검색 (항목명 · 식별자 · AS-IS 코드)", type: input, crud: R, area: "조회 조건", event: oninput,
+      front: { handler: "acoSet('q',값) · Enter=acoSearch()", file: "admin-asis-code.js:acoView", logic: "입력칸 하나로 항목명 · 식별자 · AS-IS 코드를 함께 찾음(대소문자 무시, 2026.12.09 설명 뺌). 목록 자체가 맞으면 그 목록의 값은 모두, 아니면 맞는 값과 그 위 단계 값(트리가 끊기지 않게, 다 펼쳐서). 맞는 값이 있는 목록만 왼쪽에 남음" }, backend: null, result: "조회 조건 입력값" }
   - { id: sel-code-use, label: "사용여부 (전체 / 사용 / 사용 안 함)", type: select, crud: R, area: "조회 조건", event: onchange,
       front: { handler: "acoSet('use',값)", file: "admin-asis-code.js:acoUseOk", logic: "값의 사용 여부로 거름. [조회] 때 적용" }, backend: null, result: "조회 조건 입력값" }
   - { id: btn-code-search, label: "조회", type: button, crud: R, area: "조회 조건 오른쪽", event: onclick,
@@ -46,16 +51,20 @@ elements:
       front: { handler: "acoEditStart()", file: "admin-asis-code.js:acoEditStart", logic: "수정 모드 — 오른쪽 목록 정보 · 값 표가 입력칸으로 바뀌고, 툴바가 '수정 중 · 바뀐 것 N건 · [취소] [저장]'으로. 왼쪽 목록을 바꿔 가며 고쳐도 [저장] 전까지 모두 남음" }, backend: null, result: "수정 모드" }
   - { id: lst-code-group, label: "목록 (왼쪽 · 항목명 · 값 개수)", type: list, crud: R, area: "왼쪽", event: onclick,
       front: { handler: "acoPick(id)", file: "admin-asis-code.js:acoPick", logic: "누르면 오른쪽에 그 목록의 정보와 값. 사용 안 함 목록은 회색 + '사용 안 함'. 수정 중에는 바뀐 것이 있으면 노란 점, 고칠 칸이 있으면 빨간 점" }, backend: null, result: "오른쪽 값 표" }
-  - { id: txt-code-group-head, label: "목록 정보 (항목명 · 사용 · 식별자 · 설명 · 정렬순서 · ID)", type: text, crud: R, area: "오른쪽 위", event: none,
+  - { id: txt-code-group-head, label: "목록 정보 (항목명 · 사용 · 식별자 · 설명 · ID)", type: text, crud: R, area: "오른쪽 위", event: none,
       front: { handler: "acoGroupHtml", file: "admin-asis-code.js:acoGroupHtml", logic: "보기 모드에서 고른 목록의 정보. 사용 안 함이면 '아래 값도 다른 화면 고르기 칸에 나오지 않습니다' 안내(제 해석)" }, backend: null, result: "목록 정보" }
-  - { id: grid-code-items, label: "값 표 (ID · 항목명 · 식별자 · AS-IS 코드 · 정렬순서 · 사용 · 설명)", type: grid, crud: R, area: "오른쪽", event: none,
-      front: { handler: "acoGroupHtml", file: "admin-asis-code.js:acoGroupHtml", logic: "정렬순서대로. 사용 안 함은 회색 줄. 식별자는 회색 상자(바꿀 수 없음)" }, backend: null, result: "값 목록" }
+  - { id: grid-code-items, label: "값 트리 표 (ID · 항목명(접기 ▸/▾ + 단계 들여쓰기) · 식별자 · AS-IS 코드 · 정렬순서 · 사용 · 설명)", type: grid, crud: R, area: "오른쪽", event: onclick,
+      front: { handler: "acoGroupHtml", file: "admin-asis-code.js:acoGroupHtml", logic: "[2026.12.09] 트리 표(acoFlat) — 값 밑에 하위 값, 단계마다 20px 들여쓰기, 2단계 값은 굵게. 하위가 있으면 ▾ 누르면 접고(acoFold, 접으면 '(하위 N)') ▸ 누르면 펼침, 처음엔 모두 펼침. 같은 부모 밑에서 정렬순서대로. 사용 안 함은 회색 줄, 위 단계가 사용 안 함이면 '위 단계 사용 안 함' 회색 배지(제 해석: 고르기 칸에 안 나옴). 식별자는 회색 상자(바꿀 수 없음)" }, backend: null, result: "값 목록" }
+  - { id: btn-code-fold-all, label: "모두 펼치기 · 모두 접기 (값 표 위)", type: button, crud: N, area: "값 표 위", event: onclick,
+      front: { handler: "acoFoldAll(false|true)", file: "admin-asis-code.js:acoFoldAll", logic: "하위 값이 있는 목록에서만 보임, 검색 중에는 안 보임(다 펼쳐 보여서)" }, backend: null, result: "트리 펼침 / 접힘" }
+  - { id: btn-code-add-child, label: "＋ 하위 (수정 모드 · 줄마다)", type: button, crud: C, area: "값 표 줄 끝", event: onclick,
+      front: { handler: "acoEdAddItem(부모 값 id)", file: "admin-asis-code.js:acoEdAddItem", logic: "그 값 바로 밑에 새 줄(파란 줄) — 접혀 있으면 펼침. 정렬순서 = 형제 중 맨 뒤 + 1. 식별자 = 부모식별자.이름(항목명을 치면 바로 보임, 부모가 새 값이면 부모 이름을 고칠 때 같이 바뀜). 10단계 줄은 버튼이 꺼지고 마우스를 올리면 '최대 10단계까지 만들 수 있습니다'(ACO_MAXLV). 부모를 옮기는 기능은 없음" }, backend: null, result: "새 하위 줄" }
   - { id: btn-code-add-group, label: "＋ 목록 추가 (수정 모드)", type: button, crud: C, area: "왼쪽 아래", event: onclick,
-      front: { handler: "acoEdAddGroup()", file: "admin-asis-code.js:acoEdAddGroup", logic: "AS-IS '최상위 분류체계 추가'. 왼쪽 맨 아래에 '(새 목록)'을 만들고 고름 · 항목명 칸에 커서. 정렬순서는 맨 뒤" }, backend: null, result: "새 목록" }
+      front: { handler: "acoEdAddGroup()", file: "admin-asis-code.js:acoEdAddGroup", logic: "AS-IS '최상위 분류체계 추가'. 왼쪽 맨 아래에 '(새 목록)'을 만들고 고름 · 항목명 칸에 커서. 정렬순서는 맨 뒤 번호 자동(입력칸 없음)" }, backend: null, result: "새 목록" }
   - { id: btn-code-add-item, label: "＋ 값 추가 (수정 모드)", type: button, crud: C, area: "값 표 위", event: onclick,
-      front: { handler: "acoEdAddItem()", file: "admin-asis-code.js:acoEdAddItem", logic: "AS-IS '하위 분류체계 추가' — 줄을 먼저 고를 필요 없이 지금 고른 목록에 새 줄(파란 줄). 새 목록에도 저장 전에 바로 넣을 수 있음(AS-IS 는 상위 저장 뒤에만)" }, backend: null, result: "새 줄" }
-  - { id: inp-code-group-fields, label: "목록 입력 (항목명* · 설명 · 정렬순서 · 사용)", type: input, crud: U, area: "오른쪽 위 (수정 모드)", event: oninput,
-      front: { handler: "acoEdSet('g',id,칸,값)", file: "admin-asis-code.js:acoEdSet", logic: "고친 칸은 노란 바탕. 새 목록이면 항목명을 칠 때 식별자 미리 보기가 같이 바뀜" }, backend: null, result: "저장 전 변경" }
+      front: { handler: "acoEdAddItem()", file: "admin-asis-code.js:acoEdAddItem", logic: "목록 바로 밑(2단계)에 새 줄 — 더 아래 단계는 줄마다 [＋ 하위]. 지금 고른 목록에 새 줄(파란 줄). 새 목록에도 저장 전에 바로 넣을 수 있음(AS-IS 는 상위 저장 뒤에만)" }, backend: null, result: "새 줄" }
+  - { id: inp-code-group-fields, label: "목록 입력 (항목명* · 설명 · 사용)", type: input, crud: U, area: "오른쪽 위 (수정 모드)", event: oninput,
+      front: { handler: "acoEdSet('g',id,칸,값)", file: "admin-asis-code.js:acoEdSet", logic: "고친 칸은 노란 바탕. 새 목록이면 항목명을 칠 때 식별자 미리 보기가 같이 바뀜. 목록 정렬순서 칸은 없음(2026.12.09) — 새 목록은 맨 뒤 번호 자동" }, backend: null, result: "저장 전 변경" }
   - { id: inp-code-item-fields, label: "값 입력 (항목명* · AS-IS 코드 · 정렬순서 · 사용 · 설명)", type: input, crud: U, area: "값 표 (수정 모드)", event: oninput,
       front: { handler: "acoEdSet('i',id,칸,값)", file: "admin-asis-code.js:acoEdSet", logic: "고친 칸은 노란 바탕. 틀린 칸은 빨간 테두리 + 칸 아래 안내(입력하면 사라짐)" }, backend: null, result: "저장 전 변경" }
   - { id: txt-code-identity, label: "식별자 (자동 · 보기 전용)", type: text, crud: N, area: "목록 정보 · 값 표", event: none,
@@ -63,7 +72,7 @@ elements:
   - { id: chk-code-use, label: "사용 (체크 · 수정 모드)", type: checkbox, crud: U, area: "목록 정보 · 값 표", event: onclick,
       front: { handler: "acoEdSet(kind,id,'used',체크)", file: "admin-asis-code.js:acoEdSet", logic: "AS-IS '미사용' 체크를 반대로 — 켜짐 = 사용. 저장된 목록 · 값을 없앨 때는 지우지 않고 이것을 끔" }, backend: null, result: "저장 전 변경" }
   - { id: btn-code-del-new, label: "삭제 · 목록 삭제 (저장 전 새 항목만)", type: button, crud: D, area: "값 표 줄 끝 · 목록 정보 오른쪽", event: onclick,
-      front: { handler: "acoEdDel(kind,id)", file: "admin-asis-code.js:acoEdDel", logic: "저장하지 않은 새 값 · 새 목록만 바로 없앰(새 목록은 그 안의 새 값도 함께). 저장된 항목에는 버튼이 없음" }, backend: null, result: "줄 없어짐" }
+      front: { handler: "acoEdDel(kind,id)", file: "admin-asis-code.js:acoEdDel", logic: "저장하지 않은 새 값 · 새 목록만 바로 없앰(새 목록은 그 안의 새 값도, 새 값은 그 밑 새 하위 값도 함께). 저장된 항목에는 버튼이 없음" }, backend: null, result: "줄 없어짐" }
   - { id: btn-code-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "수정 중 줄", event: onclick,
       front: { handler: "acoEdCancel()", file: "admin-asis-code.js:acoEdCancel", logic: "저장하지 않은 변경을 모두 버리고 보기 모드로" }, backend: null, result: "보기 모드" }
   - { id: btn-code-ed-save, label: "저장 (수정 모드)", type: button, crud: U, area: "수정 중 줄", event: onclick,
@@ -72,12 +81,13 @@ elements:
       front: { handler: "acoDirty()", file: "admin-asis-code.js:acoDirty", logic: "새 목록 · 새 값 · 칸이 바뀐 목록 · 값 개수(입력할 때마다 갱신)" }, backend: null, result: "건수" }
 
 requirements:
-  - { id: FR-CODE-01, text: "관리자는 왼쪽 목록을 골라 오른쪽에서 그 목록의 값(항목명 · 식별자 · AS-IS 코드 · 정렬순서 · 사용 · 설명)을 볼 수 있어야 한다" }
-  - { id: FR-CODE-02, text: "관리자는 검색칸 하나로 항목명 · 식별자 · AS-IS 코드 · 설명을 찾고 사용여부로 거를 수 있어야 하며, 조건은 [조회] 또는 Enter 로 적용되어야 한다" }
+  - { id: FR-CODE-01, text: "관리자는 왼쪽 목록을 골라 오른쪽에서 그 목록의 값(항목명 · 식별자 · AS-IS 코드 · 정렬순서 · 사용 · 설명)을 하위 값까지 트리로 볼 수 있어야 하며, 하위 값을 접고 펼칠 수 있어야 한다" }
+  - { id: FR-CODE-02, text: "관리자는 검색칸 하나로 항목명 · 식별자 · AS-IS 코드를 찾고 사용여부로 거를 수 있어야 하며, 조건은 [조회] 또는 Enter 로 적용되어야 한다" }
   - { id: FR-CODE-03, text: "평소 화면은 보기 전용이어야 하고, [수정]을 누른 뒤에만 목록 정보와 값을 표에서 바로 고칠 수 있어야 한다" }
   - { id: FR-CODE-04, text: "관리자는 수정 모드에서 목록과 값을 추가할 수 있어야 하며, 여러 목록에 걸친 변경을 [저장] 한 번으로 반영하거나 [취소]로 모두 버릴 수 있어야 한다" }
-  - { id: FR-CODE-05, text: "식별자는 항목명에서 자동으로 만들어져야 하고(값 = 목록식별자.이름), 저장된 뒤에는 바꿀 수 없어야 한다" }
+  - { id: FR-CODE-05, text: "식별자는 항목명에서 자동으로 만들어져야 하고(값 = 부모식별자.이름), 저장된 뒤에는 바꿀 수 없어야 한다" }
+  - { id: FR-CODE-10, text: "관리자는 수정 모드에서 값 밑에 하위 값을 추가할 수 있어야 하며, 목록을 포함해 10단계를 넘게 만들 수 없어야 한다" }
   - { id: FR-CODE-06, text: "저장된 목록 · 값은 지우지 않고 사용을 끄는 방식으로 없애야 하며, 저장 전 새 항목만 [삭제]할 수 있어야 한다" }
-  - { id: FR-CODE-07, text: "항목명이 비었거나 새 식별자가 겹치거나 정렬순서가 숫자가 아니면 저장되지 않고 틀린 칸 아래에 안내가 보여야 한다" }
+  - { id: FR-CODE-07, text: "항목명이 비었거나 새 식별자가 겹치거나 값의 정렬순서가 숫자가 아니면 저장되지 않고 틀린 칸 아래에 안내가 보여야 한다" }
   - { id: FR-CODE-08, text: "수정 중에는 바뀐 건수와 고친 칸(노란 바탕), 바뀐 목록(노란 점) · 고칠 칸이 있는 목록(빨간 점)이 보여야 한다" }
   - { id: FR-CODE-09, text: "관리자는 지금 조회 조건의 공통코드를 엑셀로 내려받을 수 있어야 한다" }

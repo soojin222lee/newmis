@@ -14,6 +14,10 @@
 //   · 조회: 검색칸 하나(항목명 · 식별자 · AS-IS 코드 · 설명) + 사용여부. [엑셀]
 //  [2026.12.07] UX 점검 — 건수 · 목록 개수 · 안내 글자 진하게(대비 4.5:1 이상) · AS-IS 코드 13px · 수정 모드 식별자 한 줄(다른 입력칸 너비를 줄임) ·
 //    선택 입력칸 안의 '선택' 글자 없앰(드롭다운처럼 읽힘 — 필수 칸은 칸 이름의 * 로 구분) · 사용 안 함 목록 · 값 글자도 대비 기준 이상
+//  [2026.12.09 남주] 2단계 → 여러 단계(AS-IS 처럼 트리, 목록 포함 최대 10단계 — 보통 3단계). 왼쪽 목록(대분류)은 그대로, 오른쪽 값 표를 접고 펼치는 트리 표로.
+//    값에 pid(부모 값 id, 없으면 목록 바로 밑). 수정 중 줄마다 [＋ 하위](10단계 줄은 꺼짐) · 새 값을 지우면 그 밑 새 값도 같이. 식별자 = 부모식별자.이름.
+//    정렬순서는 같은 부모 밑 형제끼리. 부모 옮기기는 없음(식별자가 바뀜). 처음엔 모두 펼침, [모두 펼치기 · 접기]. 검색하면 걸린 값의 위 단계까지 보임.
+//    검색 대상에서 설명 뺌(요청) — 항목명 · 식별자 · AS-IS 코드만
 // ════════════════════════════════════════════════════════════════
 
 var ACO_KEY = 'aco-v1';
@@ -46,10 +50,38 @@ function acoE(s) { return (typeof admEsc === 'function') ? admEsc(s) : String(s 
   });
 })();
 function acoPersist() { try { localStorage.setItem(ACO_KEY, JSON.stringify(ACO)); } catch (e) {} }
+var ACO_MAXLV = 10;   // [2026.12.09] 목록 포함 최대 단계
+var ACO_FOLD = {};    // 접은 값 id
+// [2026.12.09] 목업 예시 — 예산 계정 > 인건비 · 외주비 밑에 3단계 값을 한 번 넣음(이미 하위가 있으면 안 넣음)
+(function acoSeedTree() {
+  if (ACO.tree) return; ACO.tree = 1;
+  var g = ACO.groups.find(function (x) { return x.identity === '예산_계정'; });
+  if (g) {
+    var nid = Math.max.apply(null, ACO.groups.concat(ACO.items).map(function (x) { return x.id; }).concat([0]));
+    [['인건비', ['실투입인건비', '이관인건비', 'OT비']], ['외주비', ['실투입대상 외주비', '전문직수수료']]].forEach(function (p) {
+      var par = ACO.items.find(function (x) { return x.gid === g.id && !x.pid && x.title === p[0]; });
+      if (!par || ACO.items.some(function (x) { return x.pid === par.id; })) return;
+      p[1].forEach(function (t, n) { ACO.items.push({ id: ++nid, gid: g.id, pid: par.id, title: t, identity: par.identity + '.' + acoName(t), code: '', sort: n + 1, used: true, note: '' }); });
+    });
+  }
+  acoPersist();
+})();
 
 function acoData() { return ACO_ED || ACO; }
 function acoGroup(id) { return acoData().groups.find(function (g) { return g.id === id; }); }
 function acoItemsOf(gid) { return acoData().items.filter(function (x) { return x.gid === gid; }).sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0) || a.id - b.id; }); }
+function acoItem(id) { return acoData().items.find(function (x) { return x.id === id; }); }
+function acoKids(gid, pid) { return acoData().items.filter(function (x) { return x.gid === gid && (x.pid || null) === (pid || null); }).sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0) || a.id - b.id; }); }
+function acoLv(x) { var n = 2, p = x.pid; while (p) { n++; var q = acoItem(p); p = q ? q.pid : null; } return n; }   // 목록 = 1단계
+function acoParentOff(x) { var p = x.pid ? acoItem(x.pid) : null; while (p) { if (!p.used) return true; p = p.pid ? acoItem(p.pid) : null; } return false; }
+// 트리를 줄 목록으로 — show(검색에 걸린 값 + 그 위 단계)가 있으면 그것만, 다 펼쳐서. 없으면 접은 값의 밑은 안 보임
+function acoFlat(gid, show) {
+  var out = [];
+  (function walk(pid, lv) { acoKids(gid, pid).forEach(function (x) { if (show && !show[x.id]) return; var k = acoKids(gid, x.id).length; out.push({ x: x, lv: lv, kids: k }); if (k && (show || !ACO_FOLD[x.id])) walk(x.id, lv + 1); }); })(null, 2);
+  return out;
+}
+function acoFold(id) { ACO_FOLD[id] = !ACO_FOLD[id]; asiteRender(); }
+function acoFoldAll(close) { ACO_FOLD = {}; if (close) acoItemsOf(ACO_SEL).forEach(function (x) { ACO_FOLD[x.id] = 1; }); asiteRender(); }
 function acoSortedGroups() { return acoData().groups.slice().sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0) || a.id - b.id; }); }
 function acoNextId() { var d = acoData(); return Math.max.apply(null, d.groups.concat(d.items).map(function (x) { return x.id; }).concat([0])) + 1; }
 function acoOrig(kind, id) { return (kind === 'g' ? ACO.groups : ACO.items).find(function (x) { return x.id === id; }); }
@@ -57,21 +89,24 @@ function acoOrig(kind, id) { return (kind === 'g' ? ACO.groups : ACO.items).find
 function acoIdent(kind, o) {
   if (!o._new) return o.identity;
   if (kind === 'g') return acoName(o.title);
-  var g = acoGroup(o.gid); return (g ? acoIdent('g', g) : '') + '.' + acoName(o.title);
+  var p = o.pid ? acoItem(o.pid) : acoGroup(o.gid); return (p ? acoIdent(o.pid ? 'i' : 'g', p) : '') + '.' + acoName(o.title);
 }
 
 // ── 조회 ──
-function acoHas(o, w) { return !w || [o.title, acoIdent(o.gid ? 'i' : 'g', o), o.code, o.note].some(function (v) { return String(v || '').toLowerCase().indexOf(w) >= 0; }); }
+function acoHas(o, w) { return !w || [o.title, acoIdent(o.gid ? 'i' : 'g', o), o.code].some(function (v) { return String(v || '').toLowerCase().indexOf(w) >= 0; }); }
 function acoUseOk(o) { return !acoQ.use || (acoQ.use === 'Y' ? o.used : !o.used); }
 function acoView() {   // { groups: [{ g, items, hit }] } — 조건에 맞는 값이 있거나 목록 자체가 맞는 목록만
   var w = String(acoQ.q || '').trim().toLowerCase(), on = !!(w || acoQ.use);
   var out = [];
   acoSortedGroups().forEach(function (g) {
     var all = acoItemsOf(g.id);
-    if (!on || g._new) { out.push({ g: g, items: all, hit: all.length }); return; }
+    if (!on || g._new) { out.push({ g: g, items: all, hit: all.length, show: null }); return; }
     var gHit = w && acoHas(g, w);
     var items = all.filter(function (x) { return acoUseOk(x) && (gHit || acoHas(x, w)); });
-    if (items.length || (gHit && acoUseOk(g))) out.push({ g: g, items: items, hit: items.length });
+    if (items.length || (gHit && acoUseOk(g))) {
+      var show = {}; items.forEach(function (x) { var y = x; while (y) { show[y.id] = 1; y = y.pid ? acoItem(y.pid) : null; } });   // 걸린 값 + 위 단계
+      out.push({ g: g, items: items, hit: items.length, show: show });
+    }
   });
   return { list: out, on: on };
 }
@@ -89,9 +124,10 @@ function acoEdAddGroup() {
   ACO_ED.groups.push(g); ACO_SEL = g.id; asiteRender();
   setTimeout(function () { var el = document.getElementById('aco-g-title'); if (el) el.focus(); }, 30);
 }
-function acoEdAddItem() {
-  if (ACO_SEL == null) return;
-  var x = { id: acoNextId(), _new: true, gid: ACO_SEL, title: '', identity: '', code: '', sort: acoItemsOf(ACO_SEL).reduce(function (m, y) { return Math.max(m, Number(y.sort) || 0); }, 0) + 1, used: true, note: '' };
+function acoEdAddItem(pid) {   // pid 없으면 목록 바로 밑(2단계), 있으면 그 값 밑
+  if (ACO_SEL == null) return; pid = pid || null;
+  if (pid) { var par = acoItem(pid); if (!par || acoLv(par) >= ACO_MAXLV) { admToast('최대 ' + ACO_MAXLV + '단계까지 만들 수 있습니다.'); return; } delete ACO_FOLD[pid]; }
+  var x = { id: acoNextId(), _new: true, gid: pid ? acoItem(pid).gid : ACO_SEL, pid: pid, title: '', identity: '', code: '', sort: acoKids(ACO_SEL, pid).reduce(function (m, y) { return Math.max(m, Number(y.sort) || 0); }, 0) + 1, used: true, note: '' };
   ACO_ED.items.push(x); asiteRender();
   setTimeout(function () { var el = document.getElementById('aco-i-' + x.id + '-title'); if (el) el.focus(); }, 30);
 }
@@ -103,7 +139,7 @@ function acoEdSet(kind, id, k, v, el) {
   if (el && !o._new) { var cell = el.closest('td,.aco-gf'); if (cell) cell.classList.toggle('aco-chg', acoFieldChg(kind, o, k)); }
   if (o._new && k === 'title') {   // 새 항목 식별자 미리 보기
     if (kind === 'g') acoItemsOf(id).concat([o]).forEach(function (y) { var t = document.getElementById('aco-id-' + (y === o ? 'g' : 'i') + y.id); if (t) t.textContent = acoIdent(y === o ? 'g' : 'i', y) || '항목명을 넣으면 자동'; });
-    else { var t = document.getElementById('aco-id-i' + id); if (t) t.textContent = acoIdent('i', o); }
+    else acoItemsOf(o.gid).forEach(function (y) { if (!y._new) return; var t = document.getElementById('aco-id-i' + y.id); if (t) t.textContent = acoIdent('i', y); });   // 밑의 새 값도 같이
     if (kind === 'g') { var s = document.querySelector('.aco-side .aas-tree-i.on .aco-gname'); if (s) s.textContent = v || '(새 목록)'; }
   }
   var c = document.getElementById('aco-ed-cnt'); if (c) c.textContent = acoDirty();
@@ -117,7 +153,11 @@ function acoDirty() {
 }
 function acoEdDel(kind, id) {   // 저장 전 새 항목만
   if (kind === 'g') { ACO_ED.groups = ACO_ED.groups.filter(function (g) { return g.id !== id; }); ACO_ED.items = ACO_ED.items.filter(function (x) { return x.gid !== id; }); if (ACO_SEL === id) ACO_SEL = null; }
-  else ACO_ED.items = ACO_ED.items.filter(function (x) { return x.id !== id; });
+  else {   // 그 밑 값(모두 저장 전 새 값)도 같이
+    var gone = {}, more = true; gone[id] = 1;
+    while (more) { more = false; ACO_ED.items.forEach(function (x) { if (x.pid && gone[x.pid] && !gone[x.id]) { gone[x.id] = 1; more = true; } }); }
+    ACO_ED.items = ACO_ED.items.filter(function (x) { return !gone[x.id]; });
+  }
   asiteRender();
 }
 function acoEdSave() {
@@ -148,7 +188,7 @@ function acoEdSave() {
     return c;
   };
   var groups = ACO_ED.groups.map(function (g) { return clean('g', g); }), items = ACO_ED.items.map(function (x) { return clean('i', x); });
-  ACO = { groups: groups, items: items }; ACO_ED = null; acoPersist(); asiteRender();
+  ACO = { groups: groups, items: items, tree: 1 }; ACO_ED = null; acoPersist(); asiteRender();
   admToast('공통코드를 저장했습니다. (' + n + '건)');
 }
 
@@ -156,7 +196,7 @@ function acoEdSave() {
 function acoHtml() {
   var ed = !!ACO_ED, v = acoView(), d = acoDraft;
   if (!v.list.some(function (x) { return x.g.id === ACO_SEL; })) ACO_SEL = v.list.length ? v.list[0].g.id : null;
-  var search = '<div class="aas-searchbox"><div class="aas-sf"><label>검색</label><input class="adm-search aco-q" placeholder="항목명 · 식별자 · AS-IS 코드 · 설명" value="' + acoE(d.q) + '" oninput="acoSet(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')acoSearch()"></div>'
+  var search = '<div class="aas-searchbox"><div class="aas-sf"><label>검색</label><input class="adm-search aco-q" placeholder="항목명 · 식별자 · AS-IS 코드" value="' + acoE(d.q) + '" oninput="acoSet(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')acoSearch()"></div>'
     + '<div class="aas-sf"><label>사용여부</label><select class="adm-filter" onchange="acoSet(\'use\',this.value)">'
     + [['', '전체'], ['Y', '사용'], ['N', '사용 안 함']].map(function (o) { return '<option value="' + o[0] + '"' + (d.use === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="acoReset()">초기화</button><button class="adm-btn pri" onclick="acoSearch()">조회</button></div></div>';
@@ -182,7 +222,7 @@ function acoHtml() {
   var cur = v.list.find(function (x) { return x.g.id === ACO_SEL; });
   var main = cur ? acoGroupHtml(cur, ed, E) : '<div class="aco-none">' + (v.on ? '조건에 맞는 목록이 없습니다.' : '목록이 없습니다.' + (ed ? ' 왼쪽 [＋ 목록 추가]로 만드세요.' : '')) + '</div>';
   return '<div class="aco-wrap">' + search + bar + '<div class="aas-split aco-split">' + sideHtml + '<div class="aas-main">' + main + '</div></div>'
-    + '<div class="adm-note">※ 왼쪽 <b>목록</b>(예: 국가_코드)을 고르면 오른쪽에 그 목록의 <b>값</b>이 나옵니다. 다른 화면은 <b>식별자</b>로 목록을 불러 고르기 칸에 씁니다 — 그래서 식별자는 항목명에서 자동으로 만들고 저장 뒤에는 바꿀 수 없습니다.<br>'
+    + '<div class="adm-note">※ 왼쪽 <b>목록</b>(예: 국가_코드)을 고르면 오른쪽에 그 목록의 <b>값</b>이 트리로 나옵니다(값 밑에 하위 값, 목록 포함 최대 ' + ACO_MAXLV + '단계 — 수정 중 [＋ 하위]). 다른 화면은 <b>식별자</b>로 목록을 불러 고르기 칸에 씁니다 — 그래서 식별자는 항목명에서 자동으로 만들고 저장 뒤에는 바꿀 수 없습니다.<br>'
     + '※ 다른 화면이 쓰는 코드라 저장된 목록 · 값은 지우지 않고 <b>사용</b>을 끕니다(사용 안 함이면 고르기 칸에 안 나옴 — 제 해석). [삭제]는 저장 전 새 항목만 있습니다.</div></div>';
 }
 function acoGroupHtml(cur, ed, E) {
@@ -204,24 +244,36 @@ function acoGroupHtml(cur, ed, E) {
       : '<div class="aco-gtitle-v">' + acoE(g.title) + ' ' + pill(g) + '</div>')
     + gf('식별자', idCell('g', g))
     + gf('설명', ed ? inp('g', g, 'note', '', '', '240px') : '<span>' + acoE(g.note || '-') + '</span>', 'note')
-    + gf('정렬순서', ed ? inp('g', g, 'sort', '', 'num', '64px') : '<span>' + acoE(g.sort) + '</span>', 'sort')
+    // [2026.12.09 남주] 목록(대분류) 머리에서 정렬순서 뺌(요청) — 값(sort)은 남겨 왼쪽 목록 순서에 그대로 씀, 새 목록은 맨 뒤 번호 자동
     + (ed ? gf('사용', chk('g', g), 'used') : '')
     + gf('ID', '<span class="adm-muted">' + (g._new ? '저장하면 생김' : g.id) + '</span>')
     + (ed && g._new ? '<button class="adm-btn sm del aco-gdel" onclick="acoEdDel(\'g\',' + g.id + ')">목록 삭제</button>' : '')
     + '</div>'
     + (g.used ? '' : '<div class="aco-notice">사용 안 함 목록입니다 — 아래 값도 다른 화면 고르기 칸에 나오지 않습니다(제 해석).</div>');
   var items = cur.items, ec = ed ? 8 : 7;
-  var rows = items.length ? items.map(function (x) {
+  // [2026.12.09] 트리 표 — 줄 = acoFlat(목록, 검색에 걸린 것), 항목명 칸 앞에 접기 버튼 + 단계만큼 들여쓰기
+  var flat = acoFlat(g.id, cur.show), anyKids = acoItemsOf(g.id).some(function (x) { return x.pid; });
+  var nameCell = function (f, body) {
+    var x = f.x, fold = !cur.show && ACO_FOLD[x.id];
+    var tog = f.kids && !cur.show ? '<button class="aco-tog" onclick="acoFold(' + x.id + ')" title="' + (fold ? '펼치기' : '접기') + '" aria-expanded="' + !fold + '">' + (fold ? '▸' : '▾') + '</button>' : (anyKids ? '<span class="aco-tog x"></span>' : '');
+    return '<div class="aco-tn" style="padding-left:' + ((f.lv - 2) * 20) + 'px">' + tog + '<div class="aco-tb">' + body + (fold ? ' <span class="adm-muted">(하위 ' + f.kids + ')</span>' : '') + '</div></div>';
+  };
+  var usePill = function (x) { return x.used && acoParentOff(x) ? '<span class="adm-pill gray" title="위 단계 값이 사용 안 함이라 고르기 칸에 나오지 않습니다(제 해석)">위 단계 사용 안 함</span>' : pill(x); };
+  var rows = flat.length ? flat.map(function (f) {
+    var x = f.x;
     var td = function (k, body) { return '<td' + (ed && !x._new && acoFieldChg('i', x, k) ? ' class="aco-chg"' : '') + '>' + body + '</td>'; };
-    if (!ed) return '<tr class="' + (x.used ? '' : 'aas-ended') + '"><td class="num adm-muted">' + x.id + '</td><td><b>' + acoE(x.title) + '</b></td><td>' + idCell('i', x) + '</td>'
-      + '<td class="adm-code">' + acoE(x.code || '-') + '</td><td class="num">' + acoE(x.sort) + '</td><td>' + pill(x) + '</td><td class="adm-muted">' + acoE(x.note || '-') + '</td></tr>';
+    if (!ed) return '<tr class="' + (x.used && !acoParentOff(x) ? '' : 'aas-ended') + '"><td class="num adm-muted">' + x.id + '</td><td>' + nameCell(f, f.lv === 2 ? '<b>' + acoE(x.title) + '</b>' : '<span class="aco-l3">' + acoE(x.title) + '</span>') + '</td><td>' + idCell('i', x) + '</td>'
+      + '<td class="adm-code">' + acoE(x.code || '-') + '</td><td class="num">' + acoE(x.sort) + '</td><td>' + usePill(x) + '</td><td class="adm-muted">' + acoE(x.note || '-') + '</td></tr>';
+    var sub = f.lv < ACO_MAXLV ? '<button class="adm-btn sm" onclick="acoEdAddItem(' + x.id + ')" title="이 값 밑에 하위 값 추가 (' + (f.lv + 1) + '단계)">＋ 하위</button>'
+      : '<button class="adm-btn sm" disabled title="최대 ' + ACO_MAXLV + '단계까지 만들 수 있습니다">＋ 하위</button>';
     return '<tr class="' + (x._new ? 'aco-new' : '') + (x.used ? '' : ' aco-offrow') + '"><td class="num adm-muted">' + (x._new ? '-' : x.id) + '</td>'
-      + td('title', inp('i', x, 'title', '필수')) + '<td>' + idCell('i', x) + '</td>' + td('code', inp('i', x, 'code', '')) + td('sort', inp('i', x, 'sort', '', 'num'))
+      + td('title', nameCell(f, inp('i', x, 'title', '필수'))) + '<td>' + idCell('i', x) + '</td>' + td('code', inp('i', x, 'code', '')) + td('sort', inp('i', x, 'sort', '', 'num'))
       + td('used', chk('i', x)) + td('note', inp('i', x, 'note', ''))
-      + '<td class="aco-act">' + (x._new ? '<button class="adm-btn sm del" onclick="acoEdDel(\'i\',' + x.id + ')">삭제</button>' : '') + '</td></tr>';
+      + '<td class="aco-act">' + sub + (x._new ? '<button class="adm-btn sm del" onclick="acoEdDel(\'i\',' + x.id + ')">삭제</button>' : '') + '</td></tr>';
   }).join('') : '<tr><td colspan="' + ec + '" class="aas-empty">' + (ed ? '값이 없습니다. [＋ 값 추가]로 넣으세요.' : '값이 없습니다.') + '</td></tr>';
-  var tbar = '<div class="aco-tbar"><b>값</b> <span class="adm-muted">' + items.length + '개</span><span class="aas-sp"></span>'
-    + (ed ? '<button class="adm-btn sm" onclick="acoEdAddItem()">＋ 값 추가</button>' : '') + '</div>';
+  var tbar = '<div class="aco-tbar"><b>값</b> <span class="adm-muted">' + items.length + '개</span>'
+    + (anyKids && !cur.show ? '<button class="adm-btn sm" onclick="acoFoldAll(false)">모두 펼치기</button><button class="adm-btn sm" onclick="acoFoldAll(true)">모두 접기</button>' : '')
+    + '<span class="aas-sp"></span>' + (ed ? '<button class="adm-btn sm" onclick="acoEdAddItem()" title="목록 바로 밑(2단계)에 값 추가">＋ 값 추가</button>' : '') + '</div>';
   return head + tbar
     + '<div class="aas-scroll"><table class="adm-table aas-table aco-table' + (ed ? ' ed' : '') + '"><thead><tr><th class="num">ID</th><th>항목명' + (ed ? ' <span class="req">*</span>' : '') + '</th><th title="다른 화면이 부르는 이름 — 자동, 저장 뒤 고칠 수 없음">식별자</th><th>AS-IS 코드</th><th class="num">정렬순서</th><th>사용</th><th>설명</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
@@ -233,7 +285,7 @@ function acoGroupHtml(cur, ed, E) {
   admSectionBody = function (key) { return key === 'code' ? acoHtml() : before(key); };
   // 탭 위 설명(수진 admin.js 의 '대 · 중 · 소 3단계' 문구) — 정의 객체 값만 바꿈
   var sec = (typeof ADMIN_SECTIONS !== 'undefined' ? ADMIN_SECTIONS : []).find(function (s) { return s.key === 'code'; });
-  if (sec) { sec.desc = '다른 화면의 고르기 칸에 쓰는 코드를 목록(예: 국가_코드)과 값 2단계로 관리합니다.'; sec.src = '관리자 직접 관리 (AS-IS 분류체계 관리)'; }
+  if (sec) { sec.desc = '다른 화면의 고르기 칸에 쓰는 코드를 목록(예: 국가_코드)과 그 밑의 값(최대 10단계)으로 관리합니다.'; sec.src = '관리자 직접 관리 (AS-IS 분류체계 관리)'; }
 })();
 
 (function acoStyle() {
@@ -264,6 +316,9 @@ function acoGroupHtml(cur, ed, E) {
     + '.aco-wrap .adm-muted{color:#475569;font-size:12.5px}.aco-wrap .adm-code{font-size:13px;color:#334155}.aco-wrap .adm-note{color:#475569}'
     + '.aco-wrap .aas-ended td,.aco-wrap .aco-offrow td,.aco-wrap .aco-off .aco-gname{color:#64748b}.aco-wrap .aco-gside em{color:#64748b;font-size:11.5px}.aco-wrap .aco-empty-s,.aco-wrap .aco-none{color:#475569}'
     // 수정 모드: 식별자는 한 줄(고칠 수 없는 값이라 잘리면 안 됨) — 항목명 · AS-IS 코드 · 정렬순서 · 사용 · 설명 칸을 줄임
-    + '.aco-table.ed .aco-ident{white-space:nowrap}.aco-table.ed th:nth-child(2){width:120px}.aco-table.ed th:nth-child(4){width:96px}.aco-table.ed th:nth-child(5){width:72px}.aco-table.ed th:nth-child(6){width:68px}.aco-table.ed th:nth-child(7){width:130px}.aco-table.ed th:nth-child(8){width:60px}';
+    + '.aco-table.ed .aco-ident{white-space:nowrap}.aco-table.ed th:nth-child(2){width:200px}.aco-table.ed th:nth-child(4){width:96px}.aco-table.ed th:nth-child(5){width:72px}.aco-table.ed th:nth-child(6){width:68px}.aco-table.ed th:nth-child(7){width:130px}.aco-table.ed th:nth-child(8){width:132px}'
+    // [2026.12.09] 트리 표 — 단계마다 20px 들여쓰기 · 접기 버튼
+    + '.aco-tn{display:flex;align-items:flex-start;gap:4px}.aco-tb{flex:1;min-width:0}.aco-tog{flex:none;width:20px;height:22px;border:0;background:none;cursor:pointer;color:#334155;font-size:15px;line-height:22px;padding:0;border-radius:4px}.aco-tog:hover{background:#e2e8f0}.aco-tog.x{display:inline-block;cursor:default}.aco-tog.x:hover{background:none}'
+    + '.aco-table .aco-l3{font-weight:500}.aco-act{white-space:nowrap}.aco-act .adm-btn+.adm-btn{margin-left:4px}.aco-tbar .adm-btn.sm{margin-left:2px}';
   document.head.appendChild(st);
 })();
