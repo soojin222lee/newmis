@@ -147,6 +147,27 @@ function aasNow() { return (typeof admNowStr === 'function') ? admNowStr() : new
 function aasToday() { return aasNow().slice(0, 10); }
 function aasMoney(n) { return (Number(n) || 0).toLocaleString('ko-KR'); }
 function aasSize(b) { b = Number(b) || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+// [2026.12.09 남주] 조회 기간 — 달력에서 아예 못 고르게(min / max). 시작은 끝보다 뒤 X · 끝은 시작보다 앞 X · 오늘 뒤 X · 최대 N일(시작 · 끝 포함)
+//   쓰는 법: '<input type="date"' + aasRange('from', from, to, 7) + ' onchange="내핸들러(..);aasRangeSync(this)">' — 두 칸은 같은 부모 안에 둠
+//   손으로 쳐서 넣는 경우를 위해 [조회] 때 검사(토스트)는 그대로 둠
+function aasDay(d, n) { var p = d.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2] + n); return x.getFullYear() + '-' + (x.getMonth() < 9 ? '0' : '') + (x.getMonth() + 1) + '-' + (x.getDate() < 10 ? '0' : '') + x.getDate(); }
+function aasToday() { var d = new Date(); return aasDay(d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), 0); }
+function aasRangeMM(which, from, to, max) {
+  var t = aasToday(), lo = '', hi = t;
+  if (which === 'from') { if (to) { hi = to < t ? to : t; if (max) lo = aasDay(to, -(max - 1)); } }
+  else { if (from) { lo = from; if (max) { var e = aasDay(from, max - 1); hi = e < t ? e : t; } } }
+  return { min: lo, max: hi };
+}
+function aasRange(which, from, to, max) {
+  var m = aasRangeMM(which, from, to, max);
+  return ' data-range="' + which + '" data-rmax="' + (max || 0) + '"' + (m.min ? ' min="' + m.min + '"' : '') + ' max="' + m.max + '"';
+}
+function aasRangeSync(el) {
+  var box = el.parentNode; while (box && box.querySelectorAll('input[data-range]').length < 2) box = box.parentNode;
+  if (!box) return;
+  var f = box.querySelector('input[data-range="from"]'), t = box.querySelector('input[data-range="to"]'), max = +el.getAttribute('data-rmax') || 0;
+  [f, t].forEach(function (x) { var m = aasRangeMM(x.getAttribute('data-range'), f.value, t.value, max); if (m.min) x.min = m.min; else x.removeAttribute('min'); x.max = m.max; });
+}
 function aasEmpty(cols, msg) { return '<tr><td colspan="' + cols + '" class="aas-empty">' + (msg || '조회된 데이터가 없습니다.') + '</td></tr>'; }
 function aasMemberName(emp) { var m = (AAS.member || []).find(function (x) { return x.emp === emp; }); return m ? m.name : ''; }
 

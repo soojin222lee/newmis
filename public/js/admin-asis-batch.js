@@ -6,7 +6,7 @@
 //
 //  탭 2개(2026.12.02 — 일별 실행 현황 + 실행 이력을 '실행 현황' 하나로 합침)
 //   · 실행 현황: AS-IS 'Job 스케줄이력' 틀(조회 조건 일시 · 상태 · Job명, N개씩 보기, 표) + 일별 실행 현황(현업 요청: 날짜를 특정해 그날 돈 배치)
-//     칸 = No · 예정 시각 · Job명 · 상태 · 시작 시간 · 종료 시간 · 소요시간 · JobId. 기간 기본 오늘 하루 · 최대 1개월 · [‹ 오늘 ›]
+//     칸 = No · 예정 시각 · Job명 · 상태 · 시작 시간 · 종료 시간 · 소요시간 · JobId. 기간 기본 오늘 하루 · 최대 7일(2026.12.09, AS-IS 1개월) · [‹ 오늘 ›]
 //     기간에 오늘 이후 시각이 있으면 예정 · 미실행도. 상시 배치(하루 6번 넘게)는 표에서 빼고 [상시 배치도 보기]를 켜면 아래에 Job별 요약 + [보기]로 한 건씩
 //   · Job 관리(AS-IS): 칸 = No · 사용여부 · Job명(아래 설명) · Job Parameter · 스케줄 · 최근 실행 · 최근 상태 — 줄을 누르면 상세
 //  AS-IS 버그 · 불편 고침
@@ -32,7 +32,7 @@ var APB_ST = { COMPLETED: ['완료', 'green'], FAILED: ['실패', 'red'], STARTE
 var APB_SIZES = [10, 20, 50, 100];
 var APB_ALWAYS = 6;            // 하루 이 횟수보다 많이 돌면 '상시'
 var APB = { jobs: [], manual: [] };
-var APB_TAB = 'run';
+var APB_TAB = 'job';   // [2026.12.09] 탭 순서 바꿈 — [Job 관리] · [실행 현황], 처음엔 Job 관리
 var APB_JQ = { name: '', desc: '', use: '', st: '' }, APB_JD = JSON.parse(JSON.stringify(APB_JQ)), APB_JPG = { page: 1, size: 50 };
 var APB_HQ = null, APB_HD = null, APB_HPG = { page: 1, size: 100 }, APB_H_ALWAYS = false;
 var APB_ED = null;             // Job 관리 수정 중: { rows, err: { 'key.칸': 메시지 } }
@@ -183,13 +183,14 @@ function apbSel(id, opts, cur, on, all, cls) { return '<select class="' + (cls |
 // ════ ① 실행 현황 (AS-IS 'Job 스케줄이력' + 일별 실행 현황을 합침 — 2026.12.02 남주) ════
 // 실행 이력 틀(조회 조건 · N개씩 보기 · 표) 그대로. 기간에 오늘 이후 시각이 있으면 예정 · 미실행도 함께.
 // 상시 배치는 기본으로 표에서 빼고, [상시 배치도 보기]를 켜면 표 아래에 Job별 요약(일별 실행 현황에서 가져옴)
+var APB_HMAX = 7;   // [2026.12.09] 실행 현황 조회 기간 최대 7일(시작 · 끝 포함, AS-IS 는 1개월) — 달력에서 막음
 function apbHDef() { var t = apbToday(); return { from: t, to: t, st: '', name: '' }; }
 function apbHSet(k, v) { APB_HD[k] = v; }
 function apbHSearch() {
   var q = APB_HD;
   if (!q.from || !q.to) { admToast('일시를 선택해 주세요.'); return; }
   if (q.from > q.to) { admToast('시작일이 종료일보다 뒤입니다.'); return; }
-  if (apbDays(q.from, q.to) > 31) { admToast('최대 조회기간은 1개월 이내입니다.'); return; }
+  if (apbDays(q.from, q.to) + 1 > APB_HMAX) { admToast('기간은 최대 ' + APB_HMAX + '일까지 조회할 수 있습니다.'); return; }   // [2026.12.09] 달력에서도 막음(aasRange)
   APB_HQ = JSON.parse(JSON.stringify(q)); APB_HPG.page = 1; asiteRender();
 }
 function apbHReset() { APB_HD = apbHDef(); APB_HQ = apbHDef(); APB_HPG.page = 1; asiteRender(); }
@@ -225,7 +226,7 @@ function apbHistHtml() {
       + '<td class="num">' + (r.end ? apbDur(r.sec) : '-') + '</td><td class="adm-code">' + apbE(r.execId || '-') + '</td></tr>';
   }).join('') : aasEmpty(8, q.st ? '이 상태인 배치가 없습니다.' : '이 기간에 도는 배치가 없습니다.');
   var search = '<div class="aas-searchbox">'
-    + '<div class="aas-sf"><label>일시 <span class="req">*</span></label><div class="apb-range"><input type="date" class="aco-in" value="' + d.from + '" onchange="apbHSet(\'from\',this.value)"><span>~</span><input type="date" class="aco-in" value="' + d.to + '" onchange="apbHSet(\'to\',this.value)"></div></div>'
+    + '<div class="aas-sf"><label>일시 <span class="req">*</span></label><div class="apb-range"><input type="date" class="aco-in" value="' + d.from + '"' + aasRange('from', d.from, d.to, APB_HMAX) + ' onchange="apbHSet(\'from\',this.value);aasRangeSync(this)"><span>~</span><input type="date" class="aco-in" value="' + d.to + '"' + aasRange('to', d.from, d.to, APB_HMAX) + ' onchange="apbHSet(\'to\',this.value);aasRangeSync(this)"></div></div>'
     + '<div class="aas-sf"><label>상태</label>' + apbSel('', [['COMPLETED', '완료'], ['FAILED', '실패'], ['STARTED', '실행 중'], ['STARTING', '시작 중'], ['PLANNED', '예정'], ['MISSED', '미실행']], d.st, "apbHSet('st',this.value)", true) + '</div>'
     + '<div class="aas-sf"><label>Job명</label><input class="adm-search" value="' + apbE(d.name) + '" oninput="apbHSet(\'name\',this.value)" onkeydown="if(event.key===\'Enter\')apbHSearch()"></div>'
     + '<div class="aas-sbtns"><button class="adm-btn" onclick="apbHReset()">초기화</button><button class="adm-btn pri" onclick="apbHSearch()">조회</button></div></div>';
@@ -255,7 +256,7 @@ function apbHistHtml() {
     + '<table class="adm-table aas-table apb-table"><colgroup><col style="width:48px"><col style="width:' + (one ? 76 : 128) + 'px"><col><col style="width:96px"><col style="width:' + (one ? 100 : 140) + 'px"><col style="width:' + (one ? 100 : 140) + 'px"><col style="width:84px"><col style="width:92px"></colgroup>'
     + '<thead><tr><th class="num">No</th><th>예정 시각</th><th>Job명</th><th>상태</th><th>시작 시간</th><th>종료 시간</th><th class="num">소요시간</th><th>JobId</th></tr></thead><tbody>' + body + '</tbody></table>'
     + apbPager('apbHGo', APB_HPG.page, lp) + alw
-    + '<div class="adm-note">※ 기간은 최대 1개월(AS-IS 와 같음), 기본 오늘 하루. [‹ 오늘 ›]으로 하루(또는 지금 기간 길이)씩 옮깁니다. 기간에 오늘 이후 시각이 있으면 아직 안 돈 배치도 \'예정\'으로, 스케줄러를 멈춰 안 돈 것은 \'미실행\'으로 함께 보입니다. [지금 실행]으로 돌린 것은 \'수동\'.<br>'
+    + '<div class="adm-note">※ 기간은 최대 7일(AS-IS 는 1개월), 기본 오늘 하루. [‹ 오늘 ›]으로 하루(또는 지금 기간 길이)씩 옮깁니다. 기간에 오늘 이후 시각이 있으면 아직 안 돈 배치도 \'예정\'으로, 스케줄러를 멈춰 안 돈 것은 \'미실행\'으로 함께 보입니다. [지금 실행]으로 돌린 것은 \'수동\'.<br>'
     + '※ 상시 배치(하루 ' + APB_ALWAYS + '번 넘게 — 매시간 · N분마다)는 너무 많아 표에서 뺍니다. [상시 배치도 보기]를 켜면 표 아래에 Job별 요약으로 보이고, [보기]로 한 건씩 봅니다. 줄을 누르면 상세(실행 정보 · Step).</div>';
 }
 // 상시 배치 한 Job 의 실행 목록(조회 기간 안) — 팝업
@@ -323,6 +324,19 @@ function apbJobHtml() {
     + '<div class="adm-note">※ 스케줄은 cron 6칸(초 분 시 일 월 요일)이고, 아래에 읽기 쉬운 글로 보입니다. <span class="apb-always">상시</span> = 하루 ' + APB_ALWAYS + '번 넘게 도는 배치. 다른 탭에서는 기본으로 빼고 봅니다.<br>'
     + '※ [수정]에서 사용여부 · Job명 · Job Parameter · 스케줄 · 설명을 고치고 Job 을 추가합니다. 저장된 Job 은 지우지 않고 사용여부를 끕니다(실행 이력이 남아 있음). 줄을 누르면 상세 — 스케줄러 중지 / 시작 · 지금 실행도 거기서.</div>';
 }
+// [2026.12.09] Job명은 직접 치지 않고 배치 서버에 등록된 Job(Spring Bean) 목록에서 고름 — Bean 으로 등록된 Job 만 돌 수 있음(현업)
+//   백엔드에서 목록을 받아 옴(새 API — 문서 11). 목업: 지금 Job 들 + 아직 화면에 안 넣은 Job 몇 개. legacyErpLinkJob 은 Bean 에서 빠진 예
+var APB_BEANS = ['projectAutoCloseJob', 'laborActualCreateJob', 'erpBudgetSendJob', 'stacSummaryJob', 'poActualReceiveJob', 'expenseVoucherReceiveJob', 'orgHrSyncJob', 'userHrSyncJob',
+  'exchangeRateSyncJob', 'mailSendJob', 'codeCacheRefreshJob', 'logCleanJob', 'platformUsageJob', 'estimateRecalcJob',
+  'budgetMonthCloseJob', 'erpVoucherSendJob', 'mailRetryJob', 'fileTempCleanJob', 'stacMonthlySummaryJob'];
+function apbNameSel(r, k, m) {   // 다른 줄이 이미 쓰는 Job 은 빼고, 이 줄의 지금 값은 남김
+  var used = APB_ED.rows.filter(function (x) { return x !== r && x.name; }).map(function (x) { return x.name; });
+  var list = APB_BEANS.filter(function (b) { return used.indexOf(b) < 0; });
+  var out = r.name && APB_BEANS.indexOf(r.name) < 0 ? '<option value="' + apbE(r.name) + '" selected>' + apbE(r.name) + ' (등록 안 된 Job)</option>' : '';
+  return '<select id="apb-' + k + '-name" class="aco-in mono apb-name-sel' + (m ? ' apr-bad' : '') + '" onchange="apbEdSet(\'' + k + '\',\'name\',this.value,this)">'
+    + (r.name ? '' : '<option value="" selected>Job 고르기</option>') + out
+    + list.map(function (b) { return '<option value="' + b + '"' + (r.name === b ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>';
+}
 // 수정
 function apbKeyOf(r) { return r._new ? 'n' + r._new : 'j' + r.id; }
 function apbEdit() { APB_ED = { rows: JSON.parse(JSON.stringify(APB.jobs)), err: {}, seq: 0 }; asiteRender(); }
@@ -352,7 +366,8 @@ function apbEdCheck() {   // 입력 검사 — 틀린 칸이 있으면 표시하
   var err = {};
   APB_ED.rows.forEach(function (r) {
     var k = apbKeyOf(r); r.name = String(r.name || '').trim(); r.cron = String(r.cron || '').trim();
-    if (!r.name) err[k + '.name'] = 'Job명은 필수 항목입니다.';
+    if (!r.name) err[k + '.name'] = 'Job명을 골라 주세요.';
+    else if (APB_BEANS.indexOf(r.name) < 0 && (r._new || String((apbEdOrig(r) || {}).name) !== r.name)) err[k + '.name'] = '배치 서버에 등록된 Job 이 아닙니다.';
     else if (APB_ED.rows.some(function (x) { return x !== r && String(x.name).trim() === r.name; })) err[k + '.name'] = '같은 Job명이 있습니다.';
     var je = apbJsonErr(r.param); if (je) err[k + '.param'] = je;
     if (r.cron) { var c = apbCron(r.cron); if (c.err) err[k + '.cron'] = c.err; }
@@ -386,14 +401,14 @@ function apbJobEditHtml() {
     var k = apbKeyOf(r), o = apbEdOrig(r), mu = E[k + '.use'];
     return '<tr class="' + (r._new ? 'aco-new' : '') + '"><td class="num adm-muted">' + (r._new ? '새' : n + 1) + '</td>'
       + '<td class="' + (o && o.use !== r.use ? 'apr-chg' : '') + '" style="text-align:center"><label class="aco-use"><input type="checkbox"' + (r.use ? ' checked' : '') + ' onclick="apbEdSet(\'' + k + '\',\'use\',this.checked,this)"> 사용</label>' + (mu ? '<div class="apr-err">' + mu + '</div>' : '') + '</td>'
-      + inp(r, 'name', '필수') + inp(r, 'param', '', 'mono') + inp(r, 'cron', '0 0 2 * * ?', 'mono') + inp(r, 'desc', '')
+      + (function () { var m = E[k + '.name'], ch = o && o.name !== r.name; return '<td class="' + (ch ? 'apr-chg' : '') + '">' + apbNameSel(r, k, m) + (m ? '<div class="apr-err">' + m + '</div>' : '') + '</td>'; })() + inp(r, 'param', '', 'mono') + inp(r, 'cron', '0 0 2 * * ?', 'mono') + inp(r, 'desc', '')
       + '<td style="text-align:center">' + (r._new ? '<button class="adm-btn sm del" onclick="apbEdDrop(\'' + k + '\')">삭제</button>' : '<span class="adm-muted" title="저장된 Job 은 지우지 않고 사용여부를 끕니다">-</span>') + '</td></tr>';
   }).join('');
   return '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>표에서 고친 뒤 [저장]을 누르세요. 저장된 Job 은 지우지 않고 사용을 끕니다.</span><span class="aas-sp"></span>'
     + '<span class="adm-muted">바뀐 것 <b id="apb-ed-cnt">' + apbDirty() + '</b>건</span><button class="adm-btn" onclick="apbEdAdd()">＋ Job 추가</button>'
     + '<button class="adm-btn" onclick="apbEdCancel()">취소</button><button id="apb-ed-save" class="adm-btn pri" onclick="apbEdSave()"' + (apbDirty() ? '' : ' disabled') + '>저장</button></div>'
-    + '<div class="aas-scroll"><table class="adm-table aas-table apb-table apb-ed"><colgroup><col style="width:36px"><col style="width:84px"><col style="width:220px"><col style="width:160px"><col style="width:180px"><col><col style="width:60px"></colgroup><thead><tr><th class="num">No</th><th style="text-align:center">사용여부 <span class="req">*</span></th><th>Job명 <span class="req">*</span></th><th>Job Parameter</th><th>스케줄 (초 분 시 일 월 요일)</th><th>설명</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    + '<div class="adm-note">※ 스케줄 예: <code>0 0 2 * * ?</code> 매일 02:00 · <code>0 0/10 * * * ?</code> 10분마다 · <code>0 30 6 * * MON-FRI</code> 평일 06:30. 칠 때마다 아래에 읽기 쉬운 글이 바뀝니다. Job Parameter 는 비우거나 JSON 객체({"key":"value"}).</div>';
+    + '<div class="aas-scroll"><table class="adm-table aas-table apb-table apb-ed"><colgroup><col style="width:36px"><col style="width:84px"><col style="width:250px"><col style="width:160px"><col style="width:180px"><col><col style="width:60px"></colgroup><thead><tr><th class="num">No</th><th style="text-align:center">사용여부 <span class="req">*</span></th><th>Job명 <span class="req">*</span></th><th>Job Parameter</th><th>스케줄 (초 분 시 일 월 요일)</th><th>설명</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<div class="adm-note">※ 스케줄 예: <code>0 0 2 * * ?</code> 매일 02:00 · <code>0 0/10 * * * ?</code> 10분마다 · <code>0 30 6 * * MON-FRI</code> 평일 06:30. 칠 때마다 아래에 읽기 쉬운 글이 바뀝니다. Job Parameter 는 비우거나 JSON 객체({"key":"value"}).<br>※ Job명은 배치 서버에 등록된 Job 중에서 고릅니다(이미 다른 줄에 있는 Job 은 목록에서 빠짐).</div>';
 }
 
 // ════ 상세 팝업 (AS-IS 탭 'BatchManagement' · 'JOB상세' · 'STEP상세' → 배치 정보 · 실행 상세 · Step) ════
@@ -493,7 +508,7 @@ window.addEventListener('beforeunload', function (e) { if (apbEdDirty()) { e.pre
 
 // ── 화면 ──
 function apbHtml() {
-  var tabs = '<div class="aas-tabs">' + [['run', '실행 현황'], ['job', 'Job 관리']].map(function (t) { return '<button class="aas-tab' + (APB_TAB === t[0] ? ' on' : '') + '" onclick="apbTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
+  var tabs = '<div class="aas-tabs">' + [['job', 'Job 관리'], ['run', '실행 현황']].map(function (t) { return '<button class="aas-tab' + (APB_TAB === t[0] ? ' on' : '') + '" onclick="apbTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
   return '<div class="apb-wrap">' + tabs + (APB_TAB === 'job' ? apbJobHtml() : apbHistHtml()) + '</div>';
 }
 (function apbRegister() {
@@ -528,7 +543,7 @@ function apbHtml() {
     + '.apb-ct{font-size:12px;color:#475569;margin-top:3px}.apb-tm,.apb-lr{white-space:nowrap;font-variant-numeric:tabular-nums}'
     + '.apb-always{display:inline-block;padding:0 6px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:12px;font-weight:800}.apb-stop{display:inline-block;padding:0 6px;border-radius:999px;background:#fdecec;color:#b80022;font-size:12px;font-weight:800}'
     + '.apb-ed{table-layout:fixed}.apb-ed td{vertical-align:top;padding-top:7px;padding-bottom:7px}.apb-ed .aco-in{width:100%}.aco-in.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}.apb-esel{height:32px;padding:0 6px;background:#fff;cursor:pointer}'
-    + '.apb-ed th{white-space:nowrap}.apb-ed .apr-err{font-size:12.5px}'
+    + '.apb-ed th{white-space:nowrap}.apb-ed .apr-err{font-size:12.5px}.apb-ed select.aco-in{height:32px;background:#fff;cursor:pointer}'
     + '.apb-wrap .adm-muted,.apb-wrap .adm-note,.apb-modal .adm-muted,.apb-modal-s .adm-muted{color:#475569}.apb-wrap .adm-pill.gray,.apb-modal .adm-pill.gray{color:#475569}.apb-wrap .abd-chip{font-size:12.5px}.apb-wrap .aas-table tr.aas-ended td{color:#64748b}'
     + '.apb-range{display:flex;align-items:center;gap:6px}.apb-range input{width:150px}'
     + '.apb-modal{width:880px;max-width:calc(100vw - 32px)}.apb-ptabs{margin:10px 20px 0}.apb-pbody{padding:6px 20px 12px;max-height:62vh;overflow:auto}'
