@@ -130,7 +130,8 @@ function aarTreeTable(sel, pick, edit, hits) {
 var aarPermRole = null, aarPermAttr = 'menus';
 var aarPermQ = { svc: '', q: '' }, aarPermQD = { svc: '', q: '' };   // 적용된 조회 조건 / 입력 중
 var aarPermDraft = null;                                              // 고른 권한 그룹의 고치는 중인 권한 { menus, pages, programs }
-var AAR_ATTRS = [['menus', '메뉴'], ['pages', '화면'], ['programs', '프로그램']];
+// [2026.12.09 남주] 허용 설정에서 '프로그램' 대상 뺌(요청) — 메뉴 · 화면만. 프로그램 데이터(AAR.programs · perm.programs)와 목록 코드(aarPermItems)는 남김 — 다시 켤 때 아래 줄에 되살리면 됨
+var AAR_ATTRS = [['menus', '메뉴'], ['pages', '화면']];
 var AAR_ATTR_DESC = {
   menus: '메뉴 — 왼쪽 메뉴에 보이는지 정합니다. 상위 메뉴를 끄면 하위도 같이 꺼집니다.',
   pages: '화면 — 메뉴를 거치지 않고 화면 주소로 바로 들어갈 수 있는지 정합니다.',
@@ -272,7 +273,7 @@ function aarExcelOpen() {
   admModal('<div class="adm-modal"><div class="adm-modal-head"><b>권한 엑셀 다운로드</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="aar-xl-pop"><div class="aar-xl-lbl">권한 그룹 <span class="adm-muted">(사용 중인 권한 그룹)</span></div><div class="aas-pick aar-xl-roles">' + roles + '</div>'
     + '<div class="aar-xl-lbl">대상</div><div class="aar-xl-attrs">' + attrs + '</div>'
-    + '<div class="adm-muted aar-xl-note">대상마다 시트 하나(메뉴권한 · 화면권한 · 프로그램권한)로 받습니다. 저장된 권한 기준이라 저장하지 않은 변경은 빠집니다.</div></div>'
+    + '<div class="adm-muted aar-xl-note">대상마다 시트 하나(메뉴권한 · 화면권한)로 받습니다. 저장된 권한 기준이라 저장하지 않은 변경은 빠집니다.</div></div>'
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aarExcelDown()">다운로드</button></div></div>');
 }
 function aarExcelDown() {
@@ -331,7 +332,7 @@ function aarPermHtml() {
   var n = aarPermDirtyN();
   var bar = ro
     ? '<div class="aar-ro">미사용 권한 그룹이라 보기만 됩니다. 사용 중인 권한 그룹만 허용 설정이 가능합니다. — [권한 그룹] 탭에서 사용으로 바꾸면 설정할 수 있습니다.</div>'
-    : '<div class="aar-pbar' + (n ? ' dirty' : '') + '"><span>' + (n ? '저장하지 않은 변경 <b>' + n + '건</b> <span class="adm-muted">(메뉴 · 화면 · 프로그램 합계)</span>' : '<span class="adm-muted">바뀐 것 없음</span>') + '</span><span class="aas-sp"></span>'
+    : '<div class="aar-pbar' + (n ? ' dirty' : '') + '"><span>' + (n ? '저장하지 않은 변경 <b>' + n + '건</b> <span class="adm-muted">(메뉴 · 화면 합계)</span>' : '<span class="adm-muted">바뀐 것 없음</span>') + '</span><span class="aas-sp"></span>'
       + '<button class="adm-btn"' + (n ? '' : ' disabled') + ' onclick="aarPermRevert()">되돌리기</button><button class="adm-btn pri"' + (n ? '' : ' disabled') + ' onclick="aarPermSave()">저장</button></div>';
   return '<div class="aas-split aar-split">' + left + '<div class="aas-main">' + head + tabs + desc + box + table + bar + '</div></div>' + aarPermNote();
 }
@@ -668,7 +669,7 @@ function aarFindUser(q) {
   if (!ADMIN_SECTIONS.some(function (x) { return x.key === 'role'; }))
     ADMIN_SECTIONS.push({ key: 'role', icon: '🧩', title: '권한 그룹', group: 'access', desc: '권한 그룹 트리(그룹명 · 그룹 코드 · 사용 여부)와 권한 그룹마다 들어갈 사용자를 관리합니다.', src: '관리자 직접 관리 (AS-IS 사용자 역할 관리)' });
   var p = ADMIN_SECTIONS.find(function (x) { return x.key === 'perm'; });
-  if (p) { p.desc = '권한 그룹을 고르고 메뉴 · 화면 · 프로그램마다 허용여부를 정합니다.'; p.src = '관리자 직접 설정 (AS-IS 권한 관리 — 역할 × 대상 허용여부)'; }
+  if (p) { p.desc = '권한 그룹을 고르고 메뉴 · 화면마다 허용여부를 정합니다.'; p.src = '관리자 직접 설정 (AS-IS 권한 관리 — 역할 × 대상 허용여부)'; }
   var before = admSectionBody;
   admSectionBody = function (key) { return key === 'perm' ? '<div class="aar-wrap">' + aarPermHtml() + '</div>' : key === 'role' ? '<div class="aar-wrap">' + aarRoleHtml() + '</div>' : before(key); };
 })();

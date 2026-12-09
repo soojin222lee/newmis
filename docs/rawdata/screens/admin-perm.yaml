@@ -7,6 +7,7 @@
 # [2026.12.01 오후 남주] 현업: 서비스가 하나로 통일됨 → 서비스 구분 조회 · 표 칸 뺌(메뉴 · 화면 · 프로그램 모두). 화면 대상 칸은 라우팅경로 · 파일 경로
 # [2026.12.07 남주] UX 점검 반영 — 글자 대비(인원수 · 그룹 코드 13px · 미사용 그룹 · 꺼진 대상 · 탭 허용 수) · 왼쪽 표 '사용' 칸 뺌(미사용만 이름 옆 배지, 권한 그룹 탭과 같게) ·
 #   화면 탭 경로 칸은 '/' 뒤에서 줄바꿈(1280px 에서 표가 밀리던 것) · 제목 '「PM」의' · 표 아래 ※ 안내 모두 뺌(결정) · 저장 안 한 체크는 탭 · 브라우저 닫을 때 확인(admin-asis-role.js aarAskClose)
+# [2026.12.09 남주] 설정 대상에서 '프로그램' 뺌(요청) — 탭은 메뉴 · 화면 둘. 프로그램 데이터 · 목록 코드는 남김(admin-asis-role.js AAR_ATTRS 한 줄만 바꿈). 엑셀 시트도 메뉴권한 · 화면권한
 
 screen:
   id: s-admin-perm
@@ -21,7 +22,7 @@ screen:
     - public/js/admin-asis.js         # 화면 대상 목록(AAS.page = 메뉴 · 화면 관리 > 화면)
     - public/js/admin-menu-group.js   # '권한 관리' 묶음 탭(권한 관리 · 권한 그룹 · IP접근제어)
   purpose: >
-    권한 그룹을 고르고, 설정 대상(메뉴 · 화면 · 프로그램)마다 그 권한 그룹에 허용할지 체크한 뒤 바뀐 것을 확인하고 저장한다.
+    권한 그룹을 고르고, 설정 대상(메뉴 · 화면)마다 그 권한 그룹에 허용할지 체크한 뒤 바뀐 것을 확인하고 저장한다.
   asis_diff: >
     AS-IS 권한은 C·R·U·D 가 아니라 대상마다 '허용여부' 하나다 — 예전 목업 칩 화면을 AS-IS 구조로 바꿈.
     설정 대상 4종(메뉴 · 페이지 · 탭 · 프로그램) 중 '탭'은 뺌(탭 관리를 옮기지 않아 대상 없음, 필요하면 목업 탭 목록을 만들어 추가 가능).
@@ -47,15 +48,15 @@ elements:
       front: { handler: "aarPermGo(id,true)", file: "admin-asis-role.js:aarPermGo", logic: "지금 권한 그룹 변경을 저장한 뒤 고른 권한 그룹으로" }, backend: null, result: "저장 + 고른 권한 그룹 권한" }
   - { id: btn-perm-excel, label: "⬇ 엑셀 다운로드", type: button, crud: N, area: "오른쪽 제목 줄", event: onclick,
       front: { handler: "aarExcelOpen()", file: "admin-asis-role.js:aarExcelOpen", logic: "권한 그룹 · 대상을 고르는 팝업을 엶. 지금 권한 그룹이 미리 체크됨" }, backend: null, result: "엑셀 다운로드 팝업" }
-  - { id: tab-perm-attr, label: "설정 대상 탭 (메뉴 N/N · 화면 N/N · 프로그램 N/N)", type: tab, crud: N, area: "오른쪽 위", event: onclick,
+  - { id: tab-perm-attr, label: "설정 대상 탭 (메뉴 N/N · 화면 N/N)", type: tab, crud: N, area: "오른쪽 위", event: onclick,
       front: { handler: "aarPermSetAttr(값)", file: "admin-asis-role.js:aarPermSetAttr", logic: "탭마다 허용 수 / 전체, 저장하지 않은 변경이 있으면 ●. 아래 한 줄로 대상의 뜻 안내(AAR_ATTR_DESC)" }, backend: null, result: "대상 표" }
-  - { id: inp-perm-q, label: "메뉴명 / 화면명 · 경로 / 기능 · 프로그램 ID", type: input, crud: R, area: "조회 조건", event: onclick,
+  - { id: inp-perm-q, label: "메뉴명 / 화면명 · 경로", type: input, crud: R, area: "조회 조건", event: onclick,
       front: { handler: "aarPermSetQ('q',값) · Enter=aarPermSearch()", file: "admin-asis-role.js:aarPermSetQ", logic: "이름(과 경로 · ID)에 입력값이 들어간 대상만. 메뉴는 맞는 메뉴의 상위도 같이 보임" }, backend: null, result: "조회 조건" }
   - { id: btn-perm-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: onclick,
       front: { handler: "aarPermReset()", file: "admin-asis-role.js:aarPermReset", logic: "조회 조건을 비움" }, backend: null, result: "전체 대상" }
   - { id: btn-perm-search, label: "조회", type: button, crud: R, area: "조회 조건", event: onclick,
       front: { handler: "aarPermSearch()", file: "admin-asis-role.js:aarPermSearch", logic: "입력한 조건 적용(aarPermTargets)" }, backend: null, result: "대상 표" }
-  - { id: grid-perm-target, label: "허용 표 (허용 · 메뉴명 | 화면명 · 라우팅경로 · 파일 경로 | 기능 · 프로그램 ID · 영문 타이틀)", type: grid, crud: R, area: "오른쪽 표", event: none,
+  - { id: grid-perm-target, label: "허용 표 (허용 · 메뉴명 | 화면명 · 라우팅경로 · 파일 경로)", type: grid, crud: R, area: "오른쪽 표", event: none,
       front: { handler: "aarPermHtml", file: "admin-asis-role.js:aarPermHtml", logic: "고치는 중 권한(aarPermDraft) 기준. 바뀐 줄은 노란 배경 + '● 바뀜'. 꺼진 줄은 회색 글자. 하위 일부만 켜진 상위는 'N개 중 M개'" }, backend: null, result: "대상 목록" }
   - { id: chk-perm-allow, label: "허용 (행, ☑ · ▣ 일부 · ☐)", type: checkbox, crud: U, area: "허용 칸", event: onclick,
       front: { handler: "aarPermFlip(대상id)", file: "admin-asis-role.js:aarPermFlip", logic: "켜고 끔(바로 저장 안 됨). 메뉴는 상위 · 하위 연동 — 상위 켜면 하위 전부 켜짐 / 끄면 하위 전부 꺼짐 / 하위 켜면 상위도 켜짐 / 하위 전부 끄면 상위도 꺼짐(aarMenuSet). 미사용 권한 그룹은 못 누름" }, backend: null, result: "체크 상태 · 바뀜 표시" }
@@ -64,19 +65,19 @@ elements:
   - { id: btn-perm-revert, label: "되돌리기", type: button, crud: N, area: "아래 변경 줄", event: onclick,
       front: { handler: "aarPermRevert()", file: "admin-asis-role.js:aarPermRevert", logic: "저장 전 상태로(aarPermLoadDraft). 바뀐 것이 없으면 못 누름" }, backend: null, result: "저장 전 상태" }
   - { id: btn-perm-save, label: "저장", type: button, crud: U, area: "아래 변경 줄", event: onclick,
-      front: { handler: "aarPermSave()", file: "admin-asis-role.js:aarPermSave", logic: "그 권한 그룹의 메뉴 · 화면 · 프로그램 변경을 한 번에 저장(localStorage budgetai.admin.asisrole.v1) — '「권한 그룹」 권한 N건을 저장했습니다.' 미사용 권한 그룹은 '사용 중인 권한 그룹만 허용 설정이 가능합니다.'" }, backend: null, result: "토스트" }
+      front: { handler: "aarPermSave()", file: "admin-asis-role.js:aarPermSave", logic: "그 권한 그룹의 메뉴 · 화면 변경을 한 번에 저장(localStorage budgetai.admin.asisrole.v1) — '「권한 그룹」 권한 N건을 저장했습니다.' 미사용 권한 그룹은 '사용 중인 권한 그룹만 허용 설정이 가능합니다.'" }, backend: null, result: "토스트" }
   - { id: txt-perm-dirty, label: "저장하지 않은 변경 N건 / 바뀐 것 없음", type: text, crud: N, area: "아래 변경 줄", event: none,
-      front: { handler: "aarPermDirtyN()", file: "admin-asis-role.js:aarPermDirtyN", logic: "메뉴 · 화면 · 프로그램 합계. 변경이 있으면 줄이 노란색" }, backend: null, result: "건수" }
+      front: { handler: "aarPermDirtyN()", file: "admin-asis-role.js:aarPermDirtyN", logic: "메뉴 · 화면 합계. 변경이 있으면 줄이 노란색" }, backend: null, result: "건수" }
   - { id: txt-perm-ro, label: "미사용 권한 그룹 안내", type: text, crud: N, area: "아래", event: none,
       front: { handler: "aarPermHtml", file: "admin-asis-role.js:aarPermHtml", logic: "미사용 권한 그룹이면 변경 줄 대신 '미사용 권한 그룹이라 보기만 됩니다. 사용 중인 권한 그룹만 허용 설정이 가능합니다.'" }, backend: null, result: "안내 문구" }
   - { id: btn-perm-who, label: "그룹 보기 (줄에 마우스를 올리면)", type: button, crud: R, area: "허용 표 이름 옆", event: onclick,
-      front: { handler: "aarWhoOpen(대상id)", file: "admin-asis-role.js:aarWhoOpen", logic: "그 대상(메뉴 · 화면 · 프로그램)을 쓸 수 있는 권한 그룹 팝업 — 권한 그룹 트리 × 허용 표시, 제목에 허용 권한 그룹 수. 저장된 권한 기준, 보기 전용" }, backend: null, result: "쓸 수 있는 권한 그룹 팝업" }
+      front: { handler: "aarWhoOpen(대상id)", file: "admin-asis-role.js:aarWhoOpen", logic: "그 대상(메뉴 · 화면)을 쓸 수 있는 권한 그룹 팝업 — 권한 그룹 트리 × 허용 표시, 제목에 허용 권한 그룹 수. 저장된 권한 기준, 보기 전용" }, backend: null, result: "쓸 수 있는 권한 그룹 팝업" }
   - { id: row-perm-who-role, label: "권한 그룹 줄 클릭 (그룹 보기 팝업)", type: grid-row, crud: N, area: "그룹 보기 팝업", event: onclick,
       front: { handler: "aarPermPick(id)", file: "admin-asis-role.js:aarPermPick", logic: "팝업을 닫고 그 권한 그룹 권한으로 이동(저장 안 한 변경이 있으면 확인 창)" }, backend: null, result: "그 권한 그룹 권한" }
   - { id: btn-perm-who-close, label: "닫기 (그룹 보기 팝업)", type: button, crud: N, area: "그룹 보기 팝업 아래", event: onclick,
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "팝업 닫기" }, backend: null, result: "권한 화면" }
   - { id: pop-perm-excel, label: "권한 엑셀 다운로드 팝업 (권한 그룹 · 대상)", type: modal, crud: R, area: "팝업", event: onclick,
-      front: { handler: "aarExcelOpen()", file: "admin-asis-role.js:aarExcelOpen", logic: "사용 중인 권한 그룹 체크 목록(트리) + 대상(메뉴 · 화면 · 프로그램) 체크. 시트는 대상마다 하나, 저장된 권한 기준" }, backend: null, result: "팝업" }
+      front: { handler: "aarExcelOpen()", file: "admin-asis-role.js:aarExcelOpen", logic: "사용 중인 권한 그룹 체크 목록(트리) + 대상(메뉴 · 화면) 체크. 시트는 대상마다 하나, 저장된 권한 기준" }, backend: null, result: "팝업" }
   - { id: btn-perm-excel-down, label: "다운로드 (팝업)", type: button, crud: R, area: "팝업 아래", event: onclick,
       front: { handler: "aarExcelDown()", file: "admin-asis-role.js:aarExcelDown", logic: "목업 스텁, 동작 없음 — 권한 그룹 · 대상을 안 고르면 안내, 고르면 '목업: MIS권한관리목록.xlsx …' 토스트" }, backend: null, result: "토스트" }
   - { id: btn-perm-excel-cancel, label: "취소 (팝업)", type: button, crud: N, area: "팝업 아래", event: onclick,
@@ -84,13 +85,13 @@ elements:
 
 requirements:
   - { id: FR-PRM-01, text: "관리자는 권한 그룹 트리에서 권한 그룹을 골라 그 권한 그룹의 권한을 볼 수 있어야 한다" }
-  - { id: FR-PRM-02, text: "관리자는 설정 대상(메뉴 · 화면 · 프로그램)을 탭으로 바꿔 볼 수 있어야 하고, 탭마다 허용 수 / 전체가 보여야 한다" }
+  - { id: FR-PRM-02, text: "관리자는 설정 대상(메뉴 · 화면)을 탭으로 바꿔 볼 수 있어야 하고, 탭마다 허용 수 / 전체가 보여야 한다" }
   - { id: FR-PRM-03, text: "관리자는 이름으로 대상을 조회할 수 있어야 한다([조회]로 적용). 서비스가 하나로 통일되어 서비스 구분은 없어야 한다" }
   - { id: FR-PRM-04, text: "관리자는 대상마다 허용 여부를 체크하고, 바뀐 것을 확인한 뒤 [저장]으로 한 번에 저장하거나 [되돌리기]로 취소할 수 있어야 한다" }
   - { id: FR-PRM-05, text: "저장하지 않은 변경이 있는 채로 다른 권한 그룹을 고르면 저장할지 물어봐야 한다" }
   - { id: FR-PRM-06, text: "메뉴는 상위 · 하위가 연동되어야 하고(상위를 끄면 하위도 꺼지고, 하위를 켜면 상위도 켜짐), 하위 일부만 허용된 상위는 '일부'로 보여야 한다" }
   - { id: FR-PRM-07, text: "미사용 권한 그룹은 권한을 볼 수만 있어야 하고 '사용 중인 권한 그룹만 허용 설정이 가능합니다.' 안내가 보여야 한다" }
-  - { id: FR-PRM-08, text: "프로그램 대상은 한글 기능 이름을 먼저 보여야 한다" }
+  - { id: FR-PRM-08, text: "설정 대상에 프로그램(기능 단위)은 없어야 한다 — 메뉴 · 화면 단위로만 허용한다" }
   - { id: FR-PRM-09, text: "관리자는 팝업에서 권한 그룹 · 대상을 골라 권한을 엑셀로 내려받을 수 있어야 한다" }
   - { id: FR-PRM-10, text: "화면 대상은 메뉴 · 화면 관리의 화면 목록과 같아야 한다" }
   - { id: FR-PRM-11, text: "관리자는 대상마다 그 대상을 쓸 수 있는 권한 그룹을 한 번에 볼 수 있어야 한다" }
