@@ -35,7 +35,7 @@ screen:
     AS-IS 의 [직책자 추가] · [사용자 추가] · [구성원 추가] 3개 → [＋ 사용자 추가] 1개(팝업 안 탭: HR 구성원 | 시스템 계정). (2026.11.27 에 2개로 → 2026.12.01 에 1개 + 탭)
     직책자 · 구성원 추가는 AS-IS 에서도 같은 처리(bindMember — 사번으로 사용자 바인딩)이고 팝업 목록 범위만 다름
     (직책자 = 재직 · 직책코드 90 아님) → 구성원 추가 팝업의 '직책자만 보기'로 합침.
-    사용자 추가는 시스템 계정(BaseUserSearchPopup, 사용자 유형 필터)에서 고르고 HR 에 없는 임시 · 관리자 계정도 들어가 출처가 달라 팝업 안 탭으로 나눔.
+    사용자 추가는 시스템 계정(BaseUserSearchPopup, AS-IS 는 사용자 유형 필터 — TO-BE 는 구분 HR / 직접 등록 필터)에서 고르고 HR 에 없는 직접 등록 계정도 들어가 출처가 달라 팝업 안 탭으로 나눔.
     [사용자별 권한 그룹 검색] 팝업은 권한 그룹 목록 위 조회 칸으로 옮김. 담당 조직은 AS-IS 처럼 사용자 줄의 담당 조직 칸에서 여러 개 지정.
     AS-IS 는 추가 · 삭제 · 저장 버튼을 '권한 그룹을 골랐고 + 접속 IP 가 IP접근제어에 등록된 경우'에만 보여 줌(isIpAllowed) → 목업은 권한 그룹을 고르면 보임.
 
@@ -78,17 +78,17 @@ elements:
   - { id: btn-role-user-add, label: "＋ 사용자 추가", type: button, crud: C, area: "사용자목록 머리", event: onclick,
       front: { handler: "aarAddOpen()", file: "admin-asis-role.js:aarAddOpen", logic: "사용자 추가 팝업. 권한 그룹을 안 골랐으면 '선택된 권한 그룹이 없습니다.', 미사용 권한 그룹이면 '사용 중인 권한 그룹에만 사용자 등록이 가능합니다.' · 하위 그룹 포함 보기에서는 안 보임" }, backend: null, result: "사용자 추가 팝업" }
   - { id: tab-role-add-kind, label: "사용자 추가 팝업 탭 (HR 구성원 · 시스템 계정)", type: tab, crud: N, area: "사용자 추가 팝업", event: onclick,
-      front: { handler: "aarAddSetKind(kind)", file: "admin-asis-role.js:aarAddSetKind", logic: "HR 구성원 = 직책자만 보기 가능 / 시스템 계정 = 사용자 유형으로 거름. 두 탭에서 고른 사람은 함께 담김" }, backend: null, result: "목록 바뀜" }
+      front: { handler: "aarAddSetKind(kind)", file: "admin-asis-role.js:aarAddSetKind", logic: "HR 구성원 = 직책자만 보기 가능 / 시스템 계정 = 구분(HR / 직접 등록)으로 거름. 두 탭에서 고른 사람은 함께 담김" }, backend: null, result: "목록 바뀜" }
   - { id: chk-role-add-leader, label: "직책자만 보기 (HR 구성원 탭)", type: checkbox, crud: R, area: "사용자 추가 팝업", event: onclick,
       front: { handler: "aarAddSetLeader(on)", file: "admin-asis-role.js:aarAddSetLeader", logic: "팀원이 아닌 직책만" }, backend: null, result: "목록" }
-  - { id: sel-role-add-type, label: "사용자 유형 (시스템 계정 탭)", type: select, crud: R, area: "사용자 추가 팝업", event: onchange,
-      front: { handler: "aarAddSetType(값)", file: "admin-asis-role.js:aarAddSetType", logic: "일반사용자 · 시스템운영자 · 시스템관리자 · 임시사용자" }, backend: null, result: "목록" }
+  - { id: sel-role-add-type, label: "구분 (시스템 계정 탭)", type: select, crud: R, area: "사용자 추가 팝업", event: onchange,
+      front: { handler: "aarAddSetType(값)", file: "admin-asis-role.js:aarAddSetType", logic: "구분 전체 · HR · 직접 등록 (2026.12.08 사용자 유형 4종 뺌 — 사용자 탭과 같게)" }, backend: null, result: "목록" }
   - { id: inp-role-add-q, label: "이름 · 사번 · 조직 검색 (팝업)", type: input, crud: R, area: "사용자 추가 팝업", event: onclick,
       front: { handler: "aarAddFilter(값)", file: "admin-asis-role.js:aarAddFilter", logic: "입력하는 대로 목록을 거름" }, backend: null, result: "목록" }
   - { id: chk-role-add-pick, label: "사람 체크 (팝업)", type: checkbox, crud: N, area: "사용자 추가 팝업", event: onclick,
       front: { handler: "aarAddToggle(사번,on)", file: "admin-asis-role.js:aarAddToggle", logic: "이미 있는 사람은 '이미 있음'으로 못 고름. 아래 N명 선택" }, backend: null, result: "선택 수" }
   - { id: btn-role-add-ok, label: "추가 (팝업)", type: button, crud: C, area: "사용자 추가 팝업 아래", event: onclick,
-      front: { handler: "aarAddUsersSave()", file: "admin-asis-role.js:aarAddUsersSave", logic: "고른 사람을 넣음(대표 끔 · 사용 켬, 사용자 유형은 그 사람 계정 유형). 저장 전 변경" }, backend: null, result: "사용자목록 · '● 추가'" }
+      front: { handler: "aarAddUsersSave()", file: "admin-asis-role.js:aarAddUsersSave", logic: "고른 사람을 넣음(대표 끔 · 사용 켬, 구분은 그 사람 계정의 구분(HR / 직접 등록)). 저장 전 변경" }, backend: null, result: "사용자목록 · '● 추가'" }
   - { id: btn-role-add-cancel, label: "취소 (팝업)", type: button, crud: N, area: "사용자 추가 팝업 아래", event: onclick,
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "팝업 닫기" }, backend: null, result: "사용자목록" }
   - { id: inp-role-uq-who, label: "이름 · 사번", type: input, crud: R, area: "사용자목록 조회", event: onclick,
@@ -99,7 +99,7 @@ elements:
       front: { handler: "aarUReset()", file: "admin-asis-role.js:aarUReset", logic: "조회 조건을 비움" }, backend: null, result: "전체 사용자" }
   - { id: btn-role-uq-search, label: "조회", type: button, crud: R, area: "사용자목록 조회", event: onclick,
       front: { handler: "aarUSearch()", file: "admin-asis-role.js:aarUSearch", logic: "조건 적용(aarRoleUsersView)" }, backend: null, result: "사용자목록" }
-  - { id: grid-role-users, label: "사용자목록 (☐ · No. · 대표 · [권한 그룹] · 사용자 유형 · 사번 · 이름 · 조직 · 담당 조직 · 사용)", type: grid, crud: R, area: "오른쪽", event: none,
+  - { id: grid-role-users, label: "사용자목록 (☐ · No. · 대표 · [권한 그룹] · 구분(HR / 직접 등록) · 사번 · 이름 · 조직 · 담당 조직 · 사용)", type: grid, crud: R, area: "오른쪽", event: none,
       front: { handler: "aarRoleHtml", file: "admin-asis-role.js:aarRoleHtml", logic: "바뀐/추가한 사람 ● 표시 · 사용 끈 사람은 회색. 권한 그룹 칸은 하위 그룹 포함일 때만" }, backend: null, result: "사용자목록" }
   - { id: chk-role-user-pick, label: "사람 체크 (행 · 머리줄 전체)", type: checkbox, crud: N, area: "사용자목록", event: onclick,
       front: { handler: "aarUserPick(사번,on) · aarUserPickAll(on)", file: "admin-asis-role.js:aarUserPick", logic: "고르면 위에 'N명 선택 [선택 해제] [그룹에서 제외]'" }, backend: null, result: "선택 줄" }

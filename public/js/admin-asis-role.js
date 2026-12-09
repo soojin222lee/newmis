@@ -84,7 +84,9 @@ function aarE(s) { return (typeof admEsc === 'function') ? admEsc(s) : String(s 
 function aarRole(id) { return AAR.roles.find(function (r) { return r.id === id; }); }
 function aarKids(pid) { return AAR.roles.filter(function (r) { return r.parent === pid; }); }
 function aarTree() { var out = []; (function w(pid, lv) { aarKids(pid).forEach(function (r) { out.push({ r: r, lv: lv }); w(r.id, lv + 1); }); })(0, 0); return out; }
-function aarUserType(roleName) { return roleName === '시스템관리자' ? '시스템관리자' : roleName === '운영자' ? '시스템운영자' : '일반사용자'; }
+// [2026.12.08] 사용자 유형(일반 · 시스템운영자 · 시스템관리자 · 임시사용자) 뺌 — 사용자 탭처럼 구분은 HR / 직접 등록만(권한은 권한 그룹으로)
+// 사용자 관리(ADM.user) 계정은 모두 HR(admin-asis-user.js:ausAll 과 같음)
+function aarUserType() { return 'HR'; }
 // 사용자 관리(ADM.user)의 역할로 역할별 사용자 첫 목록을 만든다(한 번만, 이후 저장값 사용)
 function aarSeedUsers() {
   if (AAR.roleUsers) return;
@@ -471,7 +473,7 @@ function aarRoleHtml() {
         + '<td class="num adm-muted">' + (n + 1) + '</td>'
         + '<td class="aar-cbcol">' + aarCb(u.def ? 'on' : 'off', 'aarUserDef(\'' + u.emp + '\')', ro) + '</td>'
         + (ro ? '<td>' + aarE(aarRole(x.rid).name) + '</td>' : '')
-        + '<td>' + aarE(u.type) + '</td><td class="adm-code">' + aarE(u.emp) + '</td>'
+        + '<td>' + aarE(u.type === 'HR' || u.type === '직접 등록' ? u.type : aarAcctType(u.emp)) + '</td><td class="adm-code">' + aarE(u.emp) + '</td>'
         + '<td><b>' + aarE(u.name) + '</b>' + (c ? ' <span class="aar-chg-tag">● ' + (c === 'new' ? '추가' : '바뀜') + '</span>' : '') + '</td><td>' + aarE(u.dept) + '</td>'
         + '<td>' + (ro ? aarE(aarOrgText(u.orgs) || '-')
           : '<button class="aar-org-btn' + (u.orgs ? '' : ' empty') + '" onclick="aarOrgPick(\'' + u.emp + '\')" title="' + aarE(u.orgs || '담당 조직 지정') + '">' + (u.orgs ? aarE(aarOrgText(u.orgs)) : '＋ 조직 추가') + '</button>') + '</td>'
@@ -480,7 +482,7 @@ function aarRoleHtml() {
     var table = '<table class="adm-table aas-table aar-utable"><thead><tr>'
       + (ro ? '' : '<th style="width:34px;text-align:center"><input type="checkbox"' + (allOn ? ' checked' : '') + ' onclick="aarUserPickAll(this.checked)" title="보이는 사용자 모두 선택"></th>')
       + '<th class="num">No.</th><th class="aar-cbcol" title="대표 그룹">대표</th>' + (ro ? '<th>권한 그룹</th>' : '')
-      + '<th>사용자 유형</th><th>사번</th><th>이름</th><th>조직</th><th>담당 조직</th><th class="aar-cbcol">사용</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      + '<th>구분</th><th>사번</th><th>이름</th><th>조직</th><th>담당 조직</th><th class="aar-cbcol">사용</th></tr></thead><tbody>' + rows + '</tbody></table>';
     right = '<div class="aas-main">' + head + box + info + table + '</div>';
   }
   var bar = '<div class="aar-pbar' + (chg.n ? ' dirty' : '') + '"><span>' + (chg.n ? '저장하지 않은 변경 <b>' + chg.n + '건</b> <span class="adm-muted">(권한 그룹 · 사용자 합계)</span>' : '<span class="adm-muted">바뀐 것 없음</span>') + '</span><span class="aas-sp"></span>'
@@ -539,17 +541,17 @@ function aarRoleFormSave(mode, id) {
 }
 // 사용자 넣기 — [＋ 사용자 추가] 하나, 팝업 안 탭 2개
 //   · member(HR 구성원): '직책자만 보기'로 직책 있는 사람만 — AS-IS 의 직책자 추가 · 구성원 추가(같은 처리 bindMember, 목록 범위만 다름)를 합침
-//   · user(시스템 계정): 사용자 유형으로 거름 — AS-IS 의 사용자 추가(BaseUserSearchPopup → bindUser). HR 에 없는 임시 · 관리자 계정을 넣을 때 씀
+//   · user(시스템 계정): 구분(HR / 직접 등록)으로 거름 — AS-IS 의 사용자 추가(BaseUserSearchPopup → bindUser). HR 에 없는 직접 등록 계정을 넣을 때 씀
 //   두 탭에서 고른 사람은 함께 담김
-var AAR_ACCT_TYPES = ['일반사용자', '시스템운영자', '시스템관리자', '임시사용자'];
+var AAR_ACCT_TYPES = ['HR', '직접 등록'];
 var aarAddKind = 'member', aarAddQV = '', aarAddPick = {}, aarAddLeader = false, aarAddType = '';
 // 시스템 계정 = 사용자 탭의 한 목록(admin-asis-user.js:ausAll — HR 구성원 + 사용자 계정 + 직접 등록 계정). 없으면 ADM.user
 function aarAccts() {
-  if (typeof ausAll === 'function') return ausAll().map(function (r) { return { emp: r.emp, name: r.name, dept: r.dept, type: r.type }; });
+  if (typeof ausAll === 'function') return ausAll().map(function (r) { return { emp: r.emp, name: r.name, dept: r.dept, type: r.src || 'HR' }; });
   return ((typeof ADM !== 'undefined' && ADM.user) || []).map(function (u) { return { emp: u.emp, name: u.name, dept: u.dept, type: aarUserType(u.role) }; });
 }
-// 넣는 사람의 사용자 유형 = 그 사람 계정의 유형(AS-IS 도 계정의 userType 을 씀). 계정이 없으면 일반사용자
-function aarAcctType(emp) { var a = aarAccts().find(function (x) { return x.emp === emp; }); return a ? a.type : '일반사용자'; }
+// 넣는 사람의 구분 = 그 사람 계정의 구분(HR / 직접 등록). 계정이 없으면 HR 구성원이므로 HR
+function aarAcctType(emp) { var a = aarAccts().find(function (x) { return x.emp === emp; }); return a ? a.type : 'HR'; }
 function aarAddSrc() {
   var q = aarAddQV, src;
   if (aarAddKind === 'user') {
@@ -574,9 +576,9 @@ function aarAddModal() {
     return '<button class="aar-ptab' + (t[0] === kind ? ' on' : '') + '" onclick="aarAddSetKind(\'' + t[0] + '\')">' + t[1] + '</button>';
   }).join('') + '</div>';
   var filter = kind === 'user'
-    ? '<select class="adm-filter" onchange="aarAddSetType(this.value)"><option value="">사용자 유형 전체</option>' + AAR_ACCT_TYPES.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select>'
+    ? '<select class="adm-filter" onchange="aarAddSetType(this.value)"><option value="">구분 전체</option>' + AAR_ACCT_TYPES.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select>'
     : '<label class="aar-hchk aar-leader-chk"><input type="checkbox" onclick="aarAddSetLeader(this.checked)"> 직책자만 보기</label>';
-  var guide = kind === 'user' ? '시스템 계정 목록입니다. HR 에 없이 직접 등록한 사용자 · 관리자 계정도 여기서 넣습니다.' : 'HR 구성원 목록입니다. [직책자만 보기]를 켜면 팀원이 아닌 직책(팀장 · PM 등)만 보입니다.';
+  var guide = kind === 'user' ? '시스템 계정 목록입니다. HR 에 없이 직접 등록한 사용자도 여기서 넣습니다.' : 'HR 구성원 목록입니다. [직책자만 보기]를 켜면 팀원이 아닌 직책(팀장 · PM 등)만 보입니다.';
   admModal('<div class="adm-modal wide"><div class="adm-modal-head"><b>사용자 추가 — ' + aarE(role.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + tabs + '<div class="aar-add-top">' + filter + '<input class="adm-search" id="aar-add-q" placeholder="이름 · 사번 · 조직 검색" oninput="aarAddFilter(this.value)"></div>'
     + '<div class="aar-add-guide">' + guide + '</div>'
