@@ -238,8 +238,13 @@ function aprEdUpload(input) {
   var f = input.files && input.files[0]; input.value = ''; if (!f) return;
   aprXlsRead(f, function (rows, errs) { rows = rows || []; var S = errs.length ? { use: [], skip: [], miss: [] } : aprXlsSort(rows, APR_ED.rows, '지금 단가표'); if (!errs.length && !S.use.length) errs = ['맞는 줄이 하나도 없습니다 — 양식을 내려받아 금액만 고쳐 주세요.']; APR_UP = { name: f.name, rows: rows, errs: errs, use: S.use, skip: S.skip, miss: S.miss }; aprUpRender(); });
 }
+// [2026.12.09 3차] 임시 단가표 — 확정 금액을 엑셀로 올리면 반영과 함께 확정(수정 모드 없이). 확정 단가표는 아무것도 못 함. [확정] 버튼은 두지 않음(현업)
+function aprTmpUpload(input) {
+  var t = aprCur(), f = input.files && input.files[0]; input.value = ''; if (!f || !t || t.confirmed) return;
+  aprXlsRead(f, function (rows, errs) { rows = rows || []; var S = errs.length ? { use: [], skip: [], miss: [] } : aprXlsSort(rows, t.rows, '지금 단가표'); if (!errs.length && !S.use.length) errs = ['맞는 줄이 하나도 없습니다 — 양식을 내려받아 금액만 고쳐 주세요.']; APR_UP = { tmp: true, name: f.name, rows: rows, errs: errs, use: S.use, skip: S.skip, miss: S.miss }; aprUpRender(); });
+}
 function aprUpRender() {
-  var U = APR_UP, cur = APR_ED.rows, y = aprCur().year;
+  var U = APR_UP, cur = U.tmp ? aprCur().rows : APR_ED.rows, y = aprCur().year;
   var stat = function (r) {
     if (r.bad && r.bad.length) return '<span class="adm-pill red" title="' + aprE(r.bad.join(' · ')) + '">빼고 올림</span>';
     var o = cur.find(function (x) { return x.grade === r.grade; });
@@ -254,12 +259,19 @@ function aprUpRender() {
     + (U.errs.length ? aprXlsFatal(U.errs) : '<div><b>반영할 줄 ' + U.use.length + '개</b>' + (U.skip.length ? ' · <span class="apr-x">빼는 줄 ' + U.skip.length + '개</span>' : '') + '</div>' + aprXlsNote(U, '지금 금액 그대로 둡니다.'))
     + '</div>'
     + '<div class="apr-prev"><table class="adm-table aas-table"><thead><tr><th>구분</th><th class="num">직접비</th><th class="num">간접비</th><th class="num">IB(인센티브)</th><th class="num">인건비(자동)</th><th>지금과 비교</th></tr></thead><tbody>' + body + '</tbody></table></div>'
-    + '<div class="adm-modal-foot"><span class="adm-muted" style="margin-right:auto;font-size:12.5px">금액(직접비 · 간접비 · IB)만 바뀝니다. 반영해도 아직 저장 전 — 표에서 확인한 뒤 [저장]을 누르세요.</span>'
-    + '<button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aprUpApply()"' + (U.errs.length || !U.use.length ? ' disabled' : '') + '>맞는 줄만 반영</button></div></div>');
+    + '<div class="adm-modal-foot"><span class="adm-muted" style="margin-right:auto;font-size:12.5px">' + (U.tmp ? '금액(직접비 · 간접비 · IB)이 바뀌고 <b>확정 단가</b>가 됩니다(확정일자 오늘). 확정한 뒤에는 바꿀 수 없습니다.' : '금액(직접비 · 간접비 · IB)만 바뀝니다. 반영해도 아직 저장 전 — 표에서 확인한 뒤 [저장]을 누르세요.') + '</span>'
+    + '<button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aprUpApply()"' + (U.errs.length || !U.use.length ? ' disabled' : '') + '>' + (U.tmp ? '맞는 줄 반영하고 확정' : '맞는 줄만 반영') + '</button></div></div>');
 }
 function aprUpApply() {
   var U = APR_UP; if (!U || U.errs.length || !U.use.length) return;
   var n = U.use.length, k = U.skip.length;
+  if (U.tmp) {   // 임시 단가표: 바로 반영 + 확정
+    var t = aprCur(); if (!t || t.confirmed) return;
+    t.rows.forEach(function (o) { var r = U.use.find(function (x) { return x.grade === o.grade; }); if (r) { o.direct = r.direct; o.indirect = r.indirect; o.ib = r.ib; } });
+    t.confirmed = true; t.cdate = aprToday(); t.cby = APR_ME; APR_UP = null; aprPersist(); admCloseModal(); asiteRender();
+    admToast(t.year + '년 단가표에 엑셀 ' + n + '줄을 반영하고 확정했습니다' + (k ? '(' + k + '줄은 뺌)' : '') + '.');
+    return;
+  }
   APR_ED.rows.forEach(function (o) {   // 구분 · 순서는 그대로, 맞는 줄의 금액만
     var r = U.use.find(function (x) { return x.grade === o.grade; });
     if (r) { o.direct = r.direct; o.indirect = r.indirect; o.ib = r.ib; }
@@ -278,22 +290,37 @@ function aprNewOpen() {
   aprNewRender();
 }
 // [2026.12.09] 적용연도 — 직접 치거나(4자리) 목록에서 고름. 바꾸면 기간 기본값 · 전년 단가를 다시 잡음
+// [2026.12.09 2차] 브라우저 datalist 는 친 값으로 목록을 걸러 하나만 보이고 '2027 / 2027년'처럼 두 번 찍혀 이상함 → 드롭다운(select) + 맨 끝 '직접 입력'
+//   목록 = 등록된 연도 사이에 빈 해 + 마지막 다음 해부터 3년(가까운 해부터). 그 밖의 해는 '직접 입력'
+// [2026.12.09 4차] 임시 단가표가 있는 연도도 고를 수 있음 — 확정으로만 덮어씀(임시 → 확정). 확정된 연도만 막음
+//   [5차] 엑셀뿐 아니라 '전년 단가 × 인상률'로 다시 계산해 확정하는 것도 허용(요청). 상태는 확정 고정
+function aprNewBase() { return APR_NEW.over && APR_NEW.how === 'xls' ? aprGet(APR_NEW.year) : aprPrev(APR_NEW.year); }   // 엑셀이면 그 임시 표와 비교, 인상률이면 전년 기준
 function aprNewYearOpts() {
-  var ys = aprYears().map(function (x) { return x.year; }), base = ys.length ? ys[ys.length - 1] : new Date().getFullYear(), out = [];
-  for (var y = base + 3; y >= base - 5; y--) if (ys.indexOf(y) < 0) out.push(y);
+  var ys = aprYears().map(function (x) { return x.year; }), last = ys.length ? ys[ys.length - 1] : new Date().getFullYear() - 1, out = [];
+  aprYears().forEach(function (x) { if (!x.confirmed) out.push(x.year); });   // 임시 연도 먼저
+  for (var y = last + 1; y <= last + 3; y++) if (out.indexOf(y) < 0) out.push(y);
+  if (ys.length) for (var g = ys[0] + 1; g < last; g++) if (ys.indexOf(g) < 0) out.push(g);
   return out;
+}
+function aprNewYearPick(v) {
+  if (v === '_in') { APR_NEW.ymode = 'in'; APR_NEW.yin = ''; delete APR_NEW.err.year; aprNewRender(); setTimeout(function () { var el = document.getElementById('apr-new-year'); if (el) el.focus(); }, 30); return; }
+  if (v === '_sel') { APR_NEW.ymode = 'sel'; return aprNewYear(String(aprNewYearOpts()[0])); }
+  aprNewYear(v);
 }
 function aprNewYear(v) {
   var s = String(v || '').trim(); APR_NEW.yin = s; delete APR_NEW.err.year;
   if (!/^\d{4}$/.test(s)) { APR_NEW.err.year = '연도를 4자리 숫자로 넣어 주세요. (예: ' + (APR_NEW.year) + ')'; aprNewRender(); return; }
-  var y = Number(s); if (aprGet(y)) { APR_NEW.err.year = y + '년 단가표는 이미 있습니다.'; aprNewRender(); return; }
-  var d = aprNewDef(y); APR_NEW.year = y; APR_NEW.from = d.from; APR_NEW.to = d.to; delete APR_NEW.err.from; delete APR_NEW.err.to;
-  if (APR_NEW.how === 'xls') APR_NEW.xls = null;   // 전년이 바뀌면 엑셀 비교 기준도 바뀜 → 다시 올리게
+  var y = Number(s), ex = aprGet(y);
+  if (ex && ex.confirmed) { APR_NEW.err.year = y + '년 단가표는 이미 확정되어 있습니다.'; aprNewRender(); return; }
+  APR_NEW.year = y; APR_NEW.over = !!ex; delete APR_NEW.err.from; delete APR_NEW.err.to; delete APR_NEW.err.xls;
+  if (ex) { APR_NEW.from = ex.from; APR_NEW.to = ex.to; APR_NEW.confirmed = true; APR_NEW.how = 'xls'; }   // 임시 → 확정: 확정 + 엑셀만, 적용기간은 그 표 그대로
+  else { var d = aprNewDef(y); APR_NEW.from = d.from; APR_NEW.to = d.to; }
+  APR_NEW.xls = null;   // 기준이 바뀌면 엑셀 비교도 바뀜 → 다시 올리게
   aprNewRender();
 }
 // 미리 보기 줄 — 구분은 늘 전년 목록 그대로(AS-IS 와 같음). 엑셀이면 맞는 줄의 금액(직접비 · 간접비 · IB)만 파일 값, 파일에 없거나 뺀 구분 · 급여단가는 전년 그대로
 function aprNewRows() {
-  var last = aprPrev(APR_NEW.year), f = 1 + (Number(APR_NEW.rate) || 0) / 100;
+  var last = aprNewBase(), f = 1 + (Number(APR_NEW.rate) || 0) / 100;
   if (APR_NEW.how === 'xls') {
     var X = APR_NEW.xls; if (!X || X.errs.length || !X.use.length) return [];
     return ((last && last.rows) || []).map(function (o) { var r = X.use.find(function (x) { return x.grade === o.grade; }); var keep = !r; r = r || o; return { prev: o, keep: keep, row: { grade: o.grade, direct: r.direct, indirect: r.indirect, ib: r.ib, pay: o.pay || 0 } }; });
@@ -303,7 +330,7 @@ function aprNewRows() {
   });
 }
 function aprNewBody() {
-  var list = aprNewRows(), last = aprPrev(APR_NEW.year);
+  var list = aprNewRows(), last = aprNewBase();
   if (!list.length) return '<tr><td colspan="5" class="aas-empty">' + (APR_NEW.how === 'xls' ? '엑셀 파일을 고르면 여기에 보입니다.' : '전년 단가표가 없습니다.') + '</td></tr>';
   var body = list.map(function (x) {
     return '<tr><td><span class="adm-tag">' + aprE(x.row.grade) + '</span>' + (x.prev ? '' : ' <span class="adm-pill blue">새 구분</span>') + (x.keep ? ' <span class="adm-pill amber" title="파일에 없거나 뺀 줄 — 전년 금액 그대로">전년 그대로</span>' : '') + '</td>'
@@ -314,38 +341,41 @@ function aprNewBody() {
   return body + (gone.length ? '<tr><td colspan="5" class="apr-gone">전년에 있던 구분 <b>' + gone.map(function (o) { return o.grade; }).join(', ') + '</b> 은(는) 새 단가표에 없습니다.</td></tr>' : '');
 }
 function aprNewRender() {
-  var n = APR_NEW, e = n.err, last = aprPrev(n.year), X = n.xls;
+  var n = APR_NEW, e = n.err, last = aprNewBase(), X = n.xls;
   var em = function (k) { return e[k] ? '<div class="apr-err">' + e[k] + '</div>' : ''; };
-  var how = '<div class="apr-f"><em>만드는 방법</em><div class="apr-radio"><label><input type="radio" name="apr-new-how"' + (n.how === 'rate' ? ' checked' : '') + ' onclick="aprNewSet(\'how\',\'rate\')"> ' + (last ? last.year + '년' : '전년') + ' 단가 × 인상률</label>'
+  var how = '<div class="apr-f"><em>만드는 방법</em><div class="apr-radio"><label><input type="radio" name="apr-new-how"' + (n.how === 'rate' ? ' checked' : '') + ' onclick="aprNewSet(\'how\',\'rate\')"> ' + (aprPrev(n.year) ? aprPrev(n.year).year + '년' : '전년') + ' 단가 × 인상률</label>'
     + '<label' + (n.confirmed ? '' : ' class="apr-dis" title="엑셀 올리기는 확정 단가만 — 아래 상태를 확정으로 고르세요"') + '><input type="radio" name="apr-new-how"' + (n.how === 'xls' ? ' checked' : '') + (n.confirmed ? '' : ' disabled') + ' onclick="aprNewSet(\'how\',\'xls\')"> 엑셀 파일 올리기' + (n.confirmed ? '' : ' <span class="adm-muted">(확정일 때만)</span>') + '</label></div>'
-    + '<span class="adm-muted">' + (n.how === 'rate' ? '전년과 같은 구분으로 만듭니다.' : '파일의 금액(직접비 · 간접비 · IB)으로 만듭니다. 맞는 줄만 쓰고, 파일에 없거나 안 맞는 구분은 ' + (last ? last.year + '년' : '전년') + ' 금액 그대로(급여단가도 전년 그대로).') + '</span></div>';
+    + '<span class="adm-muted">' + (n.how === 'rate' ? '전년과 같은 구분으로 만듭니다.' : '파일의 금액(직접비 · 간접비 · IB)으로 만듭니다. 맞는 줄만 쓰고, 파일에 없거나 안 맞는 구분은 ' + (n.over ? '임시' : last ? last.year + '년' : '전년') + ' 금액 그대로(급여단가도 ' + (n.over ? '임시' : '전년') + ' 그대로).') + '</span></div>';
   var src = n.how === 'rate'
     ? '<div class="apr-f"><em>인상률 <span class="req">*</span></em><div class="apr-rate"><input id="apr-new-rate" class="aco-in num' + (e.rate ? ' apr-bad' : '') + '" value="' + aprE(n.rate) + '" oninput="aprNewRate(this.value)"> %</div>' + em('rate')
       + '<span class="adm-muted">' + (last ? last.year + '년' : '전년') + ' 직접비 · 간접비에 곱합니다. IB · 급여단가는 그대로 옮깁니다.</span></div>'
     : '<div class="apr-f"><em>엑셀 파일 <span class="req">*</span></em><div class="apr-xls"><label class="adm-btn apr-file">파일 고르기<input type="file" accept=".xlsx,.xls,.csv" onchange="aprNewFile(this)"></label>'
       + (X ? '<span>' + aprE(X.name) + ' · ' + X.rows.length + '줄</span>' : '<span class="adm-muted">고른 파일 없음</span>')
-      + '<button class="adm-btn sm" onclick="aprXlsDown(' + (last ? last.year : n.year) + ', aprPrev(' + n.year + ') ? aprPrev(' + n.year + ').rows : [])">양식 내려받기' + (last ? '(' + last.year + '년 단가)' : '') + '</button></div>' + em('xls')
+      + '<button class="adm-btn sm" onclick="aprXlsDown(' + (last ? last.year : n.year) + ', aprNewBase() ? aprNewBase().rows : [])">양식 내려받기' + (last ? '(' + last.year + '년 단가)' : '') + '</button></div>' + em('xls')
       + (X ? (X.errs.length ? aprXlsFatal(X.errs) : aprXlsNote(X, (last ? last.year + '년' : '전년') + ' 금액 그대로 옮깁니다.')) : '')
       + '<span class="adm-muted">칸: 구분 · 직접비 · 간접비 · IB(인센티브) (첫 줄은 칸 이름 — 칸이 없으면 받지 않음). 안 맞는 줄(없는 구분 · 빈 값 · 숫자 아님)은 빼고 맞는 줄만 씁니다.</span></div>';
   admModal('<div class="adm-modal wide apr-modal">'
     + '<div class="adm-modal-head"><b>단가표 등록</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="apr-form">'
-    + '<div class="apr-f"><em>적용연도 <span class="req">*</span></em><div><div class="apr-year"><input id="apr-new-year" class="aco-in num' + (e.year ? ' apr-bad' : '') + '" list="apr-new-years" inputmode="numeric" maxlength="4" value="' + aprE(n.yin) + '" placeholder="예: ' + n.year + '" onchange="aprNewYear(this.value)"> 년'
-      + '<datalist id="apr-new-years">' + aprNewYearOpts().map(function (y) { return '<option value="' + y + '">' + y + '년</option>'; }).join('') + '</datalist></div>' + em('year') + '</div>'
-      + '<span class="adm-muted">직접 치거나 목록에서 고릅니다. 이미 있는 연도는 등록할 수 없습니다.' + (last ? ' 인상률은 ' + last.year + '년 단가 기준.' : '') + '</span></div>'
+    + '<div class="apr-f"><em>적용연도 <span class="req">*</span></em><div><div class="apr-year">' + (n.ymode === 'in'
+        ? '<input id="apr-new-year" class="aco-in num' + (e.year ? ' apr-bad' : '') + '" inputmode="numeric" maxlength="4" value="' + aprE(n.yin) + '" placeholder="예: ' + aprNewYearOpts()[0] + '" onchange="aprNewYear(this.value)"> 년 <button class="adm-btn sm" onclick="aprNewYearPick(\'_sel\')">목록에서 고르기</button>'
+        : '<select id="apr-new-year" class="aco-in apr-ysel' + (e.year ? ' apr-bad' : '') + '" onchange="aprNewYearPick(this.value)">' + aprNewYearOpts().map(function (y) { var g = aprGet(y); return '<option value="' + y + '"' + (y === n.year ? ' selected' : '') + '>' + y + '년' + (g && !g.confirmed ? ' (임시 있음)' : '') + '</option>'; }).join('') + '<option value="_in">직접 입력</option></select>')
+      + '</div>' + em('year') + (n.over ? '<div class="apr-info">' + n.year + '년 임시 단가표가 있습니다 — 확정 금액 엑셀을 올리거나 인상률로 다시 계산하면 확정으로 바뀝니다(적용기간 그대로).</div>' : '') + '</div>'
+      + '<span class="adm-muted">' + (n.ymode === 'in' ? '4자리로 넣습니다.' : '목록에 없는 해는 \'직접 입력\'을 고릅니다.') + ' 확정된 연도는 등록할 수 없고, 임시 연도는 확정으로만 덮어씁니다.' + (last && !n.over ? ' 인상률은 ' + last.year + '년 단가 기준.' : '') + '</span></div>'
     + '<div class="apr-f"><em>적용기간 <span class="req">*</span></em><div class="apr-period"><div><input type="date" class="aco-in' + (e.from ? ' apr-bad' : '') + '" value="' + n.from + '" onchange="aprNewSet(\'from\',this.value)">' + em('from') + '</div><span>~</span>'
       + '<div><input type="date" class="aco-in' + (e.to ? ' apr-bad' : '') + '" value="' + n.to + '" onchange="aprNewSet(\'to\',this.value)">' + em('to') + '</div></div>'
-      + '<span class="adm-muted">기본: 3월 1일 ~ 다음 해 2월 말일' + (last ? ' · ' + last.year + '년 끝(' + last.to + ') 다음 날부터' : '') + '</span></div>'
-    + '<div class="apr-f"><em>상태</em><div class="apr-radio"><label><input type="radio" name="apr-new-st"' + (n.confirmed ? '' : ' checked') + ' onclick="aprNewSet(\'confirmed\',false)"> 임시</label>'
+      + '<span class="adm-muted">' + (n.over ? '임시 단가표의 적용기간 그대로입니다.' : '기본: 3월 1일 ~ 다음 해 2월 말일' + (last ? ' · ' + last.year + '년 끝(' + last.to + ') 다음 날부터' : '')) + '</span></div>'
+    + '<div class="apr-f"><em>상태</em><div class="apr-radio"><label><input type="radio" name="apr-new-st"' + (n.confirmed ? '' : ' checked') + (n.over ? ' disabled' : '') + ' onclick="aprNewSet(\'confirmed\',false)"> 임시</label>'
       + '<label><input type="radio" name="apr-new-st"' + (n.confirmed ? ' checked' : '') + ' onclick="aprNewSet(\'confirmed\',true)"> 확정</label></div>'
-      + '<span class="adm-muted">' + (n.confirmed ? '확정일자는 오늘, 옆에 등록한 사람(' + aprCby(APR_ME) + ')이 남습니다.' : '임시 단가로 등록합니다.') + '</span></div>'
+      + '<span class="adm-muted">' + (n.confirmed ? '확정일자는 오늘, 옆에 등록한 사람(' + aprCby(APR_ME) + ')이 남습니다.' : '임시로 등록하면 나중에 확정 금액을 엑셀로 올려 확정합니다.') + '</span></div>'
     + how + src
     + '</div>'
-    + '<div class="apr-prev-h"><b>새 단가 미리 보기</b> <span class="adm-muted">(원 — 등록한 뒤에는 고칠 수 없습니다)</span></div>'
-    + '<div class="apr-prev"><table class="adm-table aas-table"><thead><tr><th>구분</th><th class="num">' + (last ? last.year : '전년') + ' 인건비</th><th class="num">' + n.year + ' 인건비</th><th class="num">직접비</th><th class="num">간접비</th></tr></thead><tbody id="apr-new-body">' + aprNewBody() + '</tbody></table></div>'
+    + '<div class="apr-prev-h"><b>새 단가 미리 보기</b> <span class="adm-muted">(원 — 확정한 뒤에는 고칠 수 없습니다)</span></div>'
+    + '<div class="apr-prev"><table class="adm-table aas-table"><thead><tr><th>구분</th><th class="num">' + (n.over && n.how === 'xls' ? '임시' : last ? last.year : '전년') + ' 인건비</th><th class="num">' + n.year + ' 인건비</th><th class="num">직접비</th><th class="num">간접비</th></tr></thead><tbody id="apr-new-body">' + aprNewBody() + '</tbody></table></div>'
     + '<div class="adm-modal-foot"><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aprNewSave()">등록</button></div></div>');
 }
 function aprNewSet(k, v) {
+  if (APR_NEW.over && k === 'confirmed' && !v) return;   // 임시 → 확정은 확정만
   APR_NEW[k] = v; delete APR_NEW.err[k];
   if (k === 'confirmed' && !v && APR_NEW.how === 'xls') { APR_NEW.how = 'rate'; APR_NEW.xls = null; delete APR_NEW.err.xls; admToast('엑셀 올리기는 확정 단가만 됩니다. 만드는 방법을 \'전년 × 인상률\'로 바꿨습니다.'); }
   aprNewRender();
@@ -353,7 +383,7 @@ function aprNewSet(k, v) {
 function aprNewFile(input) {
   var f = input.files && input.files[0]; input.value = ''; if (!f) return;
   aprXlsRead(f, function (rows, errs) {
-    rows = rows || []; var last = aprPrev(APR_NEW.year);
+    rows = rows || []; var last = aprNewBase();
     if (!errs.length && !last) errs = ['전년 단가표가 없어 엑셀로 만들 수 없습니다.'];
     var S = errs.length ? { use: [], skip: [], miss: [] } : aprXlsSort(rows, last.rows, last.year + '년 단가표');
     if (!errs.length && !S.use.length) errs = ['맞는 줄이 하나도 없습니다 — 양식을 내려받아 금액만 고쳐 주세요.'];
@@ -365,13 +395,18 @@ function aprNewRate(v) { APR_NEW.rate = v; delete APR_NEW.err.rate; var b = docu
 function aprNewSave() {
   var n = APR_NEW, e = aprPeriodErr(n.year, n.from, n.to), r = String(n.rate).trim();
   if (!/^\d{4}$/.test(String(n.yin || '').trim()) || Number(n.yin) !== n.year) e.year = '연도를 4자리 숫자로 넣어 주세요.';
-  else if (aprGet(n.year)) e.year = n.year + '년 단가표는 이미 있습니다.';
+  else if (aprGet(n.year) && (aprGet(n.year).confirmed || !n.over)) e.year = n.year + '년 단가표는 이미 ' + (aprGet(n.year).confirmed ? '확정되어 있습니다.' : '있습니다.');
   if (n.how === 'rate' && (r === '' || isNaN(Number(r)) || Number(r) < 0 || Number(r) > 100)) e.rate = '0 ~ 100 사이 숫자를 넣어 주세요.';
   if (n.how === 'xls' && !n.confirmed) e.xls = '엑셀 올리기는 확정 단가만 됩니다. 상태를 확정으로 고르세요.';
   else if (n.how === 'xls' && (!n.xls || n.xls.errs.length || !n.xls.use.length)) e.xls = !n.xls ? '엑셀 파일을 골라 주세요.' : '받을 수 있는 파일이 아닙니다 — 위 안내를 보고 다시 올려 주세요.';
   if (n.how === 'rate' && !aprNewRows().length) e.rate = '전년 단가표가 없어 인상률로 만들 수 없습니다. 엑셀 파일로 올려 주세요.';
   if (Object.keys(e).length) { n.err = e; aprNewRender(); return; }
   var rows = aprNewRows().map(function (x) { return x.row; });
+  if (n.over) {   // 임시 → 확정(엑셀)
+    var ex = aprGet(n.year); ex.rows = rows; ex.from = n.from; ex.to = n.to; ex.confirmed = true; ex.cdate = aprToday(); ex.cby = APR_ME;
+    APR_SEL = n.year; APR_NEW = null; admCloseModal(); aprPersist(); asiteRender();
+    admToast(n.year + '년 임시 단가표를 ' + (n.how === 'xls' ? '엑셀 금액' : '인상률 ' + n.rate + '%') + '로 확정했습니다. (구분 ' + rows.length + '개)'); return;
+  }
   APR.years.push({ year: n.year, from: n.from, to: n.to, confirmed: !!n.confirmed, cdate: n.confirmed ? aprToday() : '', cby: n.confirmed ? APR_ME : '', rows: rows });
   APR_SEL = n.year; APR_NEW = null; admCloseModal(); aprPersist(); asiteRender();
   admToast(n.year + '년 단가표를 등록했습니다. (' + (n.confirmed ? '확정' : '임시') + ' · 구분 ' + rows.length + '개' + (n.how === 'xls' ? ' · 엑셀' : '') + ')');
@@ -415,8 +450,9 @@ function aprHtml() {
       + (APR_ED.confirmed ? '<label class="adm-btn apr-file">엑셀 올리기<input type="file" accept=".xlsx,.xls,.csv" onchange="aprEdUpload(this)"></label>'
         : '<button class="adm-btn" disabled title="엑셀 올리기는 확정단가에서만 할 수 있습니다. 단가 구분을 확정단가로 고르세요.">엑셀 올리기</button>')
       + '<button class="adm-btn" onclick="aprEdCancel()">취소</button><button class="adm-btn pri" onclick="aprEdSave()">저장</button></div>'
-    : '<div class="adm-toolbar aas-bar"><span class="adm-muted">구분 ' + t.rows.length + '개 · 단위: 원(월)</span><span class="aas-sp"></span>'
+    : '<div class="adm-toolbar aas-bar"><span class="adm-muted">구분 ' + t.rows.length + '개 · 단위: 원(월)' + (t.confirmed ? '' : ' · <b class="apr-tmp-t">임시 단가 — 확정 금액을 엑셀로 올리면 확정됩니다</b>') + '</span><span class="aas-sp"></span>'
       + '<button class="adm-btn" onclick="aprXlsDown(' + t.year + ', aprCur().rows)">엑셀 내려받기</button>'
+      + (t.confirmed ? '' : '<label class="adm-btn apr-file" title="확정 금액을 엑셀로 올리면 반영과 함께 확정됩니다">엑셀 올리기(확정)<input type="file" accept=".xlsx,.xls,.csv" onchange="aprTmpUpload(this)"></label>')   // [2026.12.09 3차] 임시만
       + '<button class="adm-btn pri" onclick="aprNewOpen()">등록</button></div>';   // [2026.12.09] [수정] 뺌 — 단가표는 고치지 못함(현업)
 
   var rows = (ed ? APR_ED.rows : t.rows).map(function (r, i) {
@@ -439,7 +475,7 @@ function aprHtml() {
 
   return '<div class="apr-wrap">' + ysel + head + bar + table
     + '<div class="adm-note">※ 인건비를 계산할 때 그 날짜가 든 <b>적용기간</b>의 단가표에서, 사람의 <b>PR등급</b>(없으면 총경력 연차 코드)에 맞는 구분 줄을 꺼내 씁니다. 직접비 → 투입계획 금액, 간접비 → 실행예산 인건비.<br>'
-    + '※ 등록한 단가표는 고칠 수 없습니다. 엑셀로 등록하려면 [엑셀 내려받기]한 파일에서 금액만 고쳐 [등록] → \'엑셀 파일 올리기\'로 올립니다(칸이나 구분 목록이 다르면 받지 않음).<br>'
+    + '※ <b>임시</b> 단가표는 확정 금액을 [엑셀 올리기(확정)]로 올리면 확정되고, <b>확정</b> 단가표는 고칠 수 없습니다. 새 연도를 엑셀로 등록하려면 [엑셀 내려받기]한 파일에서 금액만 고쳐 [등록] → \'엑셀 파일 올리기\'로 올립니다(칸이나 구분 목록이 다르면 받지 않음).<br>'
     + '※ 인건비(월단가) = 직접비 + 간접비(자동). 급여단가는 고칠 수 없습니다. 적용기간은 연도끼리 겹칠 수 없습니다.</div></div>';
 }
 
@@ -455,7 +491,7 @@ function aprHtml() {
 (function aprStyle() {
   if (document.getElementById('apr-style')) return;
   var st = document.createElement('style'); st.id = 'apr-style';
-  st.textContent = '.apr-year{display:flex;align-items:center;gap:6px}.apr-year input{width:110px}.apr-modal .apr-f .apr-err{text-align:left}'
+  st.textContent = '.apr-year{display:flex;align-items:center;gap:6px}.apr-tmp-t{color:#b45309;font-weight:700}.apr-info{margin-top:6px;padding:6px 10px;border-radius:7px;background:#eff6ff;color:#1e40af;font-size:13px}.apr-year input{width:110px}.apr-year .apr-ysel{width:170px}.apr-modal .apr-f .apr-err{text-align:left}'
     + '.apr-wrap .adm-muted{color:#475569;font-size:12.5px}.apr-wrap .adm-note{color:#475569}'   // [2026.12.07 UX 점검] .apr-wrap 안에서만
     + '.apr-hint{align-self:center;font-size:12.5px}.adm-pill.apr-on{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}'
     + '.apr-head{align-items:flex-start}.apr-period{display:flex;align-items:flex-start;gap:8px}.apr-period>span{padding-top:6px;color:#64748b}.apr-period input{width:150px}'
