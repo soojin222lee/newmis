@@ -735,8 +735,9 @@ function amhLogManual(i) {
 var AMB_SEL = null;          // 고른 메일링 id | 'new'
 var AMB_TAB = 'form';        // 'form'(발송 설정) | 'tpl'(템플릿) | 'hist'(발송 이력)
 var AMB_ORIG = '';           // 고칠 때 처음 값(JSON) — 바뀜 판단
-function ambHqDef() { return { from: amhDay(0), to: amhDay(0), rcv: '', status: '' }; }   // [2026.12.09] 기본 오늘 하루(예전 어제~오늘)
-var AMB_HQ = ambHqDef(), AMB_HD = ambHqDef(), AMB_HP = 0, AMB_HSIZE = 20;   // 발송 이력 조건(적용 · 입력 중) · 쪽
+function ambHqDef() { return { from: amhDay(0), ft: '00:00', to: amhDay(0), tt: '23:59', rcv: '', status: '' }; }   // [2026.12.09] 기본 오늘 하루(예전 어제~오늘) · [12.10] 분 단위 시각
+// [2026.12.10 남주] 발송 이력 탭을 열어도 저절로 조회하지 않음 — AMB_HQ = null 이면 안내만, [조회]를 눌러야 나옴(다른 메일로 가도 다시 null)
+var AMB_HQ = null, AMB_HD = ambHqDef(), AMB_HP = 0, AMB_HSIZE = 20;   // 발송 이력 조건(적용 · 입력 중) · 쪽
 var AMS_ED_PREVIEW = 'vertical';         // 편집기 미리보기 모양 — [메일] 화면은 좁아서 'tab'(작성 | 미리보기)
 
 function ambBlank() { return { code: '', title: '', event: '', rcvType: '개인', rcvRole: '', rcv: '', key: '', tpl: '', page: '', send: '이벤트 수신 시' }; }
@@ -770,7 +771,7 @@ function ambGuard(go, msg) {
 function ambGoRun() { var g = ambGoFn; ambGoFn = null; if (g) g(); }
 function ambPick(id) {
   if (id === AMB_SEL) return;
-  ambGuard(function () { AMB_SEL = id; ambLoad(id); AMB_HP = 0; if (id === 'new') AMB_TAB = 'form'; asiteRender(); ambScrollHead(); },'버리고 ' + (id === 'new' ? '새 메일을 만들까요?' : '다른 메일로 갈까요?'));
+  ambGuard(function () { AMB_SEL = id; ambLoad(id); AMB_HP = 0; AMB_HQ = null; if (id === 'new') AMB_TAB = 'form'; asiteRender(); ambScrollHead(); },'버리고 ' + (id === 'new' ? '새 메일을 만들까요?' : '다른 메일로 갈까요?'));
 }
 function ambTab(t) { if (t === AMB_TAB) return; AMB_TAB = t; asiteRender(); ambScrollHead(); }
 // 오른쪽 머리(메일명 · 탭)가 화면 위로 올라가 있으면 보이게 내림 — 탭 · 메일을 바꿨는데 화면 중간에 떨어지지 않게
@@ -979,18 +980,27 @@ function ambHq(k, v) { AMB_HD[k] = v; }
 function ambHDays(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) + 1; }
 function ambHqGo() {
   if (!AMB_HD.from || !AMB_HD.to) { admToast('발송일 기간을 정해 주세요.'); return; }
-  if (AMB_HD.from > AMB_HD.to) { admToast('발송일 시작이 끝보다 늦습니다.'); return; }
+  if (!AMB_HD.ft || !AMB_HD.tt) { admToast('발송 시각을 입력해 주세요.'); return; }
+  if (AMB_HD.from + ' ' + AMB_HD.ft > AMB_HD.to + ' ' + AMB_HD.tt) { admToast('발송일시 시작이 끝보다 늦습니다.'); return; }
   if (ambHDays(AMB_HD.from, AMB_HD.to) > AMB_HMAX) { admToast('발송일은 최대 ' + AMB_HMAX + '일까지 조회할 수 있습니다. (지금 ' + ambHDays(AMB_HD.from, AMB_HD.to) + '일)'); return; }
   AMB_HQ = JSON.parse(JSON.stringify(AMB_HD)); AMB_HP = 0; asiteRender();
 }
-function ambHqToday() { AMB_HD.from = AMB_HD.to = amhDay(0); ambHqGo(); }   // [오늘] — 누르면 바로 조회
+// [2026.12.10] 시각 칸 — 24시간 HH:MM 글자 칸(브라우저 time 칸은 '오전 12:00'처럼 보여 헷갈림). '930' → 09:30, '9' → 09:00, 틀리면 원래 값으로
+function ambHm(el, onOk) {
+  var v = String(el.value || '').replace(/\D/g, ''), h, m;
+  if (v.length <= 2) { h = +v; m = 0; } else if (v.length === 3) { h = +v.slice(0, 1); m = +v.slice(1); } else { h = +v.slice(0, 2); m = +v.slice(2, 4); }
+  if (!v || h > 23 || m > 59) { admToast('시각은 00:00 ~ 23:59 로 입력해 주세요. (예: 09:30)'); el.value = el.getAttribute('data-old') || ''; return; }
+  el.value = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; el.setAttribute('data-old', el.value); onOk(el.value);
+}
+function ambHqToday() { AMB_HD.from = AMB_HD.to = amhDay(0); AMB_HD.ft = '00:00'; AMB_HD.tt = '23:59'; ambHqGo(); }   // [오늘] — 오늘 하루 전체로 바로 조회(누른 때만)
 function ambHpGo(p) { AMB_HP = p; asiteRender(); ambScrollHead(); }
 function ambHistHtml(all) {
-  var q = AMB_HQ, dr = AMB_HD, r = (q.rcv || '').trim().toLowerCase();
-  var rows = all.filter(function (h) {
-    var d = h.dt.slice(0, 10);
-    if (q.from && d < q.from) return false;
-    if (q.to && d > q.to) return false;
+  var q = AMB_HQ || {}, dr = AMB_HD, r = (q.rcv || '').trim().toLowerCase();
+  var lo = q.from + ' ' + (q.ft || '00:00'), hi = q.to + ' ' + (q.tt || '23:59');
+  var rows = !AMB_HQ ? [] : all.filter(function (h) {
+    var d = h.dt.slice(0, 16);   // [2026.12.10] 분 단위로 비교
+    if (q.from && d < lo) return false;
+    if (q.to && d > hi) return false;
     if (q.status && h.status !== q.status) return false;
     if (r && !(h.rcv || []).some(function (x) { return (x.name + ' ' + x.emp).toLowerCase().indexOf(r) >= 0; })) return false;
     return true;
@@ -1005,11 +1015,12 @@ function ambHistHtml(all) {
   }).join('') : amsEmpty(4, '조건에 맞는 발송 기록이 없습니다. 발송일 기간을 바꿔 보세요.');
   var enter = ' onkeydown="if(event.key===\'Enter\')ambHqGo()"';
   var cond = '<div class="amb-hbar">'
-    + '<span class="amb-hg"><label>발송일</label><input type="date" value="' + amsE(dr.from) + '"' + aasRange('from', dr.from, dr.to, AMB_HMAX) + ' onchange="ambHq(\'from\',this.value);aasRangeSync(this)"><span>~</span><input type="date" value="' + amsE(dr.to) + '"' + aasRange('to', dr.from, dr.to, AMB_HMAX) + ' onchange="ambHq(\'to\',this.value);aasRangeSync(this)"><button class="adm-btn sm" onclick="ambHqToday()">오늘</button><span class="amb-hmax">최대 ' + AMB_HMAX + '일</span></span>'
+    + '<span class="amb-hg"><label>발송일시</label><input type="date" value="' + amsE(dr.from) + '"' + aasRange('from', dr.from, dr.to, AMB_HMAX) + ' onchange="ambHq(\'from\',this.value);aasRangeSync(this)"><input class="amb-tin" maxlength="5" inputmode="numeric" placeholder="00:00" value="' + amsE(dr.ft) + '" data-old="' + amsE(dr.ft) + '" title="시작 시각 — 24시간, 분 단위(예: 09:30)" onchange="ambHm(this,function(v){ambHq(\'ft\',v)})"><span>~</span><input type="date" value="' + amsE(dr.to) + '"' + aasRange('to', dr.from, dr.to, AMB_HMAX) + ' onchange="ambHq(\'to\',this.value);aasRangeSync(this)"><input class="amb-tin" maxlength="5" inputmode="numeric" placeholder="23:59" value="' + amsE(dr.tt) + '" data-old="' + amsE(dr.tt) + '" title="끝 시각 — 24시간, 분 단위(예: 18:00)" onchange="ambHm(this,function(v){ambHq(\'tt\',v)})"><button class="adm-btn sm" onclick="ambHqToday()">오늘</button><span class="amb-hmax">최대 ' + AMB_HMAX + '일</span></span>'
     + '<span class="amb-hg"><label>수신자</label><input class="amb-hrcv" value="' + amsE(dr.rcv) + '" placeholder="이름 · 사번" oninput="ambHq(\'rcv\',this.value)"' + enter + '>'
     + '<label class="amb-hl2">상태</label><select onchange="ambHq(\'status\',this.value)">' + ['', '성공', '실패'].map(function (s) { return '<option value="' + s + '"' + (dr.status === s ? ' selected' : '') + '>' + (s || '전체') + '</option>'; }).join('') + '</select><button class="adm-btn sm pri" onclick="ambHqGo()">조회</button></span></div>';
   var pager = pages > 1 ? '<div class="amb-pager"><button class="adm-btn sm" onclick="ambHpGo(' + (AMB_HP - 1) + ')"' + (AMB_HP ? '' : ' disabled') + '>‹ 이전</button>'
     + '<span><b>' + (AMB_HP + 1) + '</b> / ' + pages + '</span><button class="adm-btn sm" onclick="ambHpGo(' + (AMB_HP + 1) + ')"' + (AMB_HP < pages - 1 ? '' : ' disabled') + '>다음 ›</button></div>' : '';
+  if (!AMB_HQ) return cond + '<div class="amb-wait">발송일시(분 단위, 최대 ' + AMB_HMAX + '일)를 정하고 <b>[조회]</b>를 누르면 발송 기록이 나옵니다.</div>';
   return cond
     + '<div class="aas-scroll"><table class="adm-table aas-table amh-table amb-ht"><colgroup><col style="width:160px"><col><col style="width:108px"><col style="width:136px"></colgroup><thead><tr><th>발송일시</th><th>제목</th><th>수신자</th><th>상태</th></tr></thead><tbody>' + body + '</tbody></table></div>' + pager;
 }
@@ -1039,7 +1050,7 @@ function ambHistHtml(all) {
     + '.amb-share{font-size:13px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;line-height:1.7}.amb-share .adm-btn{margin-left:4px}'
     + '.amb-lnk{border:0;background:none;padding:0;font:inherit;color:#1d4ed8;text-decoration:underline;text-underline-offset:2px;cursor:pointer}.amb-lnk.del{color:#b91c1c}.amb-tpldel{font-size:12.5px}'
     + '.amb-hmax{font-size:12.5px;color:#475569;white-space:nowrap}'
-    + '.amb-hbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px}.amb-hg{display:inline-flex;align-items:center;gap:6px;margin-right:4px}.amb-hg:last-child{margin-left:auto;margin-right:0}.amb-hbar label{font-size:12.5px;font-weight:800;color:#475569}.amb-hbar input,.amb-hbar select{height:32px;border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;padding:0 8px;font:inherit;font-size:13px;background:#fff}.amb-hbar input[type=date]{width:128px}.amb-hrcv{width:96px}.amb-pager{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:13px;color:#475569}'
+    + '.amb-hbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid var(--sk-border,#e5e7eb);border-radius:10px}.amb-hg{display:inline-flex;align-items:center;gap:6px;margin-right:4px}.amb-hg:last-child{margin-left:auto;margin-right:0}.amb-hbar label{font-size:12.5px;font-weight:800;color:#475569}.amb-hbar input,.amb-hbar select{height:32px;border:1px solid var(--sk-border-strong,#cbd5e1);border-radius:8px;padding:0 8px;font:inherit;font-size:13px;background:#fff}.amb-hbar input[type=date]{width:128px}.amb-hbar input.amb-tin{width:62px;text-align:center;font-variant-numeric:tabular-nums}.amb-wait{padding:44px 16px;text-align:center;color:#475569;font-size:14px;border:1px dashed var(--sk-border-strong,#cbd5e1);border-radius:10px}.amb-hrcv{width:96px}.amb-pager{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:13px;color:#475569}'
     + '.amb-ht .amb-htitle{max-width:100%;display:block}.amb-ht{table-layout:fixed}.amb-ht td{overflow:hidden;text-overflow:ellipsis}.amb-wrap .adm-muted{color:#475569}.amb-wrap .adm-note{color:#475569}';
   document.head.appendChild(st);
 })();

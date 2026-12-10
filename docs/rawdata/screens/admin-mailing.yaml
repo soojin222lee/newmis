@@ -12,6 +12,7 @@
 #   ② 화면을 열면 편집기가 커서를 가져가 화면이 아래로 내려가던 것 고침 ③ 발송 이력은 양이 많아 7 · 30 · 90일 버튼 대신 발송일 기간 + 수신자 · 상태 [조회] + 20건씩 쪽 넘김
 #   ④ 잡다한 정보 뺌 — 탭 옆 건수 · 성공/실패 합계 · 목록의 '실패 N' · 메일링ID 칸 · 화면 아래 안내 글
 
+# [2026.12.10 남주] 발송 이력 탭을 열어도 저절로 조회하지 않음([조회] · [오늘]을 눌러야 나옴, 다른 메일로 가면 다시 조회 전) · 발송일 → 발송일시(분 단위, 24시간 HH:MM 시각 칸, 기본 00:00 ~ 23:59)
 # [2026.12.09 남주] [발송 현황] 탭 뺌(메일 관리 = [메일] 한 화면) · 발송 이력 발송일은 최대 7일(시작 · 끝 포함) — 달력에서 아예 못 고름(aasRange) · 손으로 친 경우만 [조회] 때 알림, 조건 줄에 '최대 7일'
 # [2026.12.08 남주] UX 점검 — 발송 이력: 재발송 칸을 상태 칸에 합침 · 칸 너비 고정(좁은 폭에서 [재발송] 잘림 고침, 넓은 폭에서 제목 넓게) · 발송일시는 분까지 · 조건 줄은 '발송일' 다음에서만 줄바꿈(수신자 · 상태 · [조회] 한 묶음) · 왼쪽 목록이 스크롤 때 위 탭 줄 밑으로 숨던 것 고침
 
@@ -140,10 +141,14 @@ elements:
   # ── 발송 이력 (이 메일) ──
   - { id: inp-mail-hist-from, label: "발송일 시작 (조회 조건)", type: input, crud: R, area: "발송 이력 > 조건", event: onchange,
       front: { handler: "ambHq('from',값) · aasRangeSync(this)", file: "admin-asis-mail.js:ambHq", logic: "기본 오늘(2026.12.09 — 예전 어제). 달력에서 아예 못 고름(admin-asis.js:aasRange · aasRangeSync — 시작은 끝보다 뒤 X · 끝은 시작보다 앞 X · 오늘 뒤 X · 최대 7일). 손으로 친 경우만 [조회] 때 알림. 기록이 많아 7 · 30 · 90일 버튼 대신 날짜를 직접 정함. [조회]를 눌러야 적용" }, backend: "새로 — 발송 기록 조회에 메일링 조건(backend_change ①)", result: 조회 조건 입력값 }
+  - { id: inp-mail-hist-ftime, label: "발송 시작 시각 (24시간 HH:MM, 조회 조건)", type: input, crud: R, area: "발송 이력 > 조건", event: onchange,
+      front: { handler: "ambHm(this, v → ambHq('ft', v))", file: "admin-asis-mail.js:ambHm", logic: "[2026.12.10] 시작 날짜 옆. 기본 00:00. 숫자만 쳐도 됨 — '930' → 09:30, '9' → 09:00. 시 23 · 분 59 를 넘으면 '시각은 00:00 ~ 23:59 로 입력해 주세요. (예: 09:30)' 알림 후 원래 값으로. [조회]를 눌러야 적용" }, backend: "발송 기록 조회에 시작 일시(분 단위)를 넘김", result: 조회 조건 입력값 }
   - { id: inp-mail-hist-to, label: "발송일 끝 (조회 조건)", type: input, crud: R, area: "발송 이력 > 조건", event: onchange,
       front: { handler: "ambHq('to',값) · aasRangeSync(this)", file: "admin-asis-mail.js:ambHq", logic: "기본 오늘. 달력에서 시작 ~ 시작+6일(오늘까지)만 고를 수 있음. 손으로 친 경우 [조회] 때 검사 — 비었으면 '발송일 기간을 정해 주세요.', 시작이 끝보다 늦으면 '발송일 시작이 끝보다 늦습니다.', 시작 · 끝 포함 7일을 넘으면 '발송일은 최대 7일까지 조회할 수 있습니다. (지금 N일)' 알림 후 조회 안 함(ambHqGo · AMB_HMAX=7)" }, backend: null, result: 조회 조건 입력값 }
+  - { id: inp-mail-hist-ttime, label: "발송 끝 시각 (24시간 HH:MM, 조회 조건)", type: input, crud: R, area: "발송 이력 > 조건", event: onchange,
+      front: { handler: "ambHm(this, v → ambHq('tt', v))", file: "admin-asis-mail.js:ambHm", logic: "[2026.12.10] 끝 날짜 옆. 기본 23:59. 입력 규칙은 시작 시각과 같음. [조회] 때 시작 일시가 끝 일시보다 늦으면 '발송일시 시작이 끝보다 늦습니다.'" }, backend: "발송 기록 조회에 끝 일시(분 단위)를 넘김", result: 조회 조건 입력값 }
   - { id: btn-mail-hist-today, label: "오늘 (기간을 오늘로 · 바로 조회)", type: button, crud: R, area: "발송 이력 > 조건", event: onclick,
-      front: { handler: "ambHqToday()", file: "admin-asis-mail.js:ambHqToday", logic: "발송일 시작 · 끝을 오늘로 바꾸고 바로 조회" }, backend: null, result: 오늘 기록 }
+      front: { handler: "ambHqToday()", file: "admin-asis-mail.js:ambHqToday", logic: "발송일 시작 · 끝을 오늘, 시각을 00:00 ~ 23:59 로 바꾸고 바로 조회(누를 때만)" }, backend: null, result: 오늘 기록 }
   - { id: txt-mail-hist-max, label: "최대 7일 (발송일 기간 안내)", type: text, crud: N, area: "발송 이력 > 조건", event: none,
       front: { handler: "ambHistHtml(all)", file: "admin-asis-mail.js:ambHistHtml", logic: "[오늘] 옆 안내 글자. 기간 검사는 [조회] 때(ambHqGo)" }, backend: "조회 API 도 같은 제한(최대 7일)을 두는 것을 권장(제 해석)", result: 안내 표시 }
   - { id: inp-mail-hist-rcv, label: "수신자 (이름 · 사번, 조회 조건)", type: input, crud: R, area: "발송 이력 > 조건", event: oninput,
@@ -151,11 +156,11 @@ elements:
   - { id: sel-mail-hist-status, label: "상태 (전체 · 성공 · 실패, 조회 조건)", type: select, crud: R, area: "발송 이력 > 조건", event: onchange,
       front: { handler: "ambHq('status',값)", file: "admin-asis-mail.js:ambHq", logic: "[조회]를 눌러야 적용" }, backend: "새로 — 발송 결과 칸(backend_change ①)", result: 조회 조건 입력값 }
   - { id: btn-mail-hist-search, label: "조회 (발송 이력)", type: button, crud: R, area: "발송 이력 > 조건", event: onclick,
-      front: { handler: "ambHqGo()", file: "admin-asis-mail.js:ambHqGo", logic: "조건 적용 · 1쪽부터. 다른 메일로 가도 조건은 유지" }, backend: "새로 — 메일링 id · 기간 · 수신자 · 상태 · 쪽 조회 API(backend_change ①)", result: 이력 거름 }
+      front: { handler: "ambHqGo()", file: "admin-asis-mail.js:ambHqGo", logic: "조건 적용 · 1쪽부터. [2026.12.10] 탭을 열어도 저절로 조회하지 않음 — 누르기 전에는 표 대신 '발송일시(분 단위, 최대 7일)를 정하고 [조회]를 누르면 발송 기록이 나옵니다.'. 다른 메일로 가면 입력한 조건은 남고 다시 조회 전으로(AMB_HQ = null)" }, backend: "새로 — 메일링 id · 기간 · 수신자 · 상태 · 쪽 조회 API(backend_change ①)", result: 이력 거름 }
   - { id: btn-mail-hist-page, label: "이전 · 다음 (쪽 넘김, 20건씩)", type: button, crud: R, area: "발송 이력 아래", event: onclick,
       front: { handler: "ambHpGo(쪽)", file: "admin-asis-mail.js:ambHpGo", logic: "20건씩. '‹ 이전 · 3 / 12 · 다음 ›'. 쪽이 하나면 안 보임" }, backend: "새로 — 쪽 조회(page · size)", result: 다른 쪽 }
   - { id: grid-mail-hist, label: "발송 이력 표 (발송일시 · 제목 · 수신자 · 상태)", type: grid, crud: R, area: "발송 이력", event: none,
-      front: { handler: "ambHistHtml(all)", file: "admin-asis-mail.js:ambHistHtml", logic: "이 메일(h.mailing === 고른 id)의 기록 중 조건에 맞는 것만, 최근 순 20건씩. 발송일시는 분까지(2026-12-08 08:31). 제목은 남는 너비만큼, 넘치면 '…'(마우스를 올리면 전체). 실패는 상태 바로 옆에 [재발송](했으면 '재발송함'), 재발송하지 않은 실패 줄은 강조. 재발송 기록은 '○○ 재발송'. 없으면 '조건에 맞는 발송 기록이 없습니다. 발송일 기간을 바꿔 보세요.'" }, backend: "새로 — 메일링 id 로 거르는 조회(backend_change ①)", result: 발송 이력 }
+      front: { handler: "ambHistHtml(all)", file: "admin-asis-mail.js:ambHistHtml", logic: "이 메일(h.mailing === 고른 id)의 기록 중 발송일시가 시작 일시 ~ 끝 일시(분 단위) 안이고 조건에 맞는 것만, 최근 순 20건씩. 발송일시는 분까지(2026-12-08 08:31). 제목은 남는 너비만큼, 넘치면 '…'(마우스를 올리면 전체). 실패는 상태 바로 옆에 [재발송](했으면 '재발송함'), 재발송하지 않은 실패 줄은 강조. 재발송 기록은 '○○ 재발송'. 없으면 '조건에 맞는 발송 기록이 없습니다. 발송일 기간을 바꿔 보세요.'" }, backend: "새로 — 메일링 id 로 거르는 조회(backend_change ①)", result: 발송 이력 }
   - { id: link-mail-hist-view, label: "제목 (눌러서 보낸 메일 보기 팝업)", type: link, crud: R, area: "발송 이력", event: onclick,
       front: { handler: "amhView(id)", file: "admin-asis-mail.js:amhView", logic: "받는 사람이 본 내용 + 발송일시 · 상태 · 수신자 전체" }, backend: "AS-IS GET /histories/:id", result: 보낸 메일 팝업 }
   - { id: btn-mail-hist-resend, label: "재발송 (실패 줄 상태 옆)", type: button, crud: C, area: "발송 이력", event: onclick,
@@ -174,4 +179,5 @@ requirements:
   - { id: FR-MLS-10, text: "저장하지 않은 변경이 있을 때 다른 메일로 가거나 취소하면 확인을 받아야 한다" }
   - { id: FR-MLS-11, text: "메일마다 겹치지 않는 메일 코드가 있어야 하고, 저장 뒤에는 고칠 수 없어야 한다(업무 프로그램이 이 코드로 메일을 찾음)" }
   - { id: FR-MLS-12, text: "발송형식이 '수동'인 메일은 관리자가 [전송]으로 보낼 수 있어야 하고, 보낸 기록은 그 메일의 발송 이력에 남아야 한다" }
+  - { id: FR-MLS-14, text: "발송 이력은 탭을 열거나 메일을 바꿔도 저절로 조회되지 않아야 하며, 관리자가 [조회](또는 [오늘])를 눌렀을 때만 나와야 하고, 발송일시는 분 단위로 정할 수 있어야 한다" }
   - { id: FR-MLS-13, text: "발송 이력은 발송일 기간을 최대 7일(시작일 · 끝일 포함)까지만 조회할 수 있어야 하며, 넘으면 조회하지 않고 알려야 한다" }
