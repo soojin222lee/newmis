@@ -3,6 +3,7 @@
 # [2026.12.02 남주] AS-IS 배치 관리를 옮김 — 일별 실행 현황(상시 토글, 현업 요청) · Job 관리(AS-IS 칸 · cron) · 실행 이력 · 상세 팝업 (public/js/admin-asis-batch.js)
 # [2026.12.02 남주] 서비스구분 칸 · 조회 조건 없앰(서비스 통일)
 # [2026.12.02 남주] 일별 실행 현황 + 실행 이력 → '실행 현황' 탭 하나로 합침(실행 이력 틀 + 상시 배치는 아래 요약)
+# [2026.12.10 남주] 실행 현황 탭을 열어도 저절로 조회하지 않음([조회]를 눌러야 나옴, 초기화도 조건만) · 일시를 분 단위로(날짜 + 24시간 HH:MM 시각 칸, 기본 00:00 ~ 23:59)
 # [2026.12.09 남주 2차] [수정] Job명 직접 입력 → 드롭다운(배치 서버에 등록된 Job 목록 — 백엔드에서 받음)
 # [2026.12.09 남주 3차] 저장된 Job 은 Job명을 못 바꿈(글자로만) — [＋ Job 추가]한 새 줄만 드롭다운
 # [2026.12.09 남주] 탭 순서 바꿈 — [Job 관리] · [실행 현황](처음엔 Job 관리) · 실행 현황 조회 기간 최대 1개월 → 7일 · 달력에서 막음(aasRange)
@@ -43,12 +44,14 @@ elements:
   - { id: tab-batch, label: "탭 (Job 관리 · 실행 현황)", type: tab, crud: N, area: "화면 위", event: onclick,
       front: { handler: "apbTab('run'|'job')", file: "admin-asis-batch.js:apbTab", logic: "탭 전환. 순서 Job 관리 → 실행 현황, 처음 열면 Job 관리(2026.12.09). Job 관리 수정 중에는 '수정 중입니다. [저장] 또는 [취소] 뒤에 옮겨 주세요.'" }, backend: null, result: "탭 화면" }
   # ── 실행 현황 (AS-IS Job 스케줄이력 + 일별 실행 현황) ──
-  - { id: sch-batch-run, label: "조회 조건 (일시* 시작~종료 · 상태 · Job명) · 조회 · 초기화", type: input, crud: R, area: "실행 현황 위", event: onclick,
-      front: { handler: "apbHSet(칸,값) · apbHSearch() · apbHReset()", file: "admin-asis-batch.js:apbHSearch", logic: "기본 오늘 하루. 상태 = 완료 · 실패 · 실행 중 · 시작 중 · 예정 · 미실행. 비면 '일시를 선택해 주세요.', 시작 > 종료면 '시작일이 종료일보다 뒤입니다.', 7일 넘으면 '기간은 최대 7일까지 조회할 수 있습니다.'(2026.12.09 — AS-IS 는 1개월). 일시는 달력에서 아예 못 고름(admin-asis.js:aasRange · aasRangeSync — 시작은 끝보다 뒤 X · 끝은 시작보다 앞 X · 오늘 뒤 X · 최대 7일). 손으로 친 경우만 [조회] 때 알림" }, backend: { api: "GET /execution (AS-IS findAll)" }, result: "실행 목록" }
+  - { id: sch-batch-run, label: "조회 조건 (일시* 시작 날짜 · 시각 ~ 종료 날짜 · 시각 · 상태 · Job명) · 조회 · 초기화", type: input, crud: R, area: "실행 현황 위", event: onclick,
+      front: { handler: "apbHSet(칸,값) · apbHSearch() · apbHReset()", file: "admin-asis-batch.js:apbHSearch", logic: "[2026.12.10] 탭을 열어도 저절로 조회하지 않음 — [조회] 전에는 표 대신 '일시(분 단위, 최대 7일)를 정하고 [조회]를 누르면 실행 현황이 나옵니다.'. [초기화]는 조건만 처음으로(조회 안 함, APB_HQ = null). 일시는 분 단위 — 시작 일시 ~ 종료 일시 안의 실행만(apbRuns). 시작 일시 > 종료 일시면 '시작 일시가 종료 일시보다 뒤입니다.'. 기본 오늘 하루(00:00 ~ 23:59). 상태 = 완료 · 실패 · 실행 중 · 시작 중 · 예정 · 미실행. 비면 '일시를 선택해 주세요.', 시작 > 종료면 '시작일이 종료일보다 뒤입니다.', 7일 넘으면 '기간은 최대 7일까지 조회할 수 있습니다.'(2026.12.09 — AS-IS 는 1개월). 일시는 달력에서 아예 못 고름(admin-asis.js:aasRange · aasRangeSync — 시작은 끝보다 뒤 X · 끝은 시작보다 앞 X · 오늘 뒤 X · 최대 7일). 손으로 친 경우만 [조회] 때 알림" }, backend: { api: "GET /execution (AS-IS findAll)" }, result: "실행 목록" }
+  - { id: inp-batch-run-time, label: "시작 시각 · 종료 시각 (24시간 HH:MM, 조회 조건)", type: input, crud: R, area: "실행 현황 위 > 일시", event: onchange,
+      front: { handler: "apbHm(this, v → apbHSet('ft'|'tt', v))", file: "admin-asis-batch.js:apbHm", logic: "[2026.12.10] 날짜 칸 옆 글자 칸(브라우저 시각 칸은 '오전 12:00'처럼 보여 헷갈려서 24시간 글자로). 기본 00:00 · 23:59. 숫자만 쳐도 됨 — '930' → 09:30, '9' → 09:00. 시 23 · 분 59 를 넘으면 '시각은 00:00 ~ 23:59 로 입력해 주세요. (예: 09:30)' 알림 후 원래 값으로. [조회]를 눌러야 적용" }, backend: "실행 이력 조회에 시작 · 종료 일시(분 단위)를 넘김", result: 조회 조건 입력값 }
   - { id: btn-batch-run-nav, label: "‹ · 오늘 · › (기간 옮기기)", type: button, crud: R, area: "표 위 왼쪽", event: onclick,
-      front: { handler: "apbHDay(-1|0|1)", file: "admin-asis-batch.js:apbHDay", logic: "오늘 = 오늘 하루만. ‹ › = 지금 기간 길이만큼 앞 · 뒤(하루면 하루씩, 7일이면 7일씩). 바로 조회" }, backend: null, result: "그 기간 목록" }
+      front: { handler: "apbHDay(-1|0|1)", file: "admin-asis-batch.js:apbHDay", logic: "오늘 = 오늘 하루 전체(00:00 ~ 23:59). ‹ › = 지금 기간 길이만큼 앞 · 뒤(하루면 하루씩, 7일이면 7일씩), 시각은 그대로. 누를 때 바로 조회(조회한 뒤에만 보임)" }, backend: null, result: "그 기간 목록" }
   - { id: txt-batch-run-sum, label: "검색결과 N건 · 기간", type: text, crud: R, area: "표 위", event: none,
-      front: { handler: "apbHistHtml", file: "admin-asis-batch.js:apbHistHtml", logic: "하루면 날짜(요일) · 오늘 표시. 상시 배치는 빼고 셈" }, backend: null, result: "건수" }
+      front: { handler: "apbHistHtml", file: "admin-asis-batch.js:apbHistHtml", logic: "하루면 날짜(요일) · 오늘 표시, 시각을 좁혔으면 시각도(예: 2026-12-10 (목) 09:30 ~ 18:00). 상시 배치는 빼고 셈" }, backend: null, result: "건수" }
   - { id: chip-batch-run-st, label: "완료 N · 실패 N · 예정 N · 미실행 N (누르면 그 상태만)", type: chip, crud: R, area: "표 위", event: onclick,
       front: { handler: "apbHSt(상태)", file: "admin-asis-batch.js:apbHSt", logic: "[2026.12.08] 누르면 조회 조건 상태를 그것으로 바꿔 바로 조회(다시 누르면 전체). 고른 것은 진하게. 0건이면 누를 수 없음. 예정 · 미실행은 있을 때만 보임. 상시 배치는 빼고 셈" }, backend: null, result: "그 상태만 목록" }
   - { id: tgl-batch-always, label: "상시 배치도 보기 (토글, 기본 끔)", type: toggle, crud: N, area: "표 위", event: onchange,
@@ -113,8 +116,9 @@ requirements:
   - { id: FR-BAT-04, text: "스케줄(cron)은 읽기 쉬운 글과 함께 보여야 하고, [수정]에서 고칠 때 형식 · 범위가 틀리면 저장되지 않아야 한다" }
   - { id: FR-BAT-05, text: "관리자는 [수정]에서 Job 을 추가하고 사용여부 · Job명(배치 서버에 등록된 Job 중에서 고름) · Parameter · 스케줄 · 설명을 고쳐 [저장]할 수 있어야 하며, 저장된 Job 은 지우지 않고 사용여부를 꺼야 한다" }
   - { id: FR-BAT-06, text: "스케줄이 없는 Job 은 사용으로 저장할 수 없고, 그 이유가 칸 아래에 보여야 한다" }
-  - { id: FR-BAT-07, text: "관리자는 기간(최대 7일, 달력에서 막음) · 상태 · Job명으로 실행을 조회하고, 기간을 앞 · 뒤로 옮기며, 줄을 눌러 실행 상세와 Step 결과를 볼 수 있어야 한다" }
+  - { id: FR-BAT-07, text: "관리자는 기간(분 단위 일시, 최대 7일, 달력에서 막음) · 상태 · Job명으로 실행을 조회하고, 기간을 앞 · 뒤로 옮기며, 줄을 눌러 실행 상세와 Step 결과를 볼 수 있어야 한다" }
   - { id: FR-BAT-08, text: "관리자는 상세에서 스케줄러를 중지 · 시작하고 Job 을 지금 실행할 수 있어야 하며, 모두 확인창을 거쳐야 한다" }
   - { id: FR-BAT-09, text: "배치 상태는 한글과 색으로 보여야 한다(완료 · 실패 · 실행 중 · 시작 중 · 예정 · 미실행)" }
   - { id: FR-BAT-10, text: "관리자는 실행 현황의 완료 · 실패 · 예정 · 미실행 개수를 눌러 그 상태만 볼 수 있어야 한다" }
+  - { id: FR-BAT-12, text: "실행 현황 탭을 열어도 저절로 조회되지 않아야 하며, 관리자가 조건을 정하고 [조회]를 눌렀을 때만 목록이 나와야 한다" }
   - { id: FR-BAT-11, text: "Job 관리 수정 중에 배치 탭 · 모든 탭 · 브라우저를 닫으면 저장하지 않은 변경이 있음을 알리고 저장 안 하고 닫기 · 저장하고 닫기를 고를 수 있어야 한다" }
