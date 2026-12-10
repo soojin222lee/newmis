@@ -261,18 +261,28 @@ function aopLogsOn(d) {   // 그날 로그(목업 — 같은 날은 늘 같음, 
   return out;
 }
 var AOP_LQ = null, AOP_LD = null, AOP_LPG = { page: 1, size: 50 }, AOP_SIZES = [20, 50, 100], AOP_LROWS = [];
-function aopLDef() { var t = aopToday(); return { from: t, to: t, op: '', result: '', q: '' }; }
+// [2026.12.10 남주] 탭을 열어도 저절로 조회하지 않음(AOP_LQ = null 이면 안내만) · 기간은 분 단위(시작 00:00 ~ 끝 23:59 기본)
+function aopLDef() { var t = aopToday(); return { from: t, ft: '00:00', to: t, tt: '23:59', op: '', result: '', q: '' }; }
+function aopLFull(q) { return q.ft === '00:00' && q.tt === '23:59'; }
+// 시각 칸 — 24시간 HH:MM 글자 칸(브라우저 time 칸은 '오전 12:00'처럼 보여 헷갈림). '930' → 09:30, '9' → 09:00, 틀리면 원래 값으로
+function aopHm(el, onOk) {
+  var v = String(el.value || '').replace(/\D/g, ''), h, m;
+  if (v.length <= 2) { h = +v; m = 0; } else if (v.length === 3) { h = +v.slice(0, 1); m = +v.slice(1); } else { h = +v.slice(0, 2); m = +v.slice(2, 4); }
+  if (!v || h > 23 || m > 59) { admToast('시각은 00:00 ~ 23:59 로 입력해 주세요. (예: 09:30)'); el.value = el.getAttribute('data-old') || ''; return; }
+  el.value = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; el.setAttribute('data-old', el.value); onOk(el.value);
+}
 var AOP_LMAX = 7;   // [2026.12.09] 조회 기간 최대 7일(시작 · 끝 포함, 예전 1개월) — 달력에서 막음
 function aopLSet(k, v) { AOP_LD[k] = v; }
 function aopLSearch() {
   var q = AOP_LD;
   if (!q.from || !q.to) { admToast('기간을 선택해 주세요.'); return; }
-  if (q.from > q.to) { admToast('시작일이 종료일보다 뒤입니다.'); return; }
+  if (!q.ft || !q.tt) { admToast('시각을 입력해 주세요.'); return; }
+  if (q.from + ' ' + q.ft > q.to + ' ' + q.tt) { admToast('시작 일시가 종료 일시보다 뒤입니다.'); return; }
   if (aopDays(q.from, q.to) + 1 > AOP_LMAX) { admToast('기간은 최대 ' + AOP_LMAX + '일까지 조회할 수 있습니다.'); return; }   // [2026.12.09] 달력에서도 막음(aasRange)
   AOP_LQ = JSON.parse(JSON.stringify(q)); AOP_LPG.page = 1; asiteRender();
 }
-function aopLReset() { AOP_LD = aopLDef(); AOP_LQ = aopLDef(); AOP_LPG.page = 1; asiteRender(); }
-function aopLDay(n) { if (n > 0 && AOP_LQ.to >= aopToday()) return; var q = AOP_LQ, len = aopDays(q.from, q.to) + 1, r = n === 0 ? { from: aopToday(), to: aopToday() } : { from: aopAddDay(q.from, n * len), to: aopAddDay(q.to, n * len) }; AOP_LD.from = AOP_LQ.from = r.from; AOP_LD.to = AOP_LQ.to = r.to; AOP_LPG.page = 1; asiteRender(); }
+function aopLReset() { AOP_LD = aopLDef(); AOP_LQ = null; AOP_LPG.page = 1; asiteRender(); }   // [2026.12.10] 초기화 = 조건만 처음으로(조회는 안 함)
+function aopLDay(n) { if (n > 0 && AOP_LQ.to >= aopToday()) return; var q = AOP_LQ, len = aopDays(q.from, q.to) + 1, r = n === 0 ? { from: aopToday(), to: aopToday(), ft: '00:00', tt: '23:59' } : { from: aopAddDay(q.from, n * len), to: aopAddDay(q.to, n * len), ft: q.ft, tt: q.tt }; ['from', 'to', 'ft', 'tt'].forEach(function (k) { AOP_LD[k] = AOP_LQ[k] = r[k]; }); AOP_LPG.page = 1; asiteRender(); }
 function aopLFail() { AOP_LD.result = AOP_LQ.result = '실패'; AOP_LPG.page = 1; asiteRender(); }
 function aopLGo(n) { AOP_LPG.page = n; asiteRender(); }
 function aopLSize(v) { AOP_LPG.size = Number(v) || 50; AOP_LPG.page = 1; asiteRender(); }
@@ -280,16 +290,28 @@ function aopLSize(v) { AOP_LPG.size = Number(v) || 50; AOP_LPG.page = 1; asiteRe
 //   칸 = No · 일시 · 사용자 · 구분(로그인 / 로그아웃) · 결과 · 실패 사유 · IP. 상세 팝업 없음(줄에 다 보임). 조건 = 기간(최대 7일) · 구분 · 결과 · 검색어(사용자 · 사번 · IP)
 var AOP_LOGIN_OPS = ['로그인', '로그아웃'];
 function aopLRows() {
-  var q = AOP_LQ, w = String(q.q || '').trim().toLowerCase(), out = [];
+  var q = AOP_LQ, w = String(q.q || '').trim().toLowerCase(), out = [], lo = q.from + ' ' + (q.ft || '00:00'), hi = q.to + ' ' + (q.tt || '23:59');   // [2026.12.10] 분 단위
   for (var x = q.from; x <= q.to; x = aopAddDay(x, 1)) out = out.concat(aopLogsOn(x));
   return out.filter(function (l) {
+    var t = l.ts.slice(0, 16); if (t < lo || t > hi) return false;
     return AOP_LOGIN_OPS.indexOf(l.op) >= 0 && (!q.op || l.op === q.op) && (!q.result || l.result === q.result) && (!w || [l.user, l.emp, l.ip].join(' ').toLowerCase().indexOf(w) >= 0);
   }).sort(function (a, b) { return a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0; });   // 최근 것부터
 }
 function aopOpPill(op) { return '<span class="adm-pill ' + (AOP_OPC[op] || 'gray') + '">' + aopE(op) + '</span>'; }
+function aopLSearchBox(d) {
+  var opt = function (list, cur) { return '<option value="">전체</option>' + list.map(function (a) { return '<option' + (cur === a ? ' selected' : '') + '>' + aopE(a) + '</option>'; }).join(''); };
+  return '<div class="aas-searchbox">'
+    + '<div class="aas-sf"><label>일시 <span class="req">*</span></label><div class="apb-range"><input type="date" class="aco-in" value="' + d.from + '"' + aasRange('from', d.from, d.to, AOP_LMAX) + ' onchange="aopLSet(\'from\',this.value);aasRangeSync(this)"><input class="aco-in aop-tin" maxlength="5" inputmode="numeric" placeholder="00:00" value="' + d.ft + '" data-old="' + d.ft + '" title="시작 시각 — 24시간, 분 단위(예: 09:30)" onchange="aopHm(this,function(v){aopLSet(\'ft\',v)})"><span>~</span><input type="date" class="aco-in" value="' + d.to + '"' + aasRange('to', d.from, d.to, AOP_LMAX) + ' onchange="aopLSet(\'to\',this.value);aasRangeSync(this)"><input class="aco-in aop-tin" maxlength="5" inputmode="numeric" placeholder="23:59" value="' + d.tt + '" data-old="' + d.tt + '" title="종료 시각 — 24시간, 분 단위(예: 18:00)" onchange="aopHm(this,function(v){aopLSet(\'tt\',v)})"></div></div>'
+    + '<div class="aas-sf"><label>구분</label><select class="adm-filter" onchange="aopLSet(\'op\',this.value)">' + opt(AOP_LOGIN_OPS, d.op) + '</select></div>'
+    + '<div class="aas-sf"><label>결과</label><select class="adm-filter" onchange="aopLSet(\'result\',this.value)">' + opt(['성공', '실패'], d.result) + '</select></div>'
+    + '<div class="aas-sf"><label>검색어</label><input class="adm-search" placeholder="사용자 · 사번 · IP" value="' + aopE(d.q) + '" oninput="aopLSet(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')aopLSearch()"></div>'
+    + '<div class="aas-sbtns"><button class="adm-btn" onclick="aopLReset()">초기화</button><button class="adm-btn pri" onclick="aopLSearch()">조회</button></div></div>';
+}
 function aopLogHtml() {
-  if (!AOP_LQ) { AOP_LQ = aopLDef(); AOP_LD = aopLDef(); }
-  var q = AOP_LQ, d = AOP_LD, rows = aopLRows(), one = q.from === q.to;
+  if (!AOP_LD) AOP_LD = aopLDef();
+  var d = AOP_LD;
+  if (!AOP_LQ) return aopLSearchBox(d) + '<div class="aop-wait">일시(분 단위, 최대 ' + AOP_LMAX + '일)을 정하고 <b>[조회]</b>를 누르면 로그인 이력이 나옵니다.</div>';
+  var q = AOP_LQ, rows = aopLRows(), one = q.from === q.to;
   AOP_LROWS = rows;
   var lp = Math.max(1, Math.ceil(rows.length / AOP_LPG.size)); if (AOP_LPG.page > lp) AOP_LPG.page = lp;
   var st = (AOP_LPG.page - 1) * AOP_LPG.size, part = rows.slice(st, st + AOP_LPG.size);
@@ -300,14 +322,9 @@ function aopLogHtml() {
       + '<td>' + (l.result === '실패' ? '<span class="adm-pill red">실패</span>' : '<span class="aop-ok">성공</span>') + '</td>'
       + '<td>' + (l.err ? '<span class="apb-red">' + aopE(l.err) + '</span>' : '<span class="adm-muted">-</span>') + '</td><td class="adm-muted">' + aopE(l.ip) + '</td></tr>';
   }).join('') : aasEmpty(7, '조건에 맞는 로그인 이력이 없습니다.');
-  var opt = function (list, cur) { return '<option value="">전체</option>' + list.map(function (a) { return '<option' + (cur === a ? ' selected' : '') + '>' + aopE(a) + '</option>'; }).join(''); };
-  var search = '<div class="aas-searchbox">'
-    + '<div class="aas-sf"><label>기간 <span class="req">*</span></label><div class="apb-range"><input type="date" class="aco-in" value="' + d.from + '"' + aasRange('from', d.from, d.to, AOP_LMAX) + ' onchange="aopLSet(\'from\',this.value);aasRangeSync(this)"><span>~</span><input type="date" class="aco-in" value="' + d.to + '"' + aasRange('to', d.from, d.to, AOP_LMAX) + ' onchange="aopLSet(\'to\',this.value);aasRangeSync(this)"></div></div>'
-    + '<div class="aas-sf"><label>구분</label><select class="adm-filter" onchange="aopLSet(\'op\',this.value)">' + opt(AOP_LOGIN_OPS, d.op) + '</select></div>'
-    + '<div class="aas-sf"><label>결과</label><select class="adm-filter" onchange="aopLSet(\'result\',this.value)">' + opt(['성공', '실패'], d.result) + '</select></div>'
-    + '<div class="aas-sf"><label>검색어</label><input class="adm-search" placeholder="사용자 · 사번 · IP" value="' + aopE(d.q) + '" oninput="aopLSet(\'q\',this.value)" onkeydown="if(event.key===\'Enter\')aopLSearch()"></div>'
-    + '<div class="aas-sbtns"><button class="adm-btn" onclick="aopLReset()">초기화</button><button class="adm-btn pri" onclick="aopLSearch()">조회</button></div></div>';
-  var period = one ? q.from + ' (' + aopWd(q.from) + ')' + (q.from === aopToday() ? ' · 오늘' : '') : q.from + ' ~ ' + q.to;
+  var search = aopLSearchBox(d);
+  var period = aopLFull(q) ? (one ? q.from + ' (' + aopWd(q.from) + ')' + (q.from === aopToday() ? ' · 오늘' : '') : q.from + ' ~ ' + q.to)
+    : one ? q.from + ' (' + aopWd(q.from) + ') ' + q.ft + ' ~ ' + q.tt : q.from + ' ' + q.ft + ' ~ ' + q.to + ' ' + q.tt;
   return search
     + '<div class="aop-wrap"><div class="adm-toolbar aas-bar"><span class="apb-nav"><button class="adm-btn sm" onclick="aopLDay(-1)" title="' + (one ? '전날' : '앞 ' + (aopDays(q.from, q.to) + 1) + '일') + '">‹ 이전</button><button class="adm-btn sm" onclick="aopLDay(0)" title="오늘 하루만">오늘</button><button class="adm-btn sm" onclick="aopLDay(1)"' + (q.to >= aopToday() ? ' disabled title="오늘 뒤로는 갈 수 없습니다"' : ' title="' + (one ? '다음날' : '뒤 ' + (aopDays(q.from, q.to) + 1) + '일') + '"') + '>다음 ›</button></span>'
     + '<span class="aas-cnt">검색결과 <b>' + rows.length + '</b>건 <span class="adm-muted">· ' + period + '</span></span>' + (fail && q.result !== '실패' ? '<button class="aop-fail" onclick="aopLFail()" title="실패한 것만 보기">실패 ' + fail + '건</button>' : '')
@@ -499,7 +516,8 @@ function aopIgPop() {
     + '.aop-wrap .adm-muted{color:#475569}.aop-wrap .adm-pill{font-size:12px}.aop-wrap .adm-pill.gray{color:#475569;background:#eef2f7}.aop-ok{font-size:13px;color:#475569}.aop-http{font-size:12.5px;color:#475569}'
     + '.adm-table.aop-table{overflow:visible}.aop-table thead th{position:sticky;top:45px;z-index:2;box-shadow:0 1px 0 #e2e8f0}.aop-table tbody tr:hover td{background:#f1f5f9}.aop-table tbody tr.apb-fail:hover td{background:#ffe4e6}.aop-table tbody tr{cursor:pointer}.aop-login tbody tr{cursor:default}'
     + '.apb-nav .adm-btn:disabled{opacity:.45;cursor:default}'
-    + '.apb-fail td{background:#fff7f7}.apb-nav{display:inline-flex;gap:4px;margin-right:10px}.apb-range{display:flex;align-items:center;gap:6px}.apb-range input{width:150px}'
+    + '.apb-fail td{background:#fff7f7}.apb-nav{display:inline-flex;gap:4px;margin-right:10px}.apb-range{display:flex;align-items:center;gap:6px}.apb-range input{width:150px}.apb-range input.aop-tin{width:72px;text-align:center;font-variant-numeric:tabular-nums}'
+    + '.aop-wait{padding:48px 16px;text-align:center;color:#475569;font-size:14px;border:1px dashed var(--sk-border-strong,#cbd5e1);border-radius:10px;background:#fff}'
     + '.aco-in{padding:5px 8px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:13px;box-sizing:border-box;font-family:inherit}'
     + '.abd-pager{display:flex;justify-content:center;gap:4px;margin:14px 0 4px}.abd-pg{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:8px;font-family:inherit;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer}'
     + '.abd-pg.on{background:var(--sk-blue,#2563eb);border-color:var(--sk-blue,#2563eb);color:#fff}.abd-pg:disabled{opacity:.4;cursor:default}'

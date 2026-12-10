@@ -1,5 +1,6 @@
 # rawdata: 관리자 > 운영 관리 > [로그 · 이력] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.12.10 남주] 탭을 열어도 저절로 조회하지 않음([조회]를 눌러야 나옴, 초기화도 조건만) · 기간 → 일시 분 단위(날짜 + 24시간 HH:MM 시각 칸, 기본 00:00 ~ 23:59)
 # [2026.12.09 남주] 로그인 이력만 남김(현업) — 화면 접속 · 조회 · 등록 · 수정 · 삭제 · 다운로드 기록, 화면 · 대상 칸과 조건, 줄 눌러 보는 상세 팝업 뺌.
 #                   칸 = No · 일시 · 사용자 · 구분(로그인 / 로그아웃) · 결과 · 실패 사유 · IP
 # [2026.12.09 남주] 조회 기간 최대 1개월 → 7일 · 달력에서 막음(aasRange)
@@ -29,12 +30,14 @@ screen:
   operations: "로그인(POST /auth/login) · 로그아웃(POST /auth/logout)"
 
 elements:
-  - { id: sch-log, label: "조회 조건 (기간* 시작~종료 · 구분 · 결과 · 검색어(사용자 · 사번 · IP)) · 조회 · 초기화", type: input, crud: R, area: "로그 · 이력 위", event: onclick,
-      front: { handler: "aopLSet(칸,값) · aopLSearch() · aopLReset()", file: "admin-asis-ops.js:aopLSearch", logic: "기본 오늘 하루. 구분 = 전체 · 로그인 · 로그아웃, 결과 = 전체 · 성공 · 실패. 비면 '기간을 선택해 주세요.', 시작 > 종료면 '시작일이 종료일보다 뒤입니다.', 7일 넘으면 '기간은 최대 7일까지 조회할 수 있습니다.'. 기간은 달력에서 아예 못 고름(admin-asis.js:aasRange · aasRangeSync — 시작은 끝보다 뒤 X · 끝은 시작보다 앞 X · 오늘 뒤 X · 최대 7일). 손으로 친 경우만 [조회] 때 알림. [조회] 또는 Enter 로 적용, 1쪽부터" }, backend: null, result: "로그인 이력 목록" }
+  - { id: sch-log, label: "조회 조건 (일시* 시작 날짜 · 시각 ~ 종료 날짜 · 시각 · 구분 · 결과 · 검색어(사용자 · 사번 · IP)) · 조회 · 초기화", type: input, crud: R, area: "로그 · 이력 위", event: onclick,
+      front: { handler: "aopLSet(칸,값) · aopLSearch() · aopLReset()", file: "admin-asis-ops.js:aopLSearch", logic: "[2026.12.10] 탭을 열어도 저절로 조회하지 않음 — [조회] 전에는 표 대신 '일시(분 단위, 최대 7일)를 정하고 [조회]를 누르면 로그인 이력이 나옵니다.'. [초기화]는 조건만 처음으로(조회 안 함, AOP_LQ = null). 일시는 분 단위 — 시작 일시 ~ 종료 일시 안의 기록만(aopLRows). 기본 오늘 하루(00:00 ~ 23:59). 구분 = 전체 · 로그인 · 로그아웃, 결과 = 전체 · 성공 · 실패. 비면 '기간을 선택해 주세요.', 시작 일시 > 종료 일시면 '시작 일시가 종료 일시보다 뒤입니다.', 7일 넘으면 '기간은 최대 7일까지 조회할 수 있습니다.'. 기간은 달력에서 아예 못 고름(admin-asis.js:aasRange · aasRangeSync — 시작은 끝보다 뒤 X · 끝은 시작보다 앞 X · 오늘 뒤 X · 최대 7일). 손으로 친 경우만 [조회] 때 알림. [조회] 또는 Enter 로 적용, 1쪽부터" }, backend: null, result: "로그인 이력 목록" }
+  - { id: inp-log-time, label: "시작 시각 · 종료 시각 (24시간 HH:MM, 조회 조건)", type: input, crud: R, area: "로그 · 이력 위 > 일시", event: onchange,
+      front: { handler: "aopHm(this, v → aopLSet('ft'|'tt', v))", file: "admin-asis-ops.js:aopHm", logic: "[2026.12.10] 날짜 칸 옆 글자 칸(브라우저 시각 칸은 '오전 12:00'처럼 보여 헷갈려서 24시간 글자로). 기본 00:00 · 23:59. 숫자만 쳐도 됨 — '930' → 09:30, '9' → 09:00. 시 23 · 분 59 를 넘으면 '시각은 00:00 ~ 23:59 로 입력해 주세요. (예: 09:30)' 알림 후 원래 값으로. [조회]를 눌러야 적용" }, backend: "로그인 이력 조회에 시작 · 종료 일시(분 단위)를 넘김", result: 조회 조건 입력값 }
   - { id: btn-log-nav, label: "‹ 이전 · 오늘 · 다음 › (기간 옮기기)", type: button, crud: R, area: "표 위 왼쪽", event: onclick,
-      front: { handler: "aopLDay(-1|0|1)", file: "admin-asis-ops.js:aopLDay", logic: "오늘 = 오늘 하루. 이전 · 다음 = 지금 기간 길이만큼 앞 · 뒤. 기간 끝이 오늘이면 [다음]은 회색(오늘 뒤는 기록이 없음). 바로 조회" }, backend: null, result: "그 기간 목록" }
+      front: { handler: "aopLDay(-1|0|1)", file: "admin-asis-ops.js:aopLDay", logic: "오늘 = 오늘 하루 전체(00:00 ~ 23:59). 이전 · 다음 = 지금 기간 길이만큼 앞 · 뒤(시각은 그대로, 조회한 뒤에만 보임). 기간 끝이 오늘이면 [다음]은 회색(오늘 뒤는 기록이 없음). 바로 조회" }, backend: null, result: "그 기간 목록" }
   - { id: txt-log-sum, label: "검색결과 N건 · 기간", type: text, crud: R, area: "표 위", event: none,
-      front: { handler: "aopLogHtml", file: "admin-asis-ops.js:aopLogHtml", logic: "하루면 날짜(요일) · 오늘 표시" }, backend: null, result: "건수" }
+      front: { handler: "aopLogHtml", file: "admin-asis-ops.js:aopLogHtml", logic: "하루면 날짜(요일) · 오늘 표시, 시각을 좁혔으면 시각도(예: 2026-12-10 (목) 09:00 ~ 10:30)" }, backend: null, result: "건수" }
   - { id: btn-log-fail, label: "실패 N건 (실패만 보기)", type: button, crud: R, area: "표 위 건수 옆", event: onclick,
       front: { handler: "aopLFail()", file: "admin-asis-ops.js:aopLFail", logic: "조회 결과에 로그인 실패가 있을 때만 빨간 버튼으로 보임. 누르면 결과 조건을 '실패'로 바꿔 바로 조회. 이미 실패만 보고 있으면 안 보임" }, backend: null, result: "실패한 로그인만" }
   - { id: sel-log-size, label: "N개씩 보기 (20 · 50 · 100)", type: select, crud: R, area: "표 오른쪽 위", event: onchange,
@@ -53,4 +56,5 @@ requirements:
   - { id: FR-LOG-04, text: "로그인에 실패한 줄은 눈에 띄게 보여야 하고, 실패 사유를 함께 볼 수 있어야 한다" }
   - { id: FR-LOG-05, text: "관리자는 지금 조회 조건에 맞는 로그인 이력을 CSV 로 내려받을 수 있어야 한다" }
   - { id: FR-LOG-06, text: "관리자는 조회 결과의 실패 건수를 눌러 실패한 로그인만 바로 볼 수 있어야 한다" }
+  - { id: FR-LOG-08, text: "로그인 이력은 탭을 열어도 저절로 조회되지 않아야 하며, 관리자가 일시(분 단위)를 정하고 [조회]를 눌렀을 때만 나와야 한다" }
   - { id: FR-LOG-07, text: "로그인 이력은 보기 전용이어야 하며, 화면 접속 · 조회 · 저장 같은 업무 활동은 남기지 않는다" }
