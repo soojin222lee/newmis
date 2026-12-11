@@ -132,9 +132,28 @@ function acoEdAddItem(pid) {   // pid 없으면 목록 바로 밑(2단계), 있�
   setTimeout(function () { var el = document.getElementById('aco-i-' + x.id + '-title'); if (el) el.focus(); }, 30);
 }
 function acoEdObj(kind, id) { return (kind === 'g' ? ACO_ED.groups : ACO_ED.items).find(function (x) { return x.id === id; }); }
+// [2026.12.11 남주] 위 단계(목록 · 상위 값)를 사용 안 함으로 끄면 그 밑 값도 모두 사용 안 함 — 위가 꺼졌는데 밑이 '사용'이면 말이 안 됨(현업)
+//   다시 켜면 그때 같이 꺼진 값(_offBy)만 되살림. 원래 꺼져 있던 값은 그대로. 위가 꺼져 있는 동안 밑 값의 [사용]은 못 켬(acoUpOff)
+function acoDesc(kind, o) {   // 그 밑 값 전부(목록이면 목록 안 값 전부)
+  if (kind === 'g') return ACO_ED.items.filter(function (x) { return x.gid === o.id; });
+  var out = [], st = [o.id];
+  while (st.length) { var p = st.pop(); ACO_ED.items.forEach(function (x) { if (x.pid === p) { out.push(x); st.push(x.id); } }); }
+  return out;
+}
+function acoUpOff(x) { var g = acoGroup(x.gid); return (g && !g.used) || acoParentOff(x); }   // 목록이나 위 단계 중 하나라도 사용 안 함
 function acoEdSet(kind, id, k, v, el) {
   var o = acoEdObj(kind, id); if (!o) return;
   o[k] = k === 'used' ? !!v : v;
+  if (k === 'used') {
+    var key = kind + o.id, n = 0; delete o._offBy;
+    acoDesc(kind, o).forEach(function (x) {
+      if (!o.used && x.used) { x.used = false; x._offBy = key; n++; }
+      else if (o.used && x._offBy === key) { x.used = true; delete x._offBy; n++; }
+    });
+    asiteRender();
+    if (n) admToast(o.used ? '같이 꺼졌던 하위 값 ' + n + '개를 다시 사용으로 바꿨습니다.' : '하위 값 ' + n + '개도 사용 안 함으로 바꿨습니다.');
+    return;
+  }
   var e = ACO_ED.err[kind + id]; if (e && e[k]) { delete e[k]; if (el) { el.classList.remove('aco-bad'); var m = el.nextElementSibling; if (m && m.classList.contains('aco-err')) m.remove(); } }
   if (el && !o._new) { var cell = el.closest('td,.aco-gf'); if (cell) cell.classList.toggle('aco-chg', acoFieldChg(kind, o, k)); }
   if (o._new && k === 'title') {   // 새 항목 식별자 미리 보기
@@ -183,7 +202,8 @@ function acoEdSave() {
   var clean = function (kind, o) {
     var c = JSON.parse(JSON.stringify(o));
     c.title = String(c.title).trim(); c.note = String(c.note || '').trim(); c.sort = String(c.sort).trim() === '' ? 0 : Number(c.sort);
-    if (kind === 'i') c.code = String(c.code || '').trim();
+    if (kind === 'i') { c.code = String(c.code || '').trim(); if (acoUpOff(o)) c.used = false; }   // 위가 꺼졌으면 밑도 꺼진 채로 저장
+    delete c._offBy;
     if (c._new) { c.identity = acoIdent(kind, o); delete c._new; }
     return c;
   };
@@ -232,7 +252,10 @@ function acoGroupHtml(cur, ed, E) {
     return '<input id="aco-' + (kind === 'g' ? 'g' : 'i-' + o.id) + '-' + k + '" class="aco-in' + (cls ? ' ' + cls : '') + (m ? ' aco-bad' : '') + '"' + (w ? ' style="width:' + w + '"' : '') + ' value="' + acoE(o[k] == null ? '' : o[k]) + '"' + (ph ? ' placeholder="' + ph + '"' : '')
       + ' oninput="acoEdSet(\'' + kind + '\',' + o.id + ',\'' + k + '\',this.value,this)">' + (m ? '<div class="aco-err">' + m + '</div>' : '');
   };
-  var chk = function (kind, o) { return '<label class="aco-use"><input type="checkbox"' + (o.used ? ' checked' : '') + ' onclick="acoEdSet(\'' + kind + '\',' + o.id + ',\'used\',this.checked,this)"> 사용</label>'; };
+  var chk = function (kind, o) {
+    var lock = kind === 'i' && acoUpOff(o);   // [2026.12.11] 위가 꺼져 있으면 못 켬
+    return '<label class="aco-use' + (lock ? ' lock' : '') + '"' + (lock ? ' title="위 단계가 사용 안 함이라 켤 수 없습니다. 위 단계를 먼저 켜 주세요."' : '') + '><input type="checkbox"' + (o.used ? ' checked' : '') + (lock ? ' disabled' : '') + ' onclick="acoEdSet(\'' + kind + '\',' + o.id + ',\'used\',this.checked,this)"> 사용</label>';
+  };
   var pill = function (o) { return o.used ? '<span class="adm-pill green">사용</span>' : '<span class="adm-pill gray">사용 안 함</span>'; };
   var idCell = function (kind, o) {
     return o._new ? '<code id="aco-id-' + kind + o.id + '" class="aco-ident new" title="항목명에서 자동으로 만듦">' + acoE(acoIdent(kind, o) || '항목명을 넣으면 자동') + '</code>'
@@ -310,7 +333,7 @@ function acoGroupHtml(cur, ed, E) {
     + '.aco-in{width:100%;min-width:0;padding:5px 8px;border:1px solid var(--sk-border,#d6dbe4);border-radius:7px;font-size:13px;box-sizing:border-box;font-family:inherit}.aco-in.num{text-align:right}.aco-in.aco-bad{border-color:#dc2626}'
     + '.aco-err{color:#dc2626;font-size:11.5px;font-weight:700;margin-top:3px}'
     + '.aco-table.ed th:nth-child(1){width:52px}.aco-table.ed th:nth-child(5){width:84px}.aco-table.ed th:nth-child(6){width:76px}.aco-table.ed th:nth-child(8){width:70px}'
-    + '.aco-use{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;padding-top:5px}'
+    + '.aco-use{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;padding-top:5px}.aco-use.lock{color:#94a3b8;cursor:not-allowed}'
     + '.aco-chg,.aco-table td.aco-chg{background:#fef9c3!important}.aco-new td{background:#f0f9ff}.aco-offrow td{color:#94a3b8}'
     // [2026.12.07 UX 점검] 글자 대비 — 공유 .adm-muted · .adm-code · .adm-note 는 고치지 않고 .aco-wrap 안에서만
     + '.aco-wrap .adm-muted{color:#475569;font-size:12.5px}.aco-wrap .adm-code{font-size:13px;color:#334155}.aco-wrap .adm-note{color:#475569}'

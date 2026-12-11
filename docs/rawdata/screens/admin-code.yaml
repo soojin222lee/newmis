@@ -1,5 +1,6 @@
 # rawdata: 관리자 > 코드 · 단가 관리 > [공통코드] 탭 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
 # 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.12.11 남주] 위 단계(목록 · 상위 값)를 사용 안 함으로 끄면 그 밑 값도 모두 사용 안 함(현업 — 위가 꺼졌는데 밑이 사용이면 말이 안 됨) · 다시 켜면 같이 꺼졌던 값만 되살림 · 위가 꺼진 동안 밑 값 [사용]은 못 켬
 # [2026.12.01 남주] AS-IS 분류체계 관리를 옮기며 2단계(목록 → 값)로 정리 — 왼쪽 목록 / 오른쪽 값, 서비스 구분 없음, [수정] 표에서 바로 고침 + [저장]
 
 # [2026.12.07 남주] UX 점검 — 건수 · 목록 개수 · 안내 글자 진하게(대비 4.5:1 이상) · AS-IS 코드 13px · 수정 모드 식별자를 한 줄로(다른 입력칸 너비를 줄임) ·
@@ -70,7 +71,7 @@ elements:
   - { id: txt-code-identity, label: "식별자 (자동 · 보기 전용)", type: text, crud: N, area: "목록 정보 · 값 표", event: none,
       front: { handler: "acoIdent(kind,o)", file: "admin-asis-code.js:acoIdent", logic: "새 항목은 항목명에서 자동(AS-IS 규칙: 특수문자 · 띄어쓰기 → _, 값 = 목록식별자.이름), 파란 상자. 저장된 항목은 회색 상자로 고칠 수 없음 — 다른 화면이 이 이름으로 부름(AS-IS 는 하위 식별자를 고칠 수 있었음)" }, backend: null, result: "식별자" }
   - { id: chk-code-use, label: "사용 (체크 · 수정 모드)", type: checkbox, crud: U, area: "목록 정보 · 값 표", event: onclick,
-      front: { handler: "acoEdSet(kind,id,'used',체크)", file: "admin-asis-code.js:acoEdSet", logic: "AS-IS '미사용' 체크를 반대로 — 켜짐 = 사용. 저장된 목록 · 값을 없앨 때는 지우지 않고 이것을 끔" }, backend: null, result: "저장 전 변경" }
+      front: { handler: "acoEdSet(kind,id,'used',체크)", file: "admin-asis-code.js:acoEdSet", logic: "AS-IS '미사용' 체크를 반대로 — 켜짐 = 사용. 저장된 목록 · 값을 없앨 때는 지우지 않고 이것을 끔. [2026.12.11] 목록이나 값을 끄면 그 밑 값(목록이면 목록 안 값 전부)도 모두 끄고 '하위 값 N개도 사용 안 함으로 바꿨습니다.'(acoDesc). 다시 켜면 그때 같이 꺼진 값만 되살리고(_offBy) '같이 꺼졌던 하위 값 N개를 다시 사용으로 바꿨습니다.' — 원래 꺼져 있던 값은 그대로. 위 단계가 꺼져 있는 동안 밑 값의 체크는 회색으로 막힘(acoUpOff, 마우스를 올리면 '위 단계가 사용 안 함이라 켤 수 없습니다. 위 단계를 먼저 켜 주세요.'). 저장할 때도 위가 꺼진 값은 꺼진 채로 저장(acoEdSave)" }, backend: null, result: "저장 전 변경" }
   - { id: btn-code-del-new, label: "삭제 · 목록 삭제 (저장 전 새 항목만)", type: button, crud: D, area: "값 표 줄 끝 · 목록 정보 오른쪽", event: onclick,
       front: { handler: "acoEdDel(kind,id)", file: "admin-asis-code.js:acoEdDel", logic: "저장하지 않은 새 값 · 새 목록만 바로 없앰(새 목록은 그 안의 새 값도, 새 값은 그 밑 새 하위 값도 함께). 저장된 항목에는 버튼이 없음" }, backend: null, result: "줄 없어짐" }
   - { id: btn-code-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "수정 중 줄", event: onclick,
@@ -91,3 +92,4 @@ requirements:
   - { id: FR-CODE-07, text: "항목명이 비었거나 새 식별자가 겹치거나 값의 정렬순서가 숫자가 아니면 저장되지 않고 틀린 칸 아래에 안내가 보여야 한다" }
   - { id: FR-CODE-08, text: "수정 중에는 바뀐 건수와 고친 칸(노란 바탕), 바뀐 목록(노란 점) · 고칠 칸이 있는 목록(빨간 점)이 보여야 한다" }
   - { id: FR-CODE-09, text: "관리자는 지금 조회 조건의 공통코드를 엑셀로 내려받을 수 있어야 한다" }
+  - { id: FR-CODE-11, text: "목록이나 상위 값을 사용 안 함으로 끄면 그 밑의 값도 모두 사용 안 함이 되어야 하며, 위 단계가 꺼져 있는 동안에는 밑의 값을 사용으로 켤 수 없어야 한다" }
