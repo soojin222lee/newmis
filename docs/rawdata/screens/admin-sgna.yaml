@@ -1,0 +1,20 @@
+# rawdata: 관리자 > 사용자 · 조직 관리 > [SG&A 조직] 탭 — 합쳐져서 없어진 화면
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value.
+# [2026.11.27 ~ 12.01 남주] AS-IS SgnaOrganizationManagement.vue 를 옮긴 탭(트리 등록 · 수정 · 삭제 · 되살리기)이었음 — 예전 내용은 git 이력 참고
+# [2026.12.02 남주] 현업 요청으로 [조직도] 탭에 합침 → 화면 · 요소 · 요구사항은 admin-org.yaml 을 근거로 함(이 파일로 명세를 만들지 않음)
+
+screen:
+  id: s-admin-sgna
+  name: "SG&A 조직 관리 (조직도에 합쳐 없어짐)"
+  status: merged
+  merged_into: "docs/rawdata/screens/admin-org.yaml (s-admin-org)"
+  menu_path: "관리자 > 사용자 · 조직 관리 > [조직도] 탭"
+  route: "/admin.html#sgna → 조직도 탭으로 열림(admin-menu-group.js AMG_ALIAS sgna → org)"
+  asis_source: "base-front src/views/admin/organization/SgnaOrganizationManagement.vue"
+  merge_note: >
+    SG&A 조직 표를 조직도 탭의 표로 가져감. 데이터는 조직도(HR) 조직과 한 목록. 등록 · 하위 등록 · 삭제 · 되살리기는 없앰(조직 정보는 HR 값),
+    상세 팝업에서 가상 조직 여부만 바꿈.
+
+elements: []
+
+requirements: []
