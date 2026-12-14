@@ -409,10 +409,11 @@ function bmvColumns(months) {
           const qs = list.filter(function (x) { return Math.floor((Number(x.m.slice(5, 7)) - 1) / 3) + 1 === q; });
           if (!qs.length) return;
           const allPast = qs.every(function (x) { return x.past; });
-          cols.push({ label: q + '분기', sub: Number(qs[0].m.slice(5)) + (qs.length > 1 ? '~' + Number(qs[qs.length - 1].m.slice(5)) : '') + '월', group: y + '년', idx: qs.map(function (x) { return x.i; }), kind: allPast ? 'past' : 'plan' });
+          cols.push({ label: q + '분기', sub: Number(qs[0].m.slice(5)) + (qs.length > 1 ? '~' + Number(qs[qs.length - 1].m.slice(5)) : '') + '월', group: (allPast && pastList.length ? '확정 실적 · ' : '') + y + '년', idx: qs.map(function (x) { return x.i; }), kind: allPast ? 'past' : 'plan' });
         });
       } else {
-        list.forEach(function (x) { cols.push({ label: Number(x.m.slice(5)) + '월', group: y + '년', idx: [x.i], kind: x.past ? 'past' : 'plan', m: x.m, sub: bmvCurSub(x.m) }); });
+        // 실적을 펼치면 지난 달 묶음 머리를 「확정 실적 · 2026년」으로 — 그 머리에 [◂ 합계로 접기]
+        list.forEach(function (x) { cols.push({ label: Number(x.m.slice(5)) + '월', group: (x.past ? '확정 실적 · ' : '') + y + '년', idx: [x.i], kind: x.past ? 'past' : 'plan', m: x.m, sub: bmvCurSub(x.m) }); });
       }
       // 연도 합계(그 해의 보이는 달 전부 — 접힌 실적 포함)
       if (years.length > 1 || bmvMode !== 'month') {
@@ -451,7 +452,12 @@ function bmvHead(cols, fixed) {
   const hasGroups = groups.some(function (g) { return g.g; });
   const fx = function (rs) { return fixed.map(function (f) { return `<th class="${f[1]}"${rs ? ' rowspan="2"' : ''}>${f[0]}</th>`; }).join(''); };
   const head1 = hasGroups ? `<tr class="bmv-yr">${fx(true)}
-      ${groups.map(function (g) { return `<th colspan="${g.n}" class="${g.g === '확정 실적' ? 'act' : ''}">${escHtml(g.g)}</th>`; }).join('')}</tr>` : '';
+      ${groups.map(function (g) {
+        const act = g.g.indexOf('확정 실적') === 0;
+        // 실적 펼치기 · 접기를 도구줄만이 아니라 접힌 칸 바로 위 머리에도 — 숨은 달이 어디 있는지 그 자리에서 보이게
+        const tg = act && typeof bmvActOpen !== 'undefined'
+          ? ` <button type="button" class="bmv-acttg" onclick="bmvSet('act')" title="${bmvActOpen ? '지난 달 실적을 합계 한 칸으로 접습니다' : '지난 달 실적을 달마다 펼쳐 봅니다'}">${bmvActOpen ? '◂ 합계로 접기' : '▸ 월별로 펼치기'}</button>` : '';
+        return `<th colspan="${g.n}" class="${act ? 'act' : ''}">${escHtml(g.g)}${tg}</th>`; }).join('')}</tr>` : '';
   const head2 = `<tr>${hasGroups ? '' : fx(false)}
       ${cols.map(function (c) { return `<th class="${c.kind}">${escHtml(c.label)}${c.sub ? `<i>${escHtml(c.sub)}</i>` : ''}</th>`; }).join('')}</tr>`;
   return head1 + head2;
@@ -588,21 +594,27 @@ function bmvInjectStyle() {
   .bmv-scroll { overflow:auto; max-height:min(62vh, 560px); border:1px solid #e2e8f0; border-radius:12px; }
   .bmv-table { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; font-size:12.5px; }
   .bmv-table th, .bmv-table td { padding:7px 10px; border-bottom:1px solid #eef2f7; white-space:nowrap; background:#fff; }
-  .bmv-table thead th { position:sticky; top:0; z-index:2; background:#f8fafc; color:#475569; font-weight:800; font-size:11.5px; text-align:center; border-bottom:1px solid #e2e8f0; }
-  .bmv-table thead tr.bmv-yr th { top:0; }
-  .bmv-table thead tr.bmv-yr + tr th { top:31px; }
-  .bmv-table thead th i { display:block; font-style:normal; font-weight:700; font-size:10px; color:#94a3b8; margin-top:1px; }
+  /* 글자 크기: 전역 main.css 의 tbody td 17px 가 덮고 있어 숫자가 너무 컸음 → 본문 14px · 머리 12.5px 로 고정 */
+  .bmv-table tbody td { font-size:14px; font-weight:500; line-height:1.45; }
+  .bmv-table thead th { position:sticky; top:0; z-index:2; background:#f8fafc; color:#475569; font-weight:700; font-size:12.5px; text-align:center; border-bottom:1px solid #e2e8f0; }
+  .bmv-table thead tr.bmv-yr th { top:0; height:36px; box-sizing:border-box; padding-top:4px; padding-bottom:4px; }
+  .bmv-table thead tr.bmv-yr + tr th { top:36px; }
+  .bmv-table thead th i { display:block; font-style:normal; font-weight:600; font-size:11px; color:#94a3b8; margin-top:1px; }
+  .bmv-acttg { margin-left:8px; border:1px solid #94a3b8; background:#fff; color:#1f2937; border-radius:6px; padding:3px 9px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; vertical-align:middle; }
+  .bmv-acttg:hover { background:#f1f5f9; border-color:#64748b; }
+  .bmv-acttg:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
   .bmv-table td.num { text-align:right; font-variant-numeric:tabular-nums; }
   .bmv-fix { position:sticky; z-index:1; }
   .bmv-table thead .bmv-fix { z-index:3; }
-  .bmv-c0 { left:0; min-width:120px; text-align:left !important; font-weight:800; color:#1c2432; }
+  .bmv-c0 { left:0; min-width:120px; text-align:left !important; font-weight:700; color:#1c2432; }
+  .bmv-table tbody td.bmv-c0 { font-size:14px; font-weight:700; }
   .bmv-c1 { left:120px; min-width:96px; } .bmv-c2 { left:216px; min-width:96px; } .bmv-c3 { left:312px; min-width:96px; box-shadow:inset -1px 0 0 #e2e8f0; }
-  .bmv-table td.bmv-c1 { font-weight:800; color:#0b1220; }
+  .bmv-table td.bmv-c1 { font-weight:700; color:#0b1220; }
   .bmv-table th.act, .bmv-table td.act, .bmv-table th.past, .bmv-table td.past { background:#f6f7f9; color:#64748b; }
   .bmv-table thead th.act, .bmv-table thead th.past { background:#eef1f5; }
-  .bmv-table th.sum, .bmv-table td.sum { background:#f2f7ff; font-weight:800; color:#1d4ed8; }
+  .bmv-table th.sum, .bmv-table td.sum { background:#f2f7ff; font-weight:700; color:#1d4ed8; }
   .bmv-table thead th.sum { background:#e6f0ff; }
-  .bmv-table tr.bmv-total td { background:#f8fafc; font-weight:900; color:#0b1220; border-top:1px solid #cbd5e1; }
+  .bmv-table tr.bmv-total td { background:#f8fafc; font-weight:800; color:#0b1220; border-top:1px solid #cbd5e1; }
   .bmv-table tr.bmv-total td.sum { background:#e6f0ff; color:#1d4ed8; }
   .bmv-table tbody tr:hover td { background:#fbfdff; }
   .bmv-table .actual-month-link { border:0; background:none; padding:0; font:inherit; color:inherit; text-decoration:underline dotted; cursor:pointer; }
