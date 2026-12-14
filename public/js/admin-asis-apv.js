@@ -11,6 +11,8 @@
 // [2026.12.07] UX 점검 — 결재자 순서 표 칸 너비를 줄여 1280px 에도 들어가게 · 연회색 글자 진하게(대비 4.5:1 이상) · 미리보기에서 빠지는 결재자도 읽히게('빠짐' 글자 + 점선) ·
 //   결재라인 탭을 닫거나 브라우저를 닫을 때 확인(다른 메뉴로 옮겨 가는 건 고친 내용이 남아 있어 묻지 않음) ·
 //   결재선 생성 팝업 칸 이름 옆 설명 뺌 · 결재자 지정 팝업 사번 13px · 전결기준 설명 줄임
+// [2026.12.14] 서비스 선택 없앰 — 이번 시스템은 수주관리 한 서비스뿐(현업 질문). 다른 관리자 화면(공통코드 · 배치)과 같이 서비스 통일:
+//   왼쪽 '전체 서비스' 드롭다운 · 목록 아랫줄 서비스 이름 · 제목 '서비스 >' · 결재선 생성 팝업 서비스 칸 뺌. 결재선 코드는 전체에서 겹치면 안 됨(전과 같음)
 // 목업에서 바꾼 것: 결재자유형 '사용자그룹' 제외(2차에서 사용자 그룹 안 씀) · 줄 끌기 대신 ▲▼ · 정보변경/삭제하기는 제목 줄 [정보 수정] · 팝업 안 [삭제]
 
 // ── 목업 데이터 ──
@@ -64,14 +66,13 @@ function aavToast(m) { if (typeof admToast === 'function') admToast(m); }
 //   · 줄 끝 [삭제](골라서 위 버튼 → 줄마다) · 기본 결재자 줄은 드롭다운 대신 글자 + [기본] · 칸 순서(자주 보는 칸 앞으로)
 //   · 제목 줄에 결재선 코드 · 관련 업무 + [정보 수정](삭제는 팝업 안) · 결재선 코드 중복 검사 · 이모지 · 작은 ▲▼ · 알약 토글 정리
 //   · AS-IS 맞춤: '기안자의 조직'이어도 결재자를 전체 구성원에서 지정 가능 · 결재자 이름 필수
-var aavSvc = '';          // 왼쪽 서비스 선택('' = 전체)
 var aavSelId = null;      // 고른 결재선
 var aavWork = null;       // 고른 결재선의 작업본 — [저장] 전 변경은 여기에만
 var aavRegName = '기본';  // 미리보기에 쓰는 전결기준
 var aavDirty = false;
 var aavErrRow = null;     // 저장 검사에서 걸린 결재자 줄
 
-function aavLines() { return AAV.lines.filter(function (l) { return !aavSvc || l.svc === aavSvc; }); }
+function aavLines() { return AAV.lines; }
 function aavBase() {
   var ls = aavLines();
   var b = ls.find(function (l) { return l.id === aavSelId; });
@@ -111,18 +112,17 @@ var AAV_SEL_IC = 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000
 function aavHtml() {
   var l = aavCur();
   var list = aavLines();
-  var left = '<div class="aas-side aav-side"><div class="aav-svc"><select class="adm-search aav-select" onchange="aavAskSvc(this.selectedIndex - 1)"><option value="">전체 서비스</option>'
-    + AAV_SVC.map(function (s) { return '<option' + (aavSvc === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>'
+  var left = '<div class="aas-side aav-side">'
     + (list.length ? list.map(function (x) {
       return '<div class="aav-li' + (l && x.id === l.id ? ' on' : '') + '" onclick="aavAskPick(' + x.id + ')"><div class="aav-li-t">' + aavE(x.title) + (l && x.id === l.id && aavDirty ? ' <span class="aav-dot" title="저장 안 한 변경">●</span>' : '') + '</div>'
-        + '<div class="aav-li-s">' + aavE(x.svc) + ' · ' + aavE(x.activity) + '</div></div>';
+        + '<div class="aav-li-s">' + aavE(x.activity) + '</div></div>';
     }).join('') : '<div class="aav-empty0">결재선이 존재하지 않습니다.</div>')
     + '<div class="aas-side-btns"><button class="adm-btn pri" style="flex:1" onclick="aavLineForm(null)">＋ 결재선 생성</button></div></div>';
 
   if (!l) return '<div class="aav-wrap"><div class="aas-split">' + left + '<div class="aas-main aar-empty">왼쪽에서 결재선을 고르거나 [＋ 결재선 생성]으로 만드세요.</div></div>' + aavNote() + '</div>';
 
   // 제목 줄: 결재선 정보 + [정보 수정] · 저장(한 곳)
-  var head = '<div class="aav-head"><div class="aav-head-l"><div class="aav-title-row"><b class="aav-title">' + aavE(l.svc) + ' &gt; ' + aavE(l.title) + '</b>'
+  var head = '<div class="aav-head"><div class="aav-head-l"><div class="aav-title-row"><b class="aav-title">' + aavE(l.title) + '</b>'
     + '<button class="adm-btn sm" onclick="aavLineForm(' + l.id + ')">정보 수정</button></div>'
     + '<div class="aav-meta"><span><em>결재선 코드</em><code>' + aavE(l.name) + '</code></span><span><em>관련 업무</em>' + aavE(l.activity) + '</span></div></div>'
     + '<span class="aas-sp"></span>'
@@ -196,8 +196,7 @@ function aavNote() {
     + '※ 결재자 순서 · 전결기준을 고친 뒤에는 위 [저장]을 눌러야 확정됩니다. AS-IS 의 결재자 유형 \'사용자그룹\'은 쓰지 않아 뺐습니다.</div>';
 }
 
-// ── 왼쪽: 서비스 · 결재선 (저장 안 한 변경이 있으면 넘어가기 전에 확인) ──
-function aavAskSvc(idx) { aavGuard('svc', idx); }
+// ── 왼쪽: 결재선 (저장 안 한 변경이 있으면 넘어가기 전에 확인) ──
 function aavAskPick(id) { if (aavWork && aavWork.id === id) return; aavGuard('pick', id); }
 function aavGuard(kind, v) {
   if (!aavDirty) { aavGo(kind, v); return; }
@@ -207,15 +206,14 @@ function aavGuard(kind, v) {
     + '<button class="adm-btn" onclick="aavGoNow(\'' + kind + '\',' + v + ',false)">저장 안 하고 이동</button>'
     + '<button class="adm-btn pri" onclick="aavGoNow(\'' + kind + '\',' + v + ',true)">저장하고 이동</button></div></div>');
 }
-function aavCancelGo() { admCloseModal(); asiteRender(); }   // 서비스 드롭다운을 원래 값으로 되돌림
+function aavCancelGo() { admCloseModal(); asiteRender(); }
 function aavGoNow(kind, v, save) {
   admCloseModal();
   if (save && !aavSave()) return;
   aavGo(kind, v);
 }
 function aavGo(kind, v) {
-  if (kind === 'svc') { aavSvc = v < 0 ? '' : AAV_SVC[v]; aavSelId = null; }
-  else aavSelId = v;
+  aavSelId = v;
   aavWork = null; aavDirty = false; aavErrRow = null; aavRegName = '기본';
   asiteRender();
 }
@@ -224,12 +222,10 @@ function aavRevert() { aavWork = null; aavDirty = false; aavErrRow = null; asite
 // 결재선 생성/수정 팝업 — 결재선 코드(AS-IS: 결재선 명) · 표시 제목 · 관련 업무. 삭제는 수정 팝업 안
 function aavLineForm(id) {
   var l = id != null ? AAV.lines.find(function (x) { return x.id === id; }) : null;
-  // [2026.12.01 남주] AS-IS 는 왼쪽 위 서비스를 먼저 골라야 생성됨('서비스 선택 후 생성해 주세요.') — 알기 어려워 팝업 안에서 서비스를 고르게 바꿈(지금 고른 서비스가 기본값)
-  var r = l || { svc: aavSvc || '', name: '', title: '', activity: '' };
-  var svcField = l ? '<input readonly value="' + aavE(r.svc) + '">'
-    : '<select id="aav-f-svc" onchange="aavFClr()"><option value="">서비스를 선택 하세요.</option>' + AAV_SVC.map(function (s) { return '<option' + (r.svc === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>';
+  // [2026.12.14] 서비스 칸 뺌(서비스 통일). AS-IS 는 왼쪽 위 서비스를 먼저 골라야 생성됨('서비스 선택 후 생성해 주세요.')
+  var r = l || { name: '', title: '', activity: '' };
   admModal('<div class="adm-modal aav-modal"><div class="adm-modal-head"><b>결재선 ' + (l ? '정보 수정' : '생성') + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="adm-form aav-form"><div class="adm-field full"><label>서비스' + (l ? '' : '<span class="req">*</span>') + '</label>' + svcField + '</div>'
+    + '<div class="adm-form aav-form">'
     + '<div class="adm-field full"><label>결재선 코드<span class="req">*</span></label><input id="aav-f-name" value="' + aavE(r.name) + '" placeholder="예: BUDGET_EXEC" oninput="aavFClr()">'
     + (l ? '<div class="aav-warn">바꾸면 이 결재선을 쓰는 업무 화면과 연결이 끊길 수 있습니다.</div>' : '') + '</div>'
     + '<div class="adm-field full"><label>표시 제목<span class="req">*</span></label><input id="aav-f-title" value="' + aavE(r.title) + '" placeholder="예: 실행예산 결재" oninput="aavFClr()"></div>'
@@ -251,11 +247,10 @@ function aavFErr(id, msg) {
 }
 function aavLineSave(id) {
   var g = function (k) { var el = document.getElementById(k); return el ? String(el.value).trim() : ''; };
-  var name = g('aav-f-name'), title = g('aav-f-title'), act = g('aav-f-act'), svc = g('aav-f-svc');
-  if (id == null && !svc) return aavFErr('aav-f-svc', '서비스를 선택해 주세요.');
+  var name = g('aav-f-name'), title = g('aav-f-title'), act = g('aav-f-act');
   if (!name) return aavFErr('aav-f-name', '결재선 코드를 입력해 주세요.');
   var dup = AAV.lines.find(function (x) { return x.id !== id && String(x.name).toLowerCase() === name.toLowerCase(); });
-  if (dup) return aavFErr('aav-f-name', '이미 쓰고 있는 결재선 코드입니다 (' + dup.svc + ' > ' + dup.title + ').');
+  if (dup) return aavFErr('aav-f-name', '이미 쓰고 있는 결재선 코드입니다 (' + dup.title + ').');
   if (!title) return aavFErr('aav-f-title', '표시 제목을 입력해 주세요.');
   if (!act) return aavFErr('aav-f-act', '관련 업무를 선택해 주세요.');
   if (id != null) {
@@ -264,8 +259,7 @@ function aavLineSave(id) {
   } else {
     if (aavDirty) { aavToast('지금 결재선에 저장하지 않은 변경이 있습니다. 먼저 저장하거나 되돌려 주세요.'); return; }
     var nid = AAV.lines.reduce(function (m, x) { return Math.max(m, x.id); }, 0) + 1;
-    AAV.lines.push({ id: nid, svc: svc, name: name, title: title, activity: act, steps: aavDefaultSteps(), regs: aavDefaultRegs() });
-    if (aavSvc && aavSvc !== svc) aavSvc = svc;   // 다른 서비스로 만들면 목록도 그 서비스로 바꿔 새 결재선이 보이게
+    AAV.lines.push({ id: nid, name: name, title: title, activity: act, steps: aavDefaultSteps(), regs: aavDefaultRegs() });
     aavSelId = nid; aavWork = null; aavRegName = '기본';
   }
   aavPersist(); admCloseModal(); asiteRender(); aavToast('저장했습니다.');
