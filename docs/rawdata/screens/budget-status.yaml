@@ -69,6 +69,7 @@ elements:
   - id: row-project-open
     label: 프로젝트 목록 행/카드 클릭
     type: row(clickable)
+    crud: R
     area: 프로젝트 목록
     event: onclick
     front:
@@ -84,6 +85,7 @@ elements:
   - id: filter-search
     label: 목록 필터 (검색어/유형/상태/고객/수행조직/PM)
     type: input+select
+    crud: R
     area: 목록 필터 바
     event: "oninput / onchange / 검색 버튼"
     front:
@@ -160,6 +162,7 @@ elements:
   - id: cell-labor-plan
     label: 인건비 계획월 금액
     type: button(cell)
+    crud: R
     area: 전체 현황 그리드
     event: onclick
     front:
@@ -265,6 +268,20 @@ elements:
       state_writes: [bmvActOpen]
     backend: null
     result: "실적 열 접힘 / 펼침"
+  - id: btn-summary-actual-fold-head
+    label: "▸ 월별로 펼치기 / ◂ 합계로 접기 (표 머리)"
+    type: button
+    crud: N
+    area: "전체 현황 그리드 표 머리 — 확정 실적 묶음 칸"
+    event: onclick
+    front:
+      handler: "bmvSet('act')"
+      file: "budget-status-view.js:bsvSummary → budget-monthly-view.js:bmvHead · bmvSet"
+      logic: "[2026.12.14] 도구줄 [실적 펼치기]를 잘 못 찾아서, 접힌 실적 칸 바로 위 머리(「확정 실적」 · 펼치면 「확정 실적 · 2026년」)에도 같은 버튼을 둠(엑셀 그룹 펼치기처럼 숨은 달이 있는 그 자리에서). 도구줄 버튼과 같은 상태(bmvActOpen)를 바꿈"
+      validation: null
+      state_writes: [bmvActOpen]
+    backend: null
+    result: "실적 열 접힘 / 펼침"
   - id: btn-summary-excel
     label: "⬇ 엑셀 다운로드"
     type: button
@@ -307,6 +324,7 @@ elements:
   - id: btn-back-list
     label: "← 목록으로"
     type: button
+    crud: N
     area: 상세 상단
     event: onclick
     front: { handler: "budgetScreenView='list'; renderBudgetPage()", file: budget-status-3.js }
