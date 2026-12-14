@@ -1,0 +1,162 @@
+# rawdata: 관리자 > 결재라인 관리 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.12.01 남주] UI/UX 개선 — 저장 한 곳 + 넘어갈 때 확인 · 용어 정리 · 줄 끝 [삭제] · 기본 결재자는 글자 · 제목 줄 정리 · 결재선 코드 중복 검사 · AS-IS 맞춤(기안자의 조직도 결재자 지정 · 결재자 이름 필수)
+# [2026.11.30 남주] AS-IS 결재선 관리(ApprovalLineManagement.vue) 구조로 바꿈 — 수진 admin-approval.js(업무구분 탭 + 적용 조건 · 결재선 글자 입력)는 고치지 않고 'apvline' 키를 덮음
+# [2026.12.01 남주] 화면 말 정리 — '역할' → '권한 그룹'(권한 관리 탭 이름 변경과 맞춤). 데이터 · 코드 이름은 그대로
+# [2026.12.01 남주] 고르기 팝업을 AS-IS 대로 — 유형 상세: 조직 검색(조직명 검색 + 트리) · 권한 그룹 트리 / 결재자 지정: 조직 구성원 · 그룹 사용자 · 구성원 검색(이름/사번 + 조직 트리 + 상세). 두 번 누르면 바로 선택, [지정 해제]
+
+# [2026.12.07 남주] UX 점검 — 결재자 순서 표 칸 너비 줄임(1280px 에서 기본 결재선은 다 들어감, 결재자를 추가한 결재선은 약 80px 옆으로 밀어 봄 — 삭제 칸은 오른쪽 고정) ·
+#   연회색 글자 진하게 · 미리보기 빠지는 결재자를 흐리게 하지 않고 점선 + '빠짐' 글자 ·
+#   결재라인 탭 닫기 · 모든 탭 닫기 · 브라우저 닫기 / 새로고침 때 확인(다른 메뉴 · 탭으로 옮겨 가는 건 고친 내용이 남아 있어 묻지 않음) ·
+#   결재선 생성 팝업 칸 이름 옆 설명 뺌 · 결재자 지정 팝업 사번 13px · 전결기준 설명 줄임 · 칸 제목 '담당조직'은 두 줄('담당 / 조직')
+# [2026.12.14 남주] 서비스 선택 없앰 — 이번 시스템은 수주관리 한 서비스뿐(현업 질문). 다른 관리자 화면(공통코드 · 배치)과 같이 서비스 통일: 왼쪽 서비스 드롭다운 · 목록 · 제목의 서비스 이름 · 생성 팝업 서비스 칸 뺌
+screen:
+  id: s-admin-apvline
+  name: 결재라인 관리
+  menu_path: "관리자 > 결재라인 관리"
+  route: "/admin.html#apvline"
+  entry: "adminGo('apvline') → admSectionBody → aavHtml"
+  data_source: "관리자 직접 설정 (AS-IS 결재선 관리)"
+  asis_source: "base-front src/views/shared/approvalLine/ApprovalLineManagement.vue · components/biz/classes/Approval.ts(getDefaultApprovalLine · getDefaultArbitraryDecisionRegulation)"
+  source_files:
+    - public/js/admin-asis-apv.js     # 렌더 · 핸들러 · 목업 데이터(AAV_DEF) · 전용 CSS(.aav-*) — admin-approval.js 의 'apvline' 화면을 덮음
+    - public/js/admin-approval.js     # 수진 — 메뉴 등록(ADMIN_SECTIONS 'apvline'), 수정하지 않음
+    - public/js/admin-asis-role.js    # 결재자유형 '권한 그룹' 선택지(AAR.roles) · 그룹별 사용자(AAR.roleUsers)
+    - public/js/admin-asis.js         # 결재자 지정 구성원(AAS.member) · 조직(AAS.memberOrg)
+  purpose: >
+    업무(관련 업무)마다 결재선을 만들고, 누가 어떤 순서로 결재하는지(결재선 정의)와 어디서 결재가 끝나는지(전결기준)를 관리한다.
+  asis_diff: >
+    AS-IS 구조(왼쪽 결재선 목록 / 오른쪽 미리보기 · 결재선 정의 · 전결기준) 그대로. AS-IS 의 왼쪽 위 서비스 선택은 뺌(2026.12.14 — 서비스가 수주관리 하나뿐, 다른 관리자 화면과 같이 서비스 통일).
+    결재자유형 '사용자그룹'은 뺌(2차에서 사용자 그룹 안 씀). 줄 끌어 순서 바꾸기는 ▲▼ 버튼으로. 목록 줄의 ⋮ 메뉴(정보변경 · 삭제하기)는 제목 줄 [정보 수정] · 수정 팝업 안 [삭제]로. 저장 버튼은 두 표 공통 하나(제목 줄).
+    미리보기는 목업이 그림(고른 전결기준에서 생략되는 결재자는 점선 + '빠짐', 최종 승인자 빨간 테두리) — AS-IS 는 BizBaseApproval 컴포넌트.
+  before_mockup: "예전 목업(수진): 업무구분 탭(실행예산 · 사내 · W/G) + 적용 조건(글자) · 결재선(글자 'A → B') 한 줄씩. 그 예시를 결재선 3개 + 전결기준 줄로 옮김"
+
+elements:
+  - { id: list-apv-line, label: "결재선 목록 (표시 제목 · 관련 업무)", type: list, crud: R, area: 왼쪽, event: onclick,
+      front: { handler: "aavAskPick(id) → aavGuard → aavGo('pick',id)", file: "admin-asis-apv.js:aavAskPick", logic: "고른 결재선을 오른쪽에. 저장 안 한 변경이 있으면 먼저 확인창. 저장 안 한 결재선에는 주황 점. 없으면 '결재선이 존재하지 않습니다.'" }, backend: null, result: 오른쪽 내용 }
+  - { id: btn-apv-guard-cancel, label: "취소 (저장하지 않은 변경 확인창)", type: button, crud: N, area: 확인창, event: onclick,
+      front: { handler: "aavCancelGo()", file: "admin-asis-apv.js:aavCancelGo", logic: "넘어가지 않고 그대로" }, backend: null, result: 확인창 닫힘 }
+  - { id: btn-apv-guard-discard, label: "저장 안 하고 이동 (확인창)", type: button, crud: N, area: 확인창, event: onclick,
+      front: { handler: "aavGoNow(종류,값,false)", file: "admin-asis-apv.js:aavGoNow", logic: "작업본(aavWork)을 버리고 이동" }, backend: null, result: 이동 }
+  - { id: btn-apv-guard-save, label: "저장하고 이동 (확인창)", type: button, crud: U, area: 확인창, event: onclick,
+      front: { handler: "aavGoNow(종류,값,true)", file: "admin-asis-apv.js:aavGoNow", logic: "aavSave() 가 통과하면 이동, 검사에 걸리면 머묾" }, backend: null, result: 저장 후 이동 }
+  - { id: btn-apv-line-add, label: "＋ 결재선 생성", type: button, crud: N, area: 왼쪽 아래, event: onclick,
+      front: { handler: "aavLineForm(null)", file: "admin-asis-apv.js:aavLineForm", logic: "생성 팝업 열기. AS-IS 는 왼쪽 위 서비스를 먼저 골라야만 생성('서비스 선택 후 생성해 주세요.') — 서비스 선택을 없애 바로 생성(2026.12.14)" }, backend: null, result: 생성 팝업 }
+  - { id: txt-apv-line-info, label: "제목 줄 (표시 제목 · 결재선 코드 · 관련 업무)", type: text, crud: R, area: 오른쪽 위, event: none,
+      front: { handler: "aavHtml", file: "admin-asis-apv.js:aavHtml", logic: "업무 화면이 결재선을 찾는 결재선 코드(AS-IS: 결재선 명)를 함께 보여 줌" }, backend: null, result: 결재선 정보 }
+  - { id: btn-apv-line-edit, label: "정보 수정", type: button, crud: N, area: 제목 줄, event: onclick,
+      front: { handler: "aavLineForm(id)", file: "admin-asis-apv.js:aavLineForm", logic: "결재선 정보 수정 팝업 열기(AS-IS 목록 ⋮ 메뉴 '정보변경')" }, backend: null, result: 수정 팝업 }
+  - { id: btn-apv-line-save, label: "저장 (결재선 생성/수정 팝업 — 결재선 코드* · 표시 제목* · 관련 업무*)", type: button, crud: U, area: 결재선 팝업, event: onclick,
+      front: { handler: "aavLineSave(id|null)", file: "admin-asis-apv.js:aavLineSave", logic: "틀린 칸 아래 빨간 글씨로 검사: 필수 칸 · 결재선 코드 중복 불가(전체 결재선에서, '이미 쓰고 있는 결재선 코드입니다 (표시 제목).'). 수정 팝업은 '바꾸면 이 결재선을 쓰는 업무 화면과 연결이 끊길 수 있습니다' 안내. 새 결재선은 기본 결재자(기안 → 팀리더 → 본부장 → 부문장 → 총괄 → 대표이사)와 '기본' 전결기준으로 생성(aavDefaultSteps · aavDefaultRegs) — '저장했습니다.'" }, backend: null, result: 목록 갱신 }
+  - { id: btn-apv-line-del, label: "삭제 (결재선 수정 팝업 안)", type: button, crud: D, area: 결재선 팝업 왼쪽 아래, event: onclick,
+      front: { handler: "aavAskDelLine(id) → aavDelLine(id)", file: "admin-asis-apv.js:aavDelLine", logic: "'삭제 하시겠습니까?' 확인(결재선 코드 · 되돌릴 수 없음 안내) 후 삭제 — '삭제했습니다.' (AS-IS 목록 ⋮ 메뉴 '삭제하기')" }, backend: null, result: 목록 갱신 }
+  - { id: btn-apv-save, label: "저장 (제목 줄 — 결재자 순서 · 전결기준 함께)", type: button, crud: U, area: 제목 줄 오른쪽, event: onclick,
+      front: { handler: "aavSave()", file: "admin-asis-apv.js:aavSave", logic: "저장 버튼은 이것 하나. 변경이 없으면 흐리게 막힘. 검사: 유형 상세 필수 · 결재자 이름 필수(AS-IS approverTitle Required — 걸린 줄을 빨갛게) · 전결기준 구분 빈칸 · 중복 '전결기준 구분은 중복될 수 없습니다.' 통과하면 작업본을 원본에 반영해 localStorage(budgetai.admin.asisapv.v1) — '저장했습니다.'" }, backend: null, result: 저장 }
+  - { id: btn-apv-revert, label: "되돌리기", type: button, crud: N, area: 제목 줄 오른쪽, event: onclick,
+      front: { handler: "aavRevert()", file: "admin-asis-apv.js:aavRevert", logic: "저장 안 한 변경이 있을 때만. 작업본을 버리고 마지막 저장 상태로" }, backend: null, result: "저장 전 상태로" }
+  - { id: btn-apv-close-save, label: "저장하고 닫기 (탭 닫기 확인창)", type: button, crud: U, area: "확인창 — 저장 안 한 변경이 있는데 결재라인 탭 · 모든 탭을 닫을 때", event: onclick,
+      front: { handler: "aavCloseNow(how, id, true)", file: "admin-asis-apv.js:aavCloseNow", logic: "저장(aavSave) 뒤 탭을 닫음. 저장 검사에 걸리면 닫지 않음. admin.js 의 adminCloseTab · adminClearTabs 를 데코레이터로 감싸 물음. 브라우저 탭 닫기 · 새로고침은 브라우저 기본 확인창(beforeunload)" }, backend: null, result: "저장 + 탭 닫힘" }
+  - { id: btn-apv-close-discard, label: "저장 안 하고 닫기 (탭 닫기 확인창)", type: button, crud: N, area: "확인창", event: onclick,
+      front: { handler: "aavCloseNow(how, id, false)", file: "admin-asis-apv.js:aavCloseNow", logic: "작업본을 버리고(aavDiscard) 탭을 닫음" }, backend: null, result: "탭 닫힘" }
+  - { id: btn-apv-close-cancel, label: "취소 (탭 닫기 확인창)", type: button, crud: N, area: "확인창", event: onclick,
+      front: { handler: "admCloseModal()", file: "admin-asis-apv.js:aavAskClose", logic: "닫지 않고 그대로" }, backend: null, result: "확인창 닫힘" }
+  - { id: txt-apv-dirty, label: "저장 안 한 변경 있음 / 변경 없음", type: text, crud: N, area: 제목 줄 오른쪽, event: none,
+      front: { handler: "aavHtml · aavDirtyDom", file: "admin-asis-apv.js:aavDirtyDom", logic: "고치는 즉시 표시. 글자 입력칸은 다시 그리지 않고 표시만 바꿈(입력 직후 [저장] 클릭이 사라지지 않게)" }, backend: null, result: 상태 표시 }
+  - { id: sel-apv-reg-name, label: "전결기준 (미리보기용 선택)", type: select, crud: R, area: 미리보기 상자 오른쪽 위, event: onchange,
+      front: { handler: "aavSetRegName(값)", file: "admin-asis-apv.js:aavSetRegName", logic: "미리보기를 그 전결기준으로 다시 그림(aavPreview)" }, backend: null, result: 미리보기 }
+  - { id: view-apv-preview, label: "결재선 미리보기", type: view, crud: R, area: 오른쪽 위, event: none,
+      front: { handler: "aavPreview", file: "admin-asis-apv.js:aavPreview", logic: "결재자를 순서대로(병렬은 ∥). 고친 내용이 바로 반영(AS-IS 는 저장 후 반영). 규칙(AS-IS 화면 시험으로 확인): 켠 전결권자만 결재(중간을 비우면 그 사람도 빠짐), 그중 가장 높은 사람이 '승인'(최종) · 아무것도 안 켜면 전결권자 없음 · 추가한 결재자는 늘 포함 · 기안전결은 기안만. 빠지는 결재자는 회색 점선, 최종 승인자는 빨간 테두리 + '승인'" }, backend: null, result: 미리보기 }
+  - { id: grid-apv-steps, label: "결재자 순서 (순서 · 구분 · 결재자 이름 · 별칭 · 결재자 · 결재자 유형 · 유형 상세 · 병렬 · 담당조직 · 필수 · 삭제) — AS-IS: 결재선 정의", type: grid, crud: R, area: 오른쪽 가운데, event: none,
+      front: { handler: "aavHtml", file: "admin-asis-apv.js:aavHtml", logic: "기본 결재자(기안 · 전결권자) 줄은 드롭다운 대신 글자 + [기본] 표시, 결재자 · 별칭 · 유형 상세(전결권자의 조직) · 필수만 고침. 칸 이름에 ? 설명. [삭제] 칸은 옆으로 넘겨도 오른쪽에 고정" }, backend: null, result: 결재자 표 }
+  - { id: btn-apv-step-move, label: "위로 / 아래로 (순서 바꾸기)", type: button, crud: U, area: 결재자 순서 순서 칸, event: onclick,
+      front: { handler: "aavMove(i, ±1)", file: "admin-asis-apv.js:aavMove", logic: "추가한 결재자끼리만 위아래로(기본 결재자는 고정). AS-IS 는 줄 끌기" }, backend: null, result: 순서 갱신 }
+  - { id: sel-apv-step-type, label: "구분 (기안 · 협조 · 검토 · 참조 · 승인 · 회람)", type: select, crud: U, area: 결재자 순서, event: onchange,
+      front: { handler: "aavSet(i,'type',값)", file: "admin-asis-apv.js:aavSet", logic: "결재 단계 종류. 기본 결재자는 글자로만" }, backend: null, result: 값 갱신 }
+  - { id: inp-apv-step-title, label: "결재자 이름 (개인 줄만 입력, 필수) — AS-IS: 결재선명", type: input, crud: U, area: 결재자 순서, event: oninput,
+      front: { handler: "aavSetQuiet(i,'title',값)", file: "admin-asis-apv.js:aavSetQuiet", logic: "개인이 아니면 유형 상세 이름을 따름. 비우면 저장 안 됨" }, backend: null, result: 값 갱신 }
+  - { id: inp-apv-step-alias, label: "별칭 (전결권자 줄만, 결재자 이름 옆) — AS-IS: 결재선명별칭", type: input, crud: U, area: 결재자 순서, event: oninput,
+      front: { handler: "aavSetQuiet(i,'alias',값)", file: "admin-asis-apv.js:aavSetQuiet", logic: "팀리더 · 본부장 같은 기본 결재자를 화면에 다른 이름으로 보여 줄 때" }, backend: null, result: 값 갱신 }
+  - { id: btn-apv-step-approver, label: "결재자 (결재자 지정)", type: button, crud: N, area: 결재자 순서, event: onclick,
+      front: { handler: "aavPickApprover(i) → aavPickApproverSave(i,값)", file: "admin-asis-apv.js:aavPickApprover", logic: "AS-IS onIconClick 과 같은 팝업 — 조직 유형 + 특정 조직: 그 조직 구성원 팝업(직책자면 팀원 제외, BizBaseMemberSearchByOranizationPopup) / 권한 그룹: 그 그룹 사용자 팝업(BizBaseUserSearchByRolePopup) / 개인 · '기안자의 조직' · 조직 미선택: 구성원 검색 팝업(BizBaseMemberSearchPopup). 비우면 '기안 때 정해짐'" }, backend: null, result: 결재자 지정 팝업 }
+  - { id: sel-apv-step-atype, label: "결재자 유형 (개인 · 권한 그룹 · 조직_구성원 · 조직_직책자)", type: select, crud: U, area: 결재자 순서, event: onchange,
+      front: { handler: "aavSetType(i,값)", file: "admin-asis-apv.js:aavSetType", logic: "바꾸면 상세 · 결재자를 비움. 개인이면 상세 '개인', 조직이면 '기안자의 조직'으로 시작(AS-IS onApprovalGridChanged)" }, backend: null, result: 값 갱신 }
+  - { id: btn-apv-step-detail, label: "유형 상세 (권한 그룹 · 조직 고르기) — AS-IS: 결재자유형상세", type: button, crud: N, area: 결재자 순서, event: onclick,
+      front: { handler: "aavPickDetail(i) → aavPickDetailSave(i,값)", file: "admin-asis-apv.js:aavPickDetail", logic: "권한 그룹이면 권한 그룹 트리 팝업(AS-IS BizBaseRoleSearchPopup), 조직이면 조직 검색 팝업(조직명 검색 + 조직 트리, 맨 위 '기안자의 조직' — AS-IS BizBaseOrganizationSearchPopup). 결재자 이름이 비었으면 같은 이름으로 채움. 기본 결재자(전결권자)도 고를 수 있음 — AS-IS 관리 화면이 막지 않고, 결재 컴포넌트(base-front BizBaseApproval.vue:getApproverOrgId)가 이 조직(없으면 기안자 조직)과 그 상위 조직에서 직책자를 찾음" }, backend: null, result: 선택 팝업 }
+  - { id: pop-apv-org, label: "조직 검색 팝업 (조직명 검색 · 조직 트리 · 고른 조직)", type: modal, crud: R, area: "팝업", event: "onclick",
+      front: { handler: "aavPickDetail(i) — kind 'org'", file: "admin-asis-apv.js:aavPopRender", logic: "맨 위 '기안자의 조직'(기안하는 사람의 조직) + 본부 → 팀 트리. 조직명을 넣고 [검색]/Enter 하면 맞는 조직과 그 상위만" }, backend: null, result: "조직 선택" }
+  - { id: pop-apv-role, label: "권한 그룹 선택 팝업 (그룹명 · 그룹 코드 트리)", type: modal, crud: R, area: "팝업", event: "onclick",
+      front: { handler: "aavPickDetail(i) — kind 'role'", file: "admin-asis-apv.js:aavPopRender", logic: "사용 중인 권한 그룹만 트리로" }, backend: null, result: "권한 그룹 선택" }
+  - { id: pop-apv-orgmem, label: "결재자 지정 — 조직 구성원 팝업 (No · 이름 · 사번 · 직책)", type: modal, crud: R, area: "팝업", event: "onclick",
+      front: { handler: "aavPickApprover(i) — kind 'orgmem'", file: "admin-asis-apv.js:aavPopRender", logic: "유형 상세 조직의 구성원. 조직_직책자면 팀원 제외. 이름/사번 라디오 + 검색" }, backend: null, result: "결재자 선택" }
+  - { id: pop-apv-rolemem, label: "결재자 지정 — 권한 그룹 사용자 팝업 (No · 권한 그룹 · 사번 · 이름)", type: modal, crud: R, area: "팝업", event: "onclick",
+      front: { handler: "aavPickApprover(i) — kind 'rolemem'", file: "admin-asis-apv.js:aavPopRender", logic: "유형 상세 권한 그룹에 든 사용자. 이름/사번 라디오 + 검색" }, backend: null, result: "결재자 선택" }
+  - { id: pop-apv-mem, label: "결재자 지정 — 구성원 검색 팝업 (조회 이름/사번 · 왼쪽 조직 트리 · 고른 사람 상세 · No · 이름 · 사번 · 직위 · 직책 · 부서)", type: modal, crud: R, area: "팝업", event: "onclick",
+      front: { handler: "aavPickApprover(i) — kind 'mem'", file: "admin-asis-apv.js:aavPopRender", logic: "왼쪽 조직을 누르면 그 조직(하위 포함) 구성원, 검색어를 넣고 [검색]하면 이름/사번으로(비면 '검색어를 입력하세요.'). 고르면 위에 이름 · 직위 · 조직 · 이메일 · 연락처" }, backend: null, result: "결재자 선택" }
+  - { id: row-apv-pop-pick, label: "팝업 목록 줄 클릭 / 두 번 클릭", type: grid-row, crud: N, area: "팝업", event: "onclick · ondblclick",
+      front: { handler: "aavPopPick(n) · 두 번 → aavPopOk()", file: "admin-asis-apv.js:aavPopPick", logic: "한 번 누르면 고름(아래 칸에 고른 이름), 두 번 누르면 바로 선택" }, backend: null, result: "고른 항목" }
+  - { id: btn-apv-pop-search, label: "검색 (팝업)", type: button, crud: R, area: "팝업 위", event: "onclick",
+      front: { handler: "aavPopSearch()", file: "admin-asis-apv.js:aavPopSearch", logic: "검색어 적용(Enter 도 같음)" }, backend: null, result: "목록" }
+  - { id: btn-apv-pop-ok, label: "선택 (팝업)", type: button, crud: U, area: "팝업 아래", event: "onclick",
+      front: { handler: "aavPopOk()", file: "admin-asis-apv.js:aavPopOk", logic: "안 골랐으면 '선택된 항목이 없습니다.'. 유형 상세 · 결재자에 반영(저장 전 변경)" }, backend: null, result: "줄 갱신" }
+  - { id: btn-apv-pop-clear, label: "지정 해제 (결재자 팝업)", type: button, crud: U, area: "팝업 아래", event: "onclick",
+      front: { handler: "aavPopClear()", file: "admin-asis-apv.js:aavPopClear", logic: "결재자를 비움 → '기안 때 정해짐'" }, backend: null, result: "줄 갱신" }
+  - { id: btn-apv-pop-cancel, label: "취소 · ✕ (팝업)", type: button, crud: N, area: "팝업", event: "onclick",
+      front: { handler: "aavPopClose()", file: "admin-asis-apv.js:aavPopClose", logic: "고르지 않고 닫기" }, backend: null, result: "그대로" }
+  - { id: chk-apv-step-par, label: "병렬 (줄 체크)", type: checkbox, crud: U, area: 결재자 순서, event: onchange,
+      front: { handler: "aavSet(i,'par',값)", file: "admin-asis-apv.js:aavSet", logic: "바로 위 결재자와 동시에 결재. 기안 · 기본 결재자는 '-'" }, backend: null, result: 미리보기 갱신 }
+  - { id: chk-apv-step-org, label: "담당조직 (줄 체크)", type: checkbox, crud: U, area: 결재자 순서, event: onchange,
+      front: { handler: "aavSet(i,'org',값)", file: "admin-asis-apv.js:aavSet", logic: "결재자 유형이 '권한 그룹'일 때만 — 그 권한 그룹 사람 중 기안 조직을 담당하는 사람" }, backend: null, result: 값 갱신 }
+  - { id: chk-apv-step-req, label: "필수 (줄 체크)", type: checkbox, crud: U, area: 결재자 순서, event: onchange,
+      front: { handler: "aavSet(i,'req',값)", file: "admin-asis-apv.js:aavSet", logic: "기안자가 결재선 변경에서 지우거나 옮기거나 구분 · 유형을 바꿀 수 없는 결재자 — AS-IS isEssential(base-front BizBaseApproval.vue:deleteApprovalPlan '기안자, 승인자 및 필수 결재자는 삭제할 수 없습니다.' · setChangeGridRowOptions)" }, backend: null, result: 값 갱신 }
+  - { id: btn-apv-step-add, label: "＋ 결재자 추가 — AS-IS: 결재선 추가", type: button, crud: C, area: 결재자 순서 툴바, event: onclick,
+      front: { handler: "aavAddStep()", file: "admin-asis-apv.js:aavAddStep", logic: "기본 결재자(첫 전결권자) 앞에 새 줄(협조 · 개인)" }, backend: null, result: 줄 추가 }
+  - { id: btn-apv-step-del, label: "삭제 (결재자 줄마다) — AS-IS: 결재선 삭제", type: button, crud: D, area: 결재자 순서 줄 끝, event: onclick,
+      front: { handler: "aavDelStep(i)", file: "admin-asis-apv.js:aavDelStep", logic: "추가한 결재자 줄에만 버튼이 있음(기본 결재자는 지울 수 없어 버튼 없음)" }, backend: null, result: 줄 삭제 }
+  - { id: grid-apv-regs, label: "전결기준 (구분 · 팀리더 · 본부장 · 부문장 · 총괄 · 대표이사 · 기안전결 · 사용 · 삭제)", type: grid, crud: R, area: 오른쪽 아래, event: onclick,
+      front: { handler: "aavPickReg(i)", file: "admin-asis-apv.js:aavPickReg", logic: "줄을 누르면 미리보기가 그 기준으로(AS-IS onRegulationRowClick). 미리보기 중인 줄은 파란 배경 + '미리보기 중'" }, backend: null, result: 미리보기 }
+  - { id: inp-apv-reg-name, label: "구분 (전결기준 이름, '기본'은 고정)", type: input, crud: U, area: 전결기준, event: oninput,
+      front: { handler: "aavSetRegQuiet(i,값)", file: "admin-asis-apv.js:aavSetRegQuiet", logic: "예: 1억원 미만. 업무 화면이 이 이름을 골라 씀" }, backend: null, result: 값 갱신 }
+  - { id: chk-apv-reg-adt, label: "팀리더 · 본부장 · 부문장 · 총괄 · 대표이사 (전결권자 체크)", type: checkbox, crud: U, area: 전결기준, event: onchange,
+      front: { handler: "aavSetReg(i,직책,값)", file: "admin-asis-apv.js:aavSetReg", logic: "켠 사람만 결재하고 그중 가장 높은 사람이 최종 승인. 여러 개 켤 수 있음. 기안전결이 켜져 있으면 못 고침" }, backend: null, result: 미리보기 갱신 }
+  - { id: chk-apv-reg-self, label: "기안전결", type: checkbox, crud: U, area: 전결기준, event: onchange,
+      front: { handler: "aavSetReg(i,'기안자',값)", file: "admin-asis-apv.js:aavSetReg", logic: "켜면 나머지 전결권자 체크를 끄고 막음 — 기안만으로 끝(AS-IS setRegulationRowEdit)" }, backend: null, result: 값 갱신 }
+  - { id: tgl-apv-reg-used, label: "사용 (켜기/끄기 스위치)", type: toggle, crud: U, area: 전결기준, event: onclick,
+      front: { handler: "aavSetReg(i,'used',값)", file: "admin-asis-apv.js:aavSetReg", logic: "끄면 미리보기 선택지에서 빠지고 줄이 회색. '기본'은 끌 수 없음(스위치 막힘)" }, backend: null, result: 값 갱신 }
+  - { id: btn-apv-reg-add, label: "＋ 전결기준 추가", type: button, crud: C, area: 전결기준 툴바, event: onclick,
+      front: { handler: "aavAddReg()", file: "admin-asis-apv.js:aavAddReg", logic: "빈 줄 추가" }, backend: null, result: 줄 추가 }
+  - { id: btn-apv-reg-del, label: "삭제 (전결기준 줄마다)", type: button, crud: D, area: 전결기준 줄 끝, event: onclick,
+      front: { handler: "aavDelReg(i)", file: "admin-asis-apv.js:aavDelReg", logic: "'기본' 줄에는 버튼 없음" }, backend: null, result: 줄 삭제 }
+
+terms:
+  note: "[2026.12.01] AS-IS 용어가 '결재선' 하나로 세 가지를 불러 헷갈림 → 화면 용어를 바꿈(명세에는 AS-IS 이름 병기)"
+  map:
+    - { asis: "결재선 정의 (표 제목)",       tobe: "결재자 순서" }
+    - { asis: "결재선 추가 / 결재선 삭제",   tobe: "＋ 결재자 추가 / 줄마다 [삭제]" }
+    - { asis: "결재선명 (approverTitle)",    tobe: "결재자 이름" }
+    - { asis: "결재선명별칭 (displayTitle)", tobe: "별칭" }
+    - { asis: "결재자유형상세",               tobe: "유형 상세" }
+    - { asis: "결재선 명 (ApprovalLine.name)", tobe: "결재선 코드" }
+    - { asis: "결재선 표시제목",              tobe: "표시 제목" }
+    - { asis: "순번",                         tobe: "순서" }
+
+asis_confirmed:
+  - "기본 결재자의 유형 상세(조직) 변경 가능 — 관리 화면이 막지 않고, BizBaseApproval.vue:getApproverOrgId 가 approvalPlan.organization 을 먼저 씀. 직책자는 그 조직 + 상위 조직에서 직책 이름(팀리더 → 팀리더 · 팀장, 본부장 → 본부장 · 담당 · 그룹장 …)으로 찾음 → 목업도 바꿀 수 있게 함"
+  - "필수(isEssential) = 기안자가 결재선 변경 팝업에서 지우거나 옮길 수 없는 결재자(BizBaseApproval.vue:deleteApprovalPlan · setChangeGridRowOptions)"
+  - "전결기준 적용 규칙(2026.12.01 AS-IS 결재선 관리 화면에서 전결기준을 바꿔 결재정보를 직접 시험): 팀리더 · 본부장 · 부문장 → 팀장 · 그룹장 · 승인 부문장 / 본부장만 → 승인 그룹장(팀장 빠짐) / 팀리더 · 부문장 → 팀장 · 승인 부문장(그룹장 빠짐) / 아무것도 안 켬 → 기안만. 적용은 서버(approvalStatuses/regulatedPreset)가 함"
+  - "'기본'은 특별한 뜻이 없는 이름 — 체크는 관리자가 정함(새 결재선의 처음 '기본'은 아무것도 안 켜져 있어 기안만)"
+open_questions:
+  - "추가한 결재자가 있는 결재선에서 전결권자를 아무것도 안 켜면 추가 결재자는 남는가? (시험 3은 추가 결재자 없는 결재선이라 확인 안 됨 — 목업은 남는 것으로 그림)"
+
+requirements:
+  - { id: FR-APV-01, text: "관리자는 결재선 목록(표시 제목 · 관련 업무)을 보고 하나를 골라 내용을 볼 수 있어야 한다" }
+  - { id: FR-APV-02, text: "관리자는 결재선 코드 · 표시 제목 · 관련 업무를 넣어 결재선을 생성 · 수정 · 삭제할 수 있어야 하며, 결재선 코드는 중복될 수 없어야 한다" }
+  - { id: FR-APV-03, text: "새 결재선은 기본 결재자(기안 → 팀리더 → 본부장 → 부문장 → 총괄 → 대표이사)와 '기본' 전결기준을 갖고 만들어져야 한다" }
+  - { id: FR-APV-04, text: "관리자는 결재자를 추가하고 줄마다 삭제하며, 구분 · 결재자 이름 · 결재자 유형(개인 · 권한 그룹 · 조직_구성원 · 조직_직책자) · 유형 상세 · 결재자 · 병렬 · 필수를 정할 수 있어야 한다" }
+  - { id: FR-APV-05, text: "기본 결재자(기안자 · 전결권자)는 삭제하거나 순서 · 유형을 바꿀 수 없어야 한다" }
+  - { id: FR-APV-06, text: "관리자는 전결기준(구분 이름별로 결재가 끝나는 전결권자 또는 기안전결)을 추가 · 수정 · 삭제할 수 있어야 하며, '기본'은 삭제할 수 없고 구분 이름은 중복될 수 없어야 한다" }
+  - { id: FR-APV-07, text: "관리자는 전결기준을 골라 실제 결재 순서(생략되는 결재자 · 전결권자)를 미리보기로 확인할 수 있어야 한다" }
+  - { id: FR-APV-08, text: "결재자 순서와 전결기준은 제목 줄 [저장] 하나로 함께 확정되어야 하며, 저장 안 한 변경이 있으면 표시되고 다른 결재선으로 넘어갈 때 확인해야 한다" }
+  - { id: FR-APV-12, text: "저장 안 한 변경이 있는데 결재라인 탭이나 브라우저를 닫으면 확인을 받아야 한다" }
+  - { id: FR-APV-09, text: "결재자 이름이 빈 결재자가 있으면 저장되지 않고 그 줄이 표시되어야 한다" }
+  - { id: FR-APV-10, text: "결재자 유형상세가 '기안자의 조직'이어도 관리자는 결재자를 구성원 전체에서 지정할 수 있어야 한다" }
+  - { id: FR-APV-11, text: "관리자는 유형 상세와 결재자를 AS-IS 처럼 팝업에서 찾아 골라야 한다(조직은 조직 트리 검색, 권한 그룹은 그룹 트리, 결재자는 조직 구성원 · 그룹 사용자 · 이름/사번 구성원 검색)" }
