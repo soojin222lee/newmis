@@ -477,3 +477,272 @@ function bopOsSubtotal(html) {
   table.agos-flat tr.bop-sum .bop-sum-cnt { margin-left:10px; color:#5b6576; font-weight:500; font-size:13.5px; }`;
   document.head.appendChild(st);
 })();
+
+/* ── [2026.12.15] 실투입대상 외주비 — 월별 계획(도급 업무 비율) ─────────────────────────
+   2026.12.08 구매·외주·상품 개편 협의 결정 반영:
+   · 월별 실투입 금액 = 계약(PO) 금액 × 그 달 도급 업무 비율. BMS가 이 금액으로 ERP에 실투입을 만듭니다.
+   · 기본값은 계약 기간 균등 안분, 전자견적이 있으면 견적 투입 계획. PM이 비율로도 · 금액으로도 고칠 수 있습니다.
+   · 도급 업무 비율은 협력사에 공개하지 않습니다.
+   · 비율을 바꾸면 = 실행예산 변경 → 저장하면 [예산 조정안]에 수기 입력으로 올라가 결재를 거칩니다(agentHandRecordFinal).
+   · 마감된 달(isPastActualMonth — 실투입이 이미 만들어진 달)은 고칠 수 없습니다.
+   표의 계획 금액 아래에 [월별 계획 수정 / 조회] 버튼을 붙이고(공유 렌더러 출력만 고침), 팝업은 이 파일이 그립니다. */
+
+// 목업 데이터 — 마감 뒤 달이 남아 있는 PO 예시 1건(2026-09 ~ 2027-02, 6개월 계약). 공유 데이터 파일은 고치지 않고 여기서 넣습니다.
+(function bopMpSeed() {
+  if (typeof osv3VendorsV3 === 'undefined') return;
+  const v = osv3VendorsV3.find(x => x.id === 'v-penta');
+  if (!v || v.pos.some(x => x.poNo === '45000118')) return;
+  v.pos.push({ poNo: '45000118', fx: 'USD 26,200', start: '2026-09-01', end: '2027-02-28', contract: '백엔드 개발',
+    amount: 36000000, mm: 0, actual: 18000000, planned: 18000000,
+    plan: { '2026-09': { amount: 6000000, mm: 0 }, '2026-10': { amount: 6000000, mm: 0 }, '2026-11': { amount: 6000000, mm: 0 },
+            '2026-12': { amount: 6000000, mm: 0 }, '2027-01': { amount: 6000000, mm: 0 }, '2027-02': { amount: 6000000, mm: 0 } },
+    quote: null });
+  v.pos.sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+  if (typeof agentOsSyncVendorFinal === 'function') agentOsSyncVendorFinal(v);
+})();
+
+var bopMp = null;   // { vid, i, rows: { 'YYYY-MM': 금액 } } — 열린 월별 계획 팝업의 고치는 중인 값
+function bopMpLine(vid, i) {
+  const v = (typeof agentOsFindVendorFinal === 'function') ? agentOsFindVendorFinal(vid) : null;
+  return v && v.pos ? { v, x: v.pos[i] } : null;
+}
+function bopMpMonths(x) { return (typeof bpoMonthRangeByDateV2 === 'function') ? bpoMonthRangeByDateV2(x.start, x.end) : []; }
+function bopMpLocked(m) { return typeof isPastActualMonth === 'function' ? isPastActualMonth(m) : m < '2026-07'; }
+function bopMpFmt(n) { return (typeof fmt === 'function' ? fmt(n) : String(n)); }
+function bopMpPct(amount, total) {
+  if (!total) return '0';
+  return String(Math.round(amount / total * 10000) / 100);
+}
+function bopMpOpen(vid, i) {                          // crud R — 월별 계획(도급 업무 비율) 팝업 열기
+  const r = bopMpLine(vid, i);
+  if (!r || !r.x) return;
+  const rows = {};
+  bopMpMonths(r.x).forEach(m => { rows[m] = (typeof osv3LineMonthAmountV3 === 'function') ? osv3LineMonthAmountV3(r.x, m) : 0; });
+  bopMp = { vid, i, rows };
+  renderBudgetPage();
+}
+function bopMpClose() { bopMp = null; renderBudgetPage(); }   // crud N — 팝업 닫기
+// 고칠 수 있는 달(마감 뒤)에 남은 금액을 똑같이 나눕니다. 끝 원 단위는 마지막 달에 맞춥니다.
+function bopMpSpread(amounts) {
+  const r = bopMpLine(bopMp.vid, bopMp.i); if (!r) return;
+  const months = bopMpMonths(r.x), open = months.filter(m => !bopMpLocked(m));
+  if (!open.length) { showToast('마감 안 된 달이 없어 바꿀 수 없습니다.'); return; }
+  const fixed = months.filter(bopMpLocked).reduce((t, m) => t + (bopMp.rows[m] || 0), 0);
+  const rest = (r.x.amount || 0) - fixed;
+  open.forEach((m, k) => { bopMp.rows[m] = amounts ? amounts[k] : 0; });
+  if (!amounts) {
+    const unit = Math.floor(rest / open.length);
+    open.forEach((m, k) => { bopMp.rows[m] = k === open.length - 1 ? rest - unit * (open.length - 1) : unit; });
+  }
+  renderBudgetPage();
+}
+function bopMpEven() { bopMpSpread(null); }           // crud U — [기간 균등 안분] 남은 달에 똑같이
+function bopMpQuote() {                               // crud U — [전자견적 투입 계획대로]
+  const r = bopMpLine(bopMp.vid, bopMp.i); if (!r || !r.x.quote) return;
+  const qm = {}; (r.x.quote.monthly || []).forEach(q => { qm[q.month] = q.amount || 0; });
+  bopMpMonths(r.x).filter(m => !bopMpLocked(m)).forEach(m => { if (m in qm) bopMp.rows[m] = qm[m]; });
+  renderBudgetPage();
+}
+// 입력 — 다시 그리지 않고(입력 중 커서 유지) 같은 줄의 다른 칸 · 합계만 바꿉니다
+function bopMpInput(el, kind) {                       // crud U — 비율 또는 금액 입력
+  const r = bopMpLine(bopMp.vid, bopMp.i); if (!r) return;
+  const total = r.x.amount || 0, m = el.dataset.m;
+  const tr = el.closest('tr');
+  if (kind === 'pct') {
+    const p = parseFloat(String(el.value).replace(/[^\d.]/g, '')) || 0;
+    bopMp.rows[m] = Math.round(total * p / 100);
+    const a = tr.querySelector('input[data-k="amt"]'); if (a) a.value = bopMpFmt(bopMp.rows[m]);
+  } else {
+    const n = Number(String(el.value).replace(/[^\d]/g, '')) || 0;
+    bopMp.rows[m] = n;
+    el.value = n ? bopMpFmt(n) : '';
+    const p = tr.querySelector('input[data-k="pct"]'); if (p) p.value = bopMpPct(n, total);
+  }
+  bopMpFoot();
+}
+function bopMpSums() {
+  const r = bopMpLine(bopMp.vid, bopMp.i);
+  const months = bopMpMonths(r.x);
+  const sum = months.reduce((t, m) => t + (bopMp.rows[m] || 0), 0);
+  return { total: r.x.amount || 0, sum, diff: (r.x.amount || 0) - sum, open: months.filter(m => !bopMpLocked(m)) };
+}
+function bopMpFootHtml() {
+  const s = bopMpSums();
+  const msg = !s.diff ? '<span class="ok">계약 금액과 맞습니다</span>'
+    : Math.abs(s.diff) <= s.open.length ? `<span class="ok">끝 원 단위 ${bopMpFmt(Math.abs(s.diff))}원은 저장할 때 마지막 달에 맞춥니다</span>`
+    : s.diff > 0 ? `<span class="bad">계약 금액보다 ${bopMpFmt(s.diff)}원 모자랍니다</span>`
+    : `<span class="bad">계약 금액보다 ${bopMpFmt(-s.diff)}원 많습니다</span>`;
+  return `<td>합계</td><td class="num">${bopMpPct(s.sum, s.total)}%</td><td class="num">${bopMpFmt(s.sum)}원</td><td>${msg}</td>`;
+}
+function bopMpFoot() { const f = document.getElementById('bop-mp-foot'); if (f) f.innerHTML = bopMpFootHtml(); }
+function bopMpSave() {                                // crud U — 월별 계획 저장(실행예산 변경 · 결재 대상)
+  const r = bopMpLine(bopMp.vid, bopMp.i); if (!r) return;
+  const s = bopMpSums();
+  if (s.diff && Math.abs(s.diff) > s.open.length) {
+    showToast(`월별 합계가 계약 금액(${bopMpFmt(s.total)}원)과 ${bopMpFmt(Math.abs(s.diff))}원 다릅니다. 맞춘 뒤 저장해 주세요.`);
+    return;
+  }
+  if (s.diff && s.open.length) { const last = s.open[s.open.length - 1]; bopMp.rows[last] = (bopMp.rows[last] || 0) + s.diff; }
+  const months = bopMpMonths(r.x);
+  const before = agentOsAllMonthsFinal();
+  const changed = months.some(m => (bopMp.rows[m] || 0) !== ((typeof osv3LineMonthAmountV3 === 'function') ? osv3LineMonthAmountV3(r.x, m) : 0));
+  if (!changed) { bopMp = null; showToast('바뀐 내용이 없습니다.'); renderBudgetPage(); return; }
+  if (!r.x.plan) r.x.plan = {};
+  months.forEach(m => {
+    const c = r.x.plan[m] || (r.x.plan[m] = { amount: 0, mm: 0 });
+    c.amount = bopMp.rows[m] || 0;
+  });
+  const lb = `${r.v.vendor} ${r.x.poNo ? 'PO ' + r.x.poNo : agentOsPeriodLabelFinal(r.x)}`;
+  agentHandRecordFinal('외주비', '실투입대상 외주비', `월별 계획(도급 업무 비율) 변경 · ${lb}`,
+    agentMonthsDiffFinal(agentOsAllMonthsFinal(), before), [r.x]);
+  r.x.bopMpEdited = true;
+  bopMp = null;
+  agentHandToastFinal(`월별 계획을 바꿨습니다 (${lb})`);
+  renderBudgetPage();
+}
+function bopMpPopHtml() {
+  if (!bopMp) return '';
+  const r = bopMpLine(bopMp.vid, bopMp.i);
+  if (!r || !r.x) return '';
+  const v = r.v, x = r.x, total = x.amount || 0;
+  const can = typeof agentCanEditFinal === 'function' ? agentCanEditFinal() : true;
+  const months = bopMpMonths(x);
+  const code = v.code || (typeof agentVendorCodeFinal === 'function' ? agentVendorCodeFinal(v.vendor) : '');
+  const hasOpen = months.some(m => !bopMpLocked(m));
+  const body = months.map(m => {
+    const a = bopMp.rows[m] || 0, lock = bopMpLocked(m) || !can;
+    const label = `${Number(m.slice(0, 4))}년 ${Number(m.slice(5, 7))}월`;
+    return `<tr class="${bopMpLocked(m) ? 'lock' : ''}">
+      <td><b>${label}</b></td>
+      <td class="num">${lock ? bopMpPct(a, total) + '%'
+        : `<span class="bop-mp-in"><input data-m="${m}" data-k="pct" inputmode="decimal" value="${bopMpPct(a, total)}" oninput="bopMpInput(this,'pct')" aria-label="${label} 도급 업무 비율"><i>%</i></span>`}</td>
+      <td class="num">${lock ? bopMpFmt(a) + '원'
+        : `<span class="bop-mp-in amt"><input data-m="${m}" data-k="amt" inputmode="numeric" value="${bopMpFmt(a)}" oninput="bopMpInput(this,'amt')" aria-label="${label} 금액"><i>원</i></span>`}</td>
+      <td>${bopMpLocked(m) ? (x.poNo ? '<em class="bop-mp-st done">마감 · 실투입 완료</em>' : '<em class="bop-mp-st done">마감</em>') : '<em class="bop-mp-st">예정</em>'}</td>
+    </tr>`;
+  }).join('');
+  return `
+    <div class="agv-pop-dim" onclick="if(event.target===this)bopMpClose()">
+      <div class="agv-pop bop-mp" role="dialog" aria-modal="true" aria-label="월별 계획 — 도급 업무 비율">
+        <div class="agv-pop-head">
+          <div>
+            <strong>월별 계획 — 도급 업무 비율</strong>
+            <span>${escHtml(v.vendor)}${code ? ` (${escHtml(code)})` : ''} · ${escHtml(x.contract || v.contract || '')}</span>
+          </div>
+          <button class="agv-pop-x" onclick="bopMpClose()" aria-label="닫기">✕</button>
+        </div>
+        <div class="agv-pop-body">
+          <dl class="bop-mp-info">
+            <div><dt>PO번호</dt><dd>${x.poNo ? escHtml(x.poNo) : '<span class="agos-none">아직 없음(계약 대기)</span>'}</dd></div>
+            <div><dt>계약 기간</dt><dd>${escHtml(x.start || '')} ~ ${escHtml(x.end || '')}</dd></div>
+            <div><dt>계약 금액</dt><dd><b>${bopMpFmt(total)}원</b></dd></div>
+          </dl>
+          <ul class="bop-mp-rule">
+            <li>매달 실투입 금액 = <b>계약 금액 × 그 달 도급 업무 비율</b>. BMS가 이 금액으로 ERP에 실투입을 만듭니다.</li>
+            <li>비율과 금액 중 편한 쪽을 입력하면 다른 쪽이 따라 바뀝니다. 마감된 달은 고칠 수 없습니다.</li>
+            <li>도급 업무 비율은 <b>협력사에 공개되지 않습니다</b>. 저장하면 실행예산 변경으로 [예산 조정안]에 올라가 결재를 거칩니다.</li>
+          </ul>
+          ${can && hasOpen ? `<div class="bop-mp-bar">
+            <button type="button" class="agos-ed" onclick="bopMpEven()">기간 균등 안분</button>
+            ${x.quote && (x.quote.monthly || []).length ? '<button type="button" class="agos-ed" onclick="bopMpQuote()">전자견적 투입 계획대로</button>' : ''}
+            <span>마감 안 된 달에 남은 금액을 나눕니다</span>
+          </div>` : ''}
+          <table class="bop-mp-tb">
+            <thead><tr><th>월</th><th class="num">도급 업무 비율</th><th class="num">금액</th><th>상태</th></tr></thead>
+            <tbody>${body}</tbody>
+            <tfoot><tr id="bop-mp-foot">${bopMpFootHtml()}</tr></tfoot>
+          </table>
+        </div>
+        <div class="agv-pop-foot">
+          ${can && hasOpen ? '<button class="agv-ok" onclick="bopMpSave()">저장</button>' : ''}
+          <button class="agv-cancel" onclick="bopMpClose()">닫음</button>
+        </div>
+      </div>
+    </div>`;
+}
+// 표 계획 금액 아래 [월별 계획 수정](마감 안 된 달이 있을 때) / [월별 계획 조회](다 마감 · 열람 전용) 버튼 · 바꾼 줄 표시 + 팝업
+function bopMpDecorate(html) {
+  if (typeof html !== 'string' || html.indexOf('agos-flat') < 0 || typeof document === 'undefined') return html;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const table = tpl.content.querySelector('table.agos-flat');
+  if (!table || !table.tBodies[0]) return html;
+  const heads = Array.prototype.map.call(table.querySelectorAll('thead th'), th => th.textContent.trim());
+  const iPo = heads.indexOf('PO번호'), iSt = heads.indexOf('상태'), iPer = heads.indexOf('분기 · 월'), iAmt = heads.indexOf('계획 금액');
+  const can = typeof agentCanEditFinal === 'function' ? agentCanEditFinal() : true;
+  Array.prototype.forEach.call(table.tBodies[0].rows, tr => {
+    if (!tr.querySelector('td.agos-vcell')) return;
+    let vid = '', idx = -1;
+    const ed = tr.querySelector('button.agos-ed[onclick*="agentOsPlanOpenFinal"]');
+    const mm = ed && /agentOsPlanOpenFinal\('([^']+)',(\d+)\)/.exec(ed.getAttribute('onclick'));
+    if (mm) { vid = mm[1]; idx = Number(mm[2]); }
+    else if (iPo >= 0) {
+      const po = ((tr.cells[iPo] || {}).firstChild || {}).textContent;
+      const no = String(po || '').trim();
+      (osv3VendorsV3 || []).some(v => (v.pos || []).some((x, k) => { if (x.poNo && x.poNo === no) { vid = v.id; idx = k; return true; } return false; }));
+    }
+    if (!vid) return;
+    const x = (bopMpLine(vid, idx) || {}).x;
+    // 분기 하나 · 달 하나로 안 떨어지는 계약(예: 9월~이듬해 2월)은 "2026 Q3" 대신 "6개월"
+    if (x && iPer >= 0 && tr.cells[iPer]) {
+      const ms = bopMpMonths(x), q0 = Number(String(x.start).slice(5, 7));
+      const oneQ = ms.length === 3 && q0 % 3 === 1 && String(x.start).slice(0, 4) === String(x.end).slice(0, 4);
+      if (ms.length > 1 && !oneQ) tr.cells[iPer].innerHTML = '<b>' + ms.length + '개월</b>';
+    }
+    // 버튼은 계획 금액 바로 아래 — 표가 넓어 [관리] 칸은 가로로 밀려 안 보이는 경우가 많음(1440px · 조정안 패널 펼침)
+    const cell = tr.cells[iAmt];
+    if (!cell) return;
+    cell.insertAdjacentHTML('beforeend', `<button type="button" class="bop-mp-btn" onclick="event.stopPropagation();bopMpOpen('${vid}',${idx})">${can && x && bopMpMonths(x).some(m => !bopMpLocked(m)) ? '월별 계획 수정' : '월별 계획 조회'}</button>`);
+    const last = tr.cells[tr.cells.length - 1];
+    const lock = last && last.querySelector('.agos-lock'); if (lock) lock.textContent = '–';
+    if (x && x.bopMpEdited && x.poNo && iSt >= 0 && tr.cells[iSt] && typeof agentHandOpenFinal === 'function' && agentHandOpenFinal(x.handPid)) {
+      tr.cells[iSt].insertAdjacentHTML('beforeend', '<em class="aglb-st hand bop-mp-mark">월별 계획 변경(결재전)</em>');
+    }
+  });
+  return tpl.innerHTML + bopMpPopHtml();
+}
+(function () {
+  const before = window.renderAgentOutsourceDetailFinal;
+  if (typeof before !== 'function') return;
+  window.renderAgentOutsourceDetailFinal = function () {
+    return bopMpDecorate(before.apply(this, arguments));
+  };
+})();
+(function bopMpStyle() {
+  if (typeof document === 'undefined' || document.getElementById('bop-mp-style')) return;
+  const st = document.createElement('style');
+  st.id = 'bop-mp-style';
+  st.textContent = `
+  .agv-pop.bop-mp { width:min(720px, calc(100vw - 48px)); }
+  .bop-mp .agv-pop-head span { font-size:14px; }
+  .bop-mp-info { display:flex; gap:28px; margin:0 0 12px; padding:12px 16px; background:#f6f7f9; border-radius:8px; }
+  .bop-mp-info div { display:flex; flex-direction:column; gap:2px; }
+  .bop-mp-info dt { font-size:13px; color:#5b6576; }
+  .bop-mp-info dd { margin:0; font-size:15px; color:#111827; font-variant-numeric:tabular-nums; }
+  .bop-mp-rule { margin:0 0 14px; padding-left:18px; font-size:13.5px; line-height:1.65; color:#374151; }
+  .bop-mp-rule b { color:#111827; }
+  .bop-mp-bar { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
+  .bop-mp-bar > span { font-size:13px; color:#5b6576; }
+  .bop-mp-tb { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  .agv-pop.bop-mp .bop-mp-tb tbody td, .agv-pop.bop-mp .bop-mp-tb tfoot td { font-size:14px; line-height:1.4; }
+  .agv-pop.bop-mp .bop-mp-tb tbody td b { font-weight:700; }
+  .bop-mp-tb th { text-align:left; font-size:13px; font-weight:700; color:#4b5563; background:#f6f7f9; padding:8px 12px; border-bottom:1px solid #e3e6eb; }
+  .bop-mp-tb td { padding:7px 12px; border-bottom:1px solid #eef0f3; height:40px; }
+  .bop-mp-tb .num { text-align:right; }
+  .bop-mp-tb tr.lock td { color:#6b7280; background:#fafafa; }
+  .bop-mp-tb tfoot td { font-weight:800; color:#111827; background:#f6f7f9; border-bottom:0; }
+  .bop-mp-tb tfoot .ok { font-weight:600; color:#0f7a4d; font-size:13px; }
+  .bop-mp-tb tfoot .bad { font-weight:700; color:#c40025; font-size:13px; }
+  .bop-mp-in { display:inline-flex; align-items:center; gap:4px; }
+  .bop-mp-in input { width:80px; height:32px; padding:0 8px; border:1px solid #cbd5e1; border-radius:6px; font:inherit; font-size:14px; text-align:right; font-variant-numeric:tabular-nums; }
+  .bop-mp-in.amt input { width:130px; }
+  .bop-mp-in input:focus { outline:2px solid #3b5fa6; outline-offset:0; border-color:#3b5fa6; }
+  .bop-mp-in i { font-style:normal; color:#5b6576; font-size:13px; }
+  .bop-mp-st { font-style:normal; font-size:13px; color:#1d4ed8; font-weight:600; }
+  .bop-mp-st.done { color:#6b7280; font-weight:500; }
+  table.agos-flat .bop-mp-btn { display:block; margin:6px 0 0 auto; height:28px; padding:0 10px; border:1px solid #c7d2e3; border-radius:6px;
+    background:#fff; color:#1f3f7a; font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
+  table.agos-flat .bop-mp-btn:hover { background:#f1f5fb; border-color:#3b5fa6; }
+  table.agos-flat .bop-mp-mark { display:inline-block; margin-top:4px; }`;
+  document.head.appendChild(st);
+})();
