@@ -5,7 +5,7 @@
 //
 //   · 위 요약(늘 보임)  : 프로젝트 이름 · 실행예산 버전 · [이력]
 //                         [예산 조정안 · Agent (N)] [계정 상세] 전환 탭 + [기안 올리기 →]
-//                         CP 총액(아래 반영 후 남는 CP) · 수립 예산 반영 후(아래 결재 끝난 예산) + CP 사용 막대 + 계정 5칸(지금 → 다 반영 시)
+//                         CP 총액(아래 남은 CP) · 수립 예산(확정 → 반영 후, 반영했을 때만 오른쪽) + CP 사용 막대 + 계정 5칸(지금 → 다 반영 시)
 //   · 예산 조정안 · Agent : 왼쪽 조정안 목록(넓게) + 오른쪽 Agent와 대화. 높이 고정(600px, 최소 420px), 각자 스크롤
 //                         목록 머리: 검토 대기 N건 · [필터 ▾](계정별 › · 날짜별 › 체크 목록) · [제안만 보기] [전부 반영]
 //                         카드마다 「바뀌는 곳」 미리보기 + [상세에서 보기 →] + [삭제] [반영]
@@ -17,12 +17,7 @@
 var BFF_ACCTS = ['인건비', '외주비', '재료비', '경비', 'A/S Cost'];
 var BFF_COLOR = { '인건비': '#5DA7A2', '외주비': '#D2779C', '재료비': '#C78A3B', '경비': '#8FA347', 'A/S Cost': '#9E88DA' };
 
-var bffFocus = '';            // [상세에서 보기]로 들어온 조정안 id — 그 줄을 노랗게
-var bffCompact = (function () { try { return localStorage.getItem('bff-compact') === '1'; } catch (e) { return false; } })();   // [간단히] — 카드 한 장 = 두 줄
-var bffOpenCard = {};         // 간단히 보기에서 펼친 카드
-var bffFilter = { acct: {}, date: {} };   // 뺀 값 = true (엑셀 필터처럼 체크 해제한 것)
-var bffMenu = '';             // '' | 'root' | 'acct' | 'date'
-var bffMenuDraft = null;      // 체크 목록에서 [확인] 전까지의 값
+var bffAllOpen = false;       // [전체 보기] 팝업 — 모든 계정의 조정안
 // Agent 대화 칸 — 두 화면 공통으로 오른쪽에 붙음. 폭은 끌어서(최소 320px · 최대 화면의 55%), 접으면 얇은 띠
 //   폭 0 = 기본 비율(작업 폭의 36%, 340~520px). 접힘은 화면마다 따로 기억 — 조정안은 펼침, 계정 상세는 접힘으로 시작
 var BFF_AGENT = { min: 320, maxRatio: 0.55, listMin: 480, ratio: 0.36, defMin: 340, defMax: 520 };
@@ -32,10 +27,10 @@ var bffAgent = (function () {
   catch (e) { return d; }
 })();
 function bffAgentSave() { try { localStorage.setItem('bff-agent', JSON.stringify(bffAgent)); } catch (e) { /* 저장 막힘 */ } }
-function bffAgentFolded() { return agentAiSheetFinal ? bffAgent.foldDetail : bffAgent.foldList; }
+function bffAgentFolded() { return bffAgent.foldDetail; }
 var bffWhyOpen = {};          // 근거 자세히 펼친 카드
-var bffBandsOpen = null;      // 계정 상세 「조정안」 줄 — null = 자동(상세에서 보기로 왔을 때만 펼침)
-var bffLastAcct = '인건비';   // [계정 상세] 탭을 눌렀을 때 열 계정
+var bffBandsOpen = true;      // 계정 예산내역 위 「이 계정 조정안」 줄 펼침
+var bffLastAcct = '';         // 마지막으로 본 계정 — 처음엔 제안이 있는 첫 계정
 
 /* ── 조정안 → 화면에 보일 정보 ─────────────────────────────────────────── */
 // 바뀌는 곳 경로 · 상세 표에서 찾을 글자(그 줄을 칠함)
@@ -227,7 +222,6 @@ function bffHero(viewData, data, roll) {
   var pend = agentProposalsFinal('pending');
   var selN = agentSelCountFinal(pend.filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; }));
   var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
-  var detail = !!agentAiSheetFinal;
 
   var accts = (roll.rows || []).map(function (r) {
     var a = r.acct;
@@ -237,7 +231,7 @@ function bffHero(viewData, data, roll) {
       return p && (p.legs || []).some(function (l) { return l.acct === a; });
     });
     var nWait = mine.filter(function (c) { return !c.picked; }).length;
-    var badge = nWait ? '<span class="bff-badge">제안 ' + nWait + '</span>'
+    var badge = nWait ? '<span class="bff-badge">제안 ' + nWait + '건</span>'
       : (mine.length ? '<span class="bff-badge ok">반영함</span>' : '');
     var sel = agentAiSheetFinal === a;
     // 칸에는 꼭 필요한 것만 — 반영 후 금액 한 줄 + 반영한 만큼(있을 때만). 남은 제안 금액은 조정안 카드에서 봄
@@ -257,31 +251,28 @@ function bffHero(viewData, data, roll) {
     + (cur ? '<button type="button" class="bff-ver" onclick="agentVerPopToggleFinal()" title="실행예산 버전 고르기">실행예산 <b>' + escHtml(cur.label) + '</b>'
         + '<em class="' + (cur.status === '작성중' ? 'draft' : '') + '">' + escHtml(cur.status) + '</em><u aria-hidden="true">▾</u></button>' : '')
     + (conf && cur && cur.key !== conf.key ? '<span class="bff-meta">확정 ' + escHtml(conf.label) + '</span>' : '')
+    + (past ? '' : '<span class="bff-pcount">' + (waiting ? '제안 <b>' + waiting + '</b>건' : '제안 없음') + '</span>'
+        + (cards.length ? '<button type="button" class="bff-link" onclick="bffAllToggle(true)" aria-haspopup="dialog">전체 보기</button>' : ''))
     + '    <span class="bff-sp"></span>'
+    +      bffFlowHtml()
     + '    <button type="button" class="bff-btn" onclick="agentHistOpenFinal(\'approval\')">이력 조회</button>'
+    + (past ? '' : bffSaveBtn())
+    + (past ? '' : '<button type="button" class="bff-pri" ' + (selN ? '' : 'disabled') + ' onclick="agentSimDraftFinal()">기안 올리기' + (selN ? ' ' + selN + '건' : '') + ' →</button>')
     + '  </div>'
     + (typeof agentVerPopFinal !== 'undefined' && agentVerPopFinal && typeof renderAgentVersionBarFinal === 'function'
         ? '<div class="bff-verwrap">' + renderAgentVersionBarFinal() + '</div>' : '')
-    + '  <div class="bff-tabs" role="tablist">'
-    + '    <button type="button" role="tab" aria-selected="' + !detail + '" class="bff-tab' + (detail ? '' : ' on') + '" onclick="bffView(\'list\')">예산 조정안 · Agent'
-    +        (waiting ? '<span class="bff-cnt">' + waiting + '</span>' : '') + '</button>'
-    + '    <button type="button" role="tab" aria-selected="' + detail + '" class="bff-tab' + (detail ? ' on' : '') + '" onclick="bffView(\'detail\')">계정 상세</button>'
-    + '    <span class="bff-sp"></span>'
-    + (past ? '' : bffSaveBtn())
-    + (past ? '' : '<button type="button" class="bff-pri" ' + (selN ? '' : 'disabled') + ' onclick="agentSimDraftFinal()"'
-        + ' title="' + (selN ? '반영한 조정안 ' + selN + '건을 결재에 올립니다' : '조정안에서 [반영]을 누르면 기안할 수 있습니다') + '">기안 올리기' + (selN ? ' ' + selN + '건' : '') + ' →</button>')
-    + '  </div>'
-    + '  <div class="bff-scope">프로젝트 전체</div>'
+  + '  <div class="bff-scope">프로젝트 전체</div>'
     + '  <div class="bff-stats">'
     + '    <button type="button" class="bff-st link" onclick="openCpTotalPopupFinal()" title="계정별 CP 승인액 보기">'
     + '      <span class="l">CP 총액 (승인) <u>계정별 ▾</u></span><span class="v">' + fmt(cp) + '<small>원</small></span>'
     +        '<span class="s cp' + (remain < 0 ? ' bad' : '') + '" aria-live="polite">'
-    +        (remain < 0 ? '반영 후 CP 초과 <b>' + fmt(-remain) + '원</b>' : '반영 후 남는 CP <b>' + fmt(remain) + '원</b>') + '</span></button>'
-    // 지금 수립 · 반영 후를 한 칸으로 — 반영 전엔 둘이 같은 숫자라 큰 숫자가 겹쳐 보였음. 큰 숫자 = 반영 후, 지금 수립은 아래 작은 글씨
-    + '    <div class="bff-st blue' + (pickedNet ? '' : ' idle') + '" aria-live="polite"><span class="l">수립 예산 · 반영 후 (결재 전)'
-    +        (pickedNet ? '<i class="bff-delta">' + bffSigned(pickedNet) + '</i>' : '') + '</span>'
-    + '      <span class="v">' + fmt(after) + '<small>원</small></span>'
-    + '      <span class="s">' + (pickedNet ? '결재 끝난 예산 ' + fmt(plan) + '원' : '결재 끝난 예산 그대로 · 반영한 조정안 없음') + '</span></div>'
+    +        (remain < 0 ? 'CP 초과 <b>' + fmt(-remain) + '원</b>' : '남은 CP <b>' + fmt(remain) + '원</b>') + '</span></button>'
+    // [12/14] 확정(결재 끝난) 예산은 중요한 정보라 늘 크게. 반영하면 오른쪽에 → 반영 후(같은 크기). 반영 안 했을 땐 설명 글 없이 확정만
+    + '    <div class="bff-st bff-plan" aria-live="polite"><div class="bff-cmp">'
+    + '      <div class="c"><span class="l">수립 예산 (확정)</span><span class="v">' + fmt(plan) + '<small>원</small></span></div>'
+    + (pickedNet ? '<span class="ar" aria-hidden="true">→</span><div class="c after"><span class="l">반영 후 <i class="bff-delta">' + bffSigned(pickedNet) + '</i></span>'
+        + '<span class="v">' + fmt(after) + '<small>원</small></span></div>' : '')
+    + '    </div></div>'
     + '  </div>'
     + '  <div class="bff-gauge" aria-label="CP 사용 막대">'
     + '    <div class="bar"><i class="plan" style="width:' + pPlan + '%"></i>'
@@ -290,205 +281,38 @@ function bffHero(viewData, data, roll) {
     + '    <div class="lg"><span><b class="plan"></b>지금 수립 ' + r1(wPlan) + '</span>'
     +        (pickedNet ? '<span>' + (pickedNet > 0 ? '<b class="pick"></b>' : '') + '반영 <em class="' + (pickedNet > 0 ? 'up' : 'down') + '">' + bffSigned(pickedNet) + '원</em></span>' : '')
     +        (pRest ? '<span><b class="rest"></b>남은 조정안 ' + r1(pRest) + '</span>' : '')
-    +        '<span><b class="free"></b>' + (remain < 0 ? 'CP 초과' : '남는 CP ' + r1(pct(remain))) + '</span></div>'
+    +        '<span><b class="free"></b>' + (remain < 0 ? 'CP 초과' : '남은 CP ' + r1(pct(remain))) + '</span></div>'
     + '  </div>'
     + '  <div class="bff-accs">' + accts + '</div>'
     + '</div>';
 }
 
-/* ── 조정안 카드 ─────────────────────────────────────────────────────── */
-function bffCard(c) {
-  var p = c.p, g = c.g;
-  var cur = (g && c.sel) ? agentFindProposalFinal(c.sel) : p;
-  var acct = bffAcctOfCard(p);
-  var tag = bffTag(cur);
-  var src = bffSrc(cur);
-  var net = bffNet(cur);
-  var title = g ? g.problem : cur.title;
-  var w = BFF_WHERE[cur.id] || {};
-  var wb = bffWhereBody(cur);
-  var open = !!bffWhyOpen[p.id];
-  var date = bffDateOf(p);
-  var exec = agentIsExecFinal();
-  var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
-  var canAct = !exec && !past;
-
-  var amt = (g && !c.sel)
-    ? '<span class="bff-amt hint">' + escHtml(g.detected || '') + '</span>'
-    : '<span class="bff-amt ' + (net > 0 ? 'up' : net < 0 ? 'down' : '') + '">' + bffSigned(net) + '<small>원' + (net === 0 ? ' · 달만 옮김' : '') + '</small></span>';
-
-  var where = (!g || c.sel) && wb.html ? ''
-    + '<div class="bff-where">'
-    + '  <div class="wh">바뀌는 곳<b>' + escHtml(w.path || acct) + '</b>' + (wb.note ? '<span>· ' + escHtml(wb.note) + '</span>' : '')
-    + '    <button type="button" class="go" onclick="bffGo(\'' + cur.id + '\')">상세에서 보기 →</button></div>'
-    +      wb.html
-    + '</div>' : '';
-
-  // 택1 — 같은 부족을 메우는 두 방법 중 하나
-  var opts = g ? '<div class="bff-opts">'
-    + '<div class="oh">방법을 하나 고르세요 <span>둘 다 반영하면 필요한 금액의 두 배가 됩니다</span></div>'
-    + g.ids.map(function (x, i) {
-        var o = agentFindProposalFinal(x); var n = bffNet(o); var on = !!agentMiniSelFinal[x];
-        return '<button type="button" class="bff-opt' + (on ? ' on' : '') + '" ' + (canAct ? '' : 'disabled')
-          + ' onclick="agentAiPickFinal(\'' + x + '\',' + (on ? 'false' : 'true') + ')" aria-pressed="' + on + '">'
-          + '<i aria-hidden="true">' + (on ? '✓' : '') + '</i>'
-          + '<span class="t"><b>' + (i + 1) + '안</b> ' + escHtml((g.titles || {})[x] || o.title) + '<em>' + escHtml((g.options || {})[x] || '') + '</em></span>'
-          + '<span class="a ' + (n > 0 ? 'up' : n < 0 ? 'down' : '') + '">' + (n === 0 && (o.legs || []).length > 1 ? '이관 ±0' : bffSigned(n)) + '</span></button>';
-      }).join('') + '</div>' : '';
-
-  var whyBox = open ? '<div class="bff-whybox">'
+/* ── 근거 — 조정안 줄의 [근거 ▾]를 펼치면: 이유 · 바뀌는 곳(작은 표) · 근거 목록 · 영향 · 출처 ── */
+function bffWhyBox(p, g) {
+  var wb = bffWhereBody(p), src = bffSrc(p), tag = bffTag(p);
+  return '<div class="bff-whybox">'
     + (g && g.why ? '<p class="g">' + escHtml(g.why) + '</p>' : '')
-    + '<p>' + escHtml(cur.why || '') + '</p>'
-    + ((cur.evidence || []).length ? '<ul>' + cur.evidence.map(function (e) { return '<li>' + escHtml(e) + '</li>'; }).join('') + '</ul>' : '')
-    + (cur.impact ? '<p class="imp"><b>영향</b> ' + escHtml(cur.impact) + '</p>' : '')
-    + '</div>' : '';
-
-  var delMsg = tag[0] === 'agent' ? '삭제한 Agent 제안은 목록 아래 [다시 불러오기]로 되살릴 수 있습니다.'
-    : cur.hand ? '상세 화면에 입력한 값은 그대로 남고 결재에만 올라가지 않습니다.'
-    : cur.manual ? '직접 고친 월별 계획이 Agent 초안으로 돌아갑니다.'
-    : '대화로 만든 조정 내역이 사라집니다.';
-  var delBox = (typeof agentGaDelArmFinal !== 'undefined' && agentGaDelArmFinal === p.id) ? ''
-    + '<div class="bff-ask" role="alert"><span><b>이 조정안을 삭제할까요?</b> ' + delMsg + '</span>'
-    + '<button type="button" class="bff-btn sm" onclick="agentGaDeleteCancelFinal()">취소</button>'
-    + '<button type="button" class="bff-dark sm" onclick="agentGaDeleteFinal(\'' + p.id + '\')">삭제</button></div>' : '';
-
-  var acts = '';
-  var asking = !!delBox;
-  if (canAct && !asking) {
-    if (g) {
-      acts = '<button type="button" class="bff-ghost sm" onclick="agentGaDeleteAskFinal(\'' + p.id + '\')">삭제</button>'
-        + (c.sel ? '<button type="button" class="bff-btn sm" onclick="agentAiPickFinal(\'' + c.sel + '\',false)">되돌리기</button>' : '');
-    } else if (c.picked) {
-      acts = '<span class="bff-done">✓ 반영함 · 결재 전</span>'
-        + '<button type="button" class="bff-btn sm" onclick="agentAiPickFinal(\'' + p.id + '\',false)">되돌리기</button>';
-    } else {
-      acts = '<button type="button" class="bff-ghost sm" onclick="agentGaDeleteAskFinal(\'' + p.id + '\')">삭제</button>'
-        + '<button type="button" class="bff-go sm" onclick="agentAiPickFinal(\'' + p.id + '\',true)">반영</button>';
-    }
-  }
-
-  if (bffCompact && !bffOpenCard[p.id]) {
-    var mini = acts;
-    if (canAct && !asking && g && !c.sel) mini = '<button type="button" class="bff-ghost sm" onclick="agentGaDeleteAskFinal(\'' + p.id + '\')">삭제</button>'
-      + '<button type="button" class="bff-btn sm" onclick="bffCardOpen(\'' + p.id + '\')">방법 고르기 ▾</button>';
-    if (canAct && !asking && g && c.sel) mini = '<span class="bff-done">✓ ' + (g.ids.indexOf(c.sel) + 1) + '안 반영함</span>'
-      + '<button type="button" class="bff-btn sm" onclick="agentAiPickFinal(\'' + c.sel + '\',false)">되돌리기</button>';
-    if (c.picked && !g) mini = mini.replace('✓ 반영함 · 결재 전', '✓ 반영함');
-    return ''
-      + '<div class="bff-pc mini' + (c.picked ? ' on' : '') + '" data-pid="' + p.id + '">'
-      + '  <div class="r1"><span class="an">' + bffDot(acct) + acct + '</span><span class="bff-ai ' + tag[0] + '">' + tag[1] + '</span>'
-      +      (src && src !== 'Agent' ? '<span class="bff-src">' + escHtml(src) + '</span>' : '')
-      +      '<span class="dt">' + escHtml(date) + '</span>' + amt + '</div>'
-      + '  <div class="r2"><div class="tx"><button type="button" class="tt" onclick="bffCardOpen(\'' + p.id + '\')" aria-expanded="false" title="바뀌는 곳 · 근거까지 펼쳐 보기">' + escHtml(title) + ' <u aria-hidden="true">▾</u></button>'
-      +      '<div class="why">' + escHtml(bffShort(g && !c.sel ? p : cur)) + '</div></div>'
-      + '    <span class="bff-sp"></span>' + mini + '</div>'
-      +    delBox
-      + '</div>';
-  }
-  return ''
-    + '<div class="bff-pc' + (c.picked ? ' on' : '') + '" data-pid="' + p.id + '">'
-    + '  <div class="r1"><span class="an">' + bffDot(acct) + acct + '</span><span class="bff-ai ' + tag[0] + '">' + tag[1] + '</span>'
-    +      (src && src !== 'Agent' ? '<span class="bff-src">' + escHtml(src) + '</span>' : '')
-    +      '<span class="dt">' + escHtml(date) + '</span>' + amt + '</div>'
-    + '  <div class="tt">' + escHtml(title) + '</div>'
-    + '  <div class="why">' + escHtml(bffShort(g && !c.sel ? p : cur)) + '</div>'
-    +    opts + where + delBox + whyBox
-    + '  <div class="act"><button type="button" class="bff-link" onclick="bffWhyToggle(\'' + p.id + '\')" aria-expanded="' + open + '">근거 ' + (open ? '접기 ▴' : '자세히 ▾') + '</button>'
-    +      (bffCompact ? '<button type="button" class="bff-link mute" onclick="bffCardOpen(\'' + p.id + '\')">두 줄로 접기 ▴</button>' : '')
-    + '    <span class="bff-sp"></span>' + acts + '</div>'
+    + (p.why ? '<p>' + escHtml(p.why) + '</p>' : '')
+    + (wb.html ? '<div class="wh">' + (wb.note ? '<span>' + escHtml(wb.note) + '</span>' : '') + wb.html + '</div>' : '')
+    + ((p.evidence || []).length ? '<ul>' + p.evidence.map(function (e) { return '<li>' + escHtml(e) + '</li>'; }).join('') + '</ul>' : '')
+    + (p.impact ? '<p class="imp"><b>영향</b> ' + escHtml(p.impact) + '</p>' : '')
+    + '<p class="src">' + tag[1] + (src && src !== 'Agent' ? ' · ' + escHtml(src) : '') + ' · ' + escHtml(bffDateOf(p)) + '</p>'
     + '</div>';
 }
-
-/* ── 필터 메뉴 (엑셀처럼 버튼 하나 → 계정별 › · 날짜별 ›) ─────────────── */
-function bffFilterOn() {
-  return Object.keys(bffFilter.acct).some(function (k) { return bffFilter.acct[k]; })
-    || Object.keys(bffFilter.date).some(function (k) { return bffFilter.date[k]; });
+/* ── 기안 · 결재 진행 — [이력 조회] 옆. 반려는 [재기안] ── */
+function bffFlowHtml() {
+  if (typeof agentDraftsFinal !== 'function') return '';
+  var ret = agentDraftsFinal('returned'), sub = agentDraftsFinal('submitted'), conf = agentDraftsFinal('confirmed');
+  if (!ret.length && !sub.length && !conf.length) return '';
+  var tip = function (list) { return list.map(function (d) { return d.no + ' ' + bffSigned(agentDraftNetFinal(d)) + '원'; }).join(' · '); };
+  return '<span class="bff-fl" role="group" aria-label="기안 · 결재 진행">'
+    + ret.map(function (d) {
+        return '<span class="f bad">' + escHtml(d.no) + ' 반려</span><button type="button" class="bff-btn sm" onclick="agentDraftRedraftFinal(\'' + d.id + '\')">재기안</button>';
+      }).join('')
+    + (sub.length ? '<span class="f sub" title="' + escHtml(tip(sub)) + '">결재 대기 ' + sub.length + '건</span>' : '')
+    + (conf.length ? '<span class="f ok" title="' + escHtml(tip(conf)) + '">승인 ' + conf.length + '건</span>' : '')
+    + '</span>';
 }
-function bffPass(c) {
-  if (bffFilter.acct[bffAcctOfCard(c.p)]) return false;
-  if (bffFilter.date[bffDateOf(c.p)]) return false;
-  return true;
-}
-function bffMenuHtml(cards) {
-  if (!bffMenu) return '';
-  var vals = function (k) {
-    var seen = {}, out = [];
-    cards.forEach(function (c) { var v = k === 'acct' ? bffAcctOfCard(c.p) : bffDateOf(c.p); if (!seen[v]) { seen[v] = 1; out.push(v); } });
-    if (k === 'acct') out.sort(function (a, b) { return BFF_ACCTS.indexOf(a) - BFF_ACCTS.indexOf(b); });
-    else out.sort().reverse();
-    return out;
-  };
-  var sub = '';
-  if (bffMenu === 'acct' || bffMenu === 'date') {
-    var list = vals(bffMenu), d = bffMenuDraft || {};
-    var allOn = list.every(function (v) { return !d[v]; });
-    sub = '<div class="bff-fsub" role="group" aria-label="' + (bffMenu === 'acct' ? '계정' : '날짜') + ' 고르기">'
-      + '<label class="ck"><input type="checkbox" ' + (allOn ? 'checked' : '') + ' onchange="bffMenuAll(this.checked)">(모두 선택)</label>'
-      + list.map(function (v) {
-          return '<label class="ck"><input type="checkbox" ' + (d[v] ? '' : 'checked') + ' onchange="bffMenuPick(\'' + v + '\',this.checked)">'
-            + (bffMenu === 'acct' ? bffDot(v) : '') + escHtml(v) + '</label>';
-        }).join('')
-      + '<div class="ft"><button type="button" class="bff-btn sm" onclick="bffMenuClose()">취소</button>'
-      + '<button type="button" class="bff-dark sm" onclick="bffMenuOk()">확인</button></div></div>';
-  }
-  var cnt = function (k) { var n = Object.keys(bffFilter[k]).filter(function (x) { return bffFilter[k][x]; }).length; return n ? '<em>' + n + '개 뺌</em>' : ''; };
-  return '<div class="bff-fmenu" role="menu">'
-    + '<button type="button" role="menuitem" class="it' + (bffMenu === 'acct' ? ' hov' : '') + '" onclick="bffMenuGo(\'acct\')">계정별 ' + cnt('acct') + '<span>›</span></button>'
-    + '<button type="button" role="menuitem" class="it' + (bffMenu === 'date' ? ' hov' : '') + '" onclick="bffMenuGo(\'date\')">날짜별 ' + cnt('date') + '<span>›</span></button>'
-    + (bffFilterOn() ? '<button type="button" role="menuitem" class="it clr" onclick="bffFilterClear()">필터 모두 풀기</button>' : '')
-    + sub + '</div>';
-}
-
-/* ── 조정안 목록 ─────────────────────────────────────────────────────── */
-function bffList() {
-  var exec = agentIsExecFinal();
-  var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
-  var cards = bffCards();
-  var shown = cards.filter(bffPass);
-  var nOn = cards.filter(function (c) { return c.picked; }).length;
-  var dismissed = agentProposalsFinal('dismissed');
-  var subD = agentDraftsFinal('submitted'), confD = agentDraftsFinal('confirmed'), retD = agentDraftsFinal('returned');
-  var allPicked = cards.length && nOn === cards.length;
-
-  var pendIds = agentProposalsFinal('pending').filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; });
-  var cpPick = (!exec && !past && pendIds.length && typeof agentCpCheckFinal === 'function') ? agentCpCheckFinal(pendIds).imp : null;
-  var cpWarn = (cpPick && cpPick.overTotal) ? '<div class="bff-warn" role="alert"><b>반영한 대로 기안하면 CP 총액을 ' + fmt(-cpPick.remainAfter) + '원 넘습니다.</b>'
-    + '<span>기안 전에 반영을 되돌리거나 금액을 줄이시거나, AI PMO에서 CP 증액 승인을 먼저 받아 주세요.</span></div>' : '';
-
-  var body;
-  if (past) body = '<div class="bff-empty">과거 확정 버전에는 처리할 조정안이 없습니다.</div>';
-  else if (!cards.length) body = '<div class="bff-empty">검토가 필요한 조정안이 없습니다.<br>Agent가 구매 PO · SCM 투입계획 · ERP 가용예산 · 월 마감을 계속 보고 있습니다.</div>';
-  else if (!shown.length) body = '<div class="bff-empty">필터에 맞는 조정안이 없습니다.<br><button type="button" class="bff-link" onclick="bffFilterClear()">필터 모두 풀기</button></div>';
-  else body = shown.map(bffCard).join('')
-    + (shown.length < cards.length ? '<div class="bff-hidden">필터로 숨긴 조정안 ' + (cards.length - shown.length) + '건 · <button type="button" class="bff-link" onclick="bffFilterClear()">모두 보기</button></div>' : '');
-
-  var flow = (subD.length || confD.length || retD.length) ? '<div class="bff-flow"><div class="fh">기안 · 결재</div>'
-    + retD.map(function (d) { return '<div class="fr bad"><span>' + escHtml(d.no) + ' 반려</span><button type="button" class="bff-btn sm" onclick="agentDraftRedraftFinal(\'' + d.id + '\')">재기안</button></div>'; }).join('')
-    + subD.map(function (d) { return '<div class="fr sub"><span>' + escHtml(d.no) + ' 결재 대기</span><em>' + bffSigned(agentDraftNetFinal(d)) + '원</em></div>'; }).join('')
-    + confD.map(function (d) { return '<div class="fr ok"><span>' + escHtml(d.no) + ' 승인됨</span><em>' + bffSigned(agentDraftNetFinal(d)) + '원</em></div>'; }).join('')
-    + '</div>' : '';
-
-  var restore = (!exec && !past && dismissed.length) ? '<div class="bff-restore"><span>삭제한 Agent 제안 <b>' + dismissed.length + '</b>건</span>'
-    + '<button type="button" class="bff-link" onclick="agentGaRestoreBtnFinal()">다시 불러오기</button></div>' : '';
-
-  return ''
-    + '<div class="bff-list" data-bff-scroll="list">'
-    + '  <div class="bff-lh">'
-    + '    <b>검토 대기 ' + (cards.length - nOn) + '건</b><span class="bff-meta">반영 ' + nOn + ' · 삭제 ' + dismissed.length + '</span>'
-    + '    <span class="bff-fbtn"><button type="button" class="bff-btn sm' + (bffMenu || bffFilterOn() ? ' on' : '') + '" onclick="bffMenuToggle()" aria-haspopup="menu" aria-expanded="' + !!bffMenu + '">필터' + (bffFilterOn() ? ' 적용 중' : '') + ' ▾</button>' + bffMenuHtml(cards) + '</span>'
-    + '    <span class="bff-sp"></span>'
-    + ((!exec && !past && cards.length) ? ''
-        + '<span class="bff-seg" role="group" aria-label="보기 방식">'
-        +   '<button type="button" class="' + (bffCompact ? '' : 'on') + '" aria-pressed="' + !bffCompact + '" onclick="bffCompactSet(false)" title="바뀌는 곳까지 다 봅니다">자세히</button>'
-        +   '<button type="button" class="' + (bffCompact ? 'on' : '') + '" aria-pressed="' + bffCompact + '" onclick="bffCompactSet(true)" title="조정안 한 건을 두 줄로 봅니다">간단히</button></span>'
-        + (allPicked
-            ? '<button type="button" class="bff-btn sm" onclick="agentPickClearBtnFinal()">전부 되돌리기</button>'
-            : '<button type="button" class="bff-btn sm" onclick="agentPickAllBtnFinal()" title="택1 조정안은 1안으로 반영합니다">전부 반영</button>') : '')
-    + '  </div>'
-    +    cpWarn + body + restore + flow
-    + '</div>';
-}
-
 
 /* ── 대화 기록 — 지난 대화를 날짜별로 · 검색 (목업: 지난 대화 내용은 상수) ── */
 var BFF_CHAT_HIST = [
@@ -579,7 +403,7 @@ function bffAcctProps(acct) {
   var out = [];
   bffCards().forEach(function (c) {
     var p;
-    if (c.g) p = agentFindProposalFinal(c.sel || (c.g.ids.indexOf(bffFocus) >= 0 ? bffFocus : c.g.ids[0]));
+    if (c.g) p = agentFindProposalFinal(c.sel || c.g.ids[0]);
     else p = c.p;
     if (!p) return;
     if ((p.legs || []).some(function (l) { return l.acct === acct; })) out.push({ p: p, c: c });
@@ -587,66 +411,85 @@ function bffAcctProps(acct) {
   return out;
 }
 function bffBanner(x, acct) {
-  var p = x.p, c = x.c, picked = !!agentMiniSelFinal[p.id];
-  var leg = (p.legs || []).filter(function (l) { return l.acct === acct; }).reduce(function (t, l) { return t + l.delta; }, 0);
-  var title = c.g ? (c.g.titles || {})[p.id] || p.title : p.title;
-  var exec = agentIsExecFinal();
-  var asking = typeof agentGaDelArmFinal !== 'undefined' && agentGaDelArmFinal === c.p.id;
-  var acts = exec ? '' : asking
-    ? '<span class="ask">이 조정안을 삭제할까요?</span><button type="button" class="bff-btn sm" onclick="agentGaDeleteCancelFinal()">취소</button>'
-      + '<button type="button" class="bff-dark sm" onclick="agentGaDeleteFinal(\'' + c.p.id + '\')">삭제</button>'
+  var p = x.p, c = x.c, g = c.g, picked = !!agentMiniSelFinal[p.id];
+  var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
+  var canAct = !agentIsExecFinal() && !past;
+  var key = c.p.id, open = !!bffWhyOpen[key];
+  var choosing = g && !c.sel;
+  var legs = (p.legs || []).filter(function (l) { return l.delta; });
+  var multi = legs.map(function (l) { return l.acct; }).filter(function (a, i, arr) { return arr.indexOf(a) === i; }).length > 1;
+  var cls = function (v) { return v > 0 ? 'up' : v < 0 ? 'down' : ''; };
+  var amt;
+  if (choosing) amt = '';
+  else if (multi) amt = '<span class="mv">' + legs.slice().sort(function (a, b) { return a.delta - b.delta; }).map(function (l) {
+      return '<span class="' + (l.acct === acct ? 'me' : '') + '">' + escHtml(l.acct) + ' <b class="' + cls(l.delta) + '">' + bffSigned(l.delta) + '</b></span>';
+    }).join('<i aria-hidden="true">→</i>') + '</span>';
+  else {
+    var leg = (p.legs || []).filter(function (l) { return l.acct === acct; }).reduce(function (t, l) { return t + l.delta; }, 0);
+    amt = '<span class="a ' + cls(leg) + '">' + bffSigned(leg) + '원</span>';
+  }
+  var title = g ? (c.sel ? (g.ids.indexOf(c.sel) + 1) + '안 · ' + ((g.titles || {})[c.sel] || p.title) : g.problem) : p.title;
+  var asking = typeof agentGaDelArmFinal !== 'undefined' && agentGaDelArmFinal === key;
+  var acts = !canAct ? '' : asking
+    ? '<span class="ask">삭제할까요?</span><button type="button" class="bff-btn sm" onclick="agentGaDeleteCancelFinal()">취소</button>'
+      + '<button type="button" class="bff-dark sm" onclick="agentGaDeleteFinal(\'' + key + '\')">삭제</button>'
     : picked
     ? '<button type="button" class="bff-btn sm" onclick="bffPickRow(\'' + p.id + '\',false)">되돌리기</button>'
-    : '<button type="button" class="bff-ghost sm" onclick="agentGaDeleteAskFinal(\'' + (c.p.id) + '\')">삭제</button>'
-      + '<button type="button" class="bff-go sm" onclick="bffPickRow(\'' + p.id + '\',true)">반영</button>';
+    : '<button type="button" class="bff-ghost sm" onclick="agentGaDeleteAskFinal(\'' + key + '\')">삭제</button>'
+      + (choosing ? '' : '<button type="button" class="bff-go sm" onclick="bffPickRow(\'' + p.id + '\',true)">반영</button>');
+  // 택1 — 방법 고르기(고르면 반영)
+  var opts = (choosing && canAct) ? '<div class="bff-opts">' + g.ids.map(function (id, i) {
+      var o = agentFindProposalFinal(id), n = bffNet(o);
+      return '<button type="button" class="bff-opt" onclick="bffPickRow(\'' + id + '\',true)">'
+        + '<span class="t"><b>' + (i + 1) + '안</b> ' + escHtml((g.titles || {})[id] || o.title) + '<em>' + escHtml((g.options || {})[id] || '') + '</em></span>'
+        + '<span class="a ' + cls(n) + '">' + ((o.legs || []).length > 1 && n === 0 ? '이관 ±0' : bffSigned(n)) + '</span><span class="pk">선택</span></button>';
+    }).join('') + '</div>' : '';
   return '<div class="bff-band' + (picked ? ' ok' : '') + '" data-pid="' + p.id + '">'
-    + '<span class="bff-rtag ' + (picked ? 'dn' : 'p') + '">' + (picked ? '반영함' : '제안') + '</span>'
-    + '<span class="t">' + (c.g ? (c.g.ids.indexOf(p.id) + 1) + '안 · ' : '') + escHtml(title) + '</span>'
-    + '<span class="a">' + bffSigned(leg) + '원</span>'
-    + '<span class="bff-sp"></span>' + acts + '</div>';
+    + '<div class="r"><span class="bff-rtag ' + (picked ? 'dn' : 'p') + '">' + (picked ? '반영함' : choosing ? '택1' : '제안') + '</span>'
+    + (multi ? '<span class="bff-mvtag">계정 간 이동</span>' : '')
+    + '<span class="t" title="' + escHtml(title) + '">' + escHtml(title) + '</span>'
+    + amt
+    + '<span class="bff-sp"></span>'
+    + '<button type="button" class="bff-link mute" onclick="bffWhyToggle(\'' + key + '\')" aria-expanded="' + open + '">근거 ' + (open ? '▴' : '▾') + '</button>'
+    + acts + '</div>'
+    + opts
+    + (open ? bffWhyBox(g && !c.sel ? c.p : p, g) : '')
+    + '</div>';
 }
 function bffDetail(viewData, data, roll) {
   var acct = agentAiSheetFinal;
   var r = (roll.rows || []).find(function (x) { return x.acct === acct; }) || { plan: 0, done: 0, cp: 0 };
   var by = bffByAcct();
   var props = bffAcctProps(acct);
-  // 미리보기 — [상세에서 보기]로 온 인건비 조정안은 반영 전이라도 표에 줄을 넣어 보여 줌(노란 줄). 그리고 나서 원래대로
-  var preview = [];
-  if (acct === '인건비') {
-    props.forEach(function (x) {
-      if (x.p.id === bffFocus && !agentMiniSelFinal[x.p.id] && !x.c.g) { agentMiniSelFinal[x.p.id] = true; preview.push(x.p.id); }
-    });
-  }
-  var body;
-  try {
-    body = acct === '인건비' ? renderAgentLaborDetailFinal(viewData, roll)
+  // 표에는 [반영]한 조정안만 들어감(반영 전 제안은 위 조정안 줄에서만 봄)
+  var body = acct === '인건비' ? renderAgentLaborDetailFinal(viewData, roll)
       : acct === '외주비' ? renderAgentOutsourceDetailFinal(viewData, roll)
       : acct === '재료비' ? renderAgentMaterialDetailFinal(viewData, roll)
       : acct === '경비' ? renderAgentExpenseDetailFinal(viewData, roll)
       : acct === 'A/S Cost' ? renderAgentAsDetailFinal(viewData, roll)
       : renderBudgetAccountEditor(viewData, acct);
-  } finally {
-    preview.forEach(function (id) { agentMiniSelFinal[id] = false; });
-  }
-  // 조정안 띠 — 상세에서 보기로 고른 것을 맨 위로
-  props.sort(function (a, b) { return (b.p.id === bffFocus) - (a.p.id === bffFocus); });
+  var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
+  var pendIds = agentProposalsFinal('pending').filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; });
+  var cpPick = (!agentIsExecFinal() && !past && pendIds.length && typeof agentCpCheckFinal === 'function') ? agentCpCheckFinal(pendIds).imp : null;
+  var cpWarn = (cpPick && cpPick.overTotal) ? '<div class="bff-warn" role="alert"><b>반영한 대로 기안하면 CP 총액을 ' + fmt(-cpPick.remainAfter) + '원 넘습니다.</b></div>' : '';
   return ''
     + '<div class="bff-card bff-detail">'
     + '  <div class="bff-dh"><b>' + bffDot(acct) + escHtml(acct) + ' 예산내역</b>'
     + '    <span class="bff-meta">실적 ' + fmt(r.done) + ' · CP 승인액 ' + fmt(r.cp) + '</span>'
     + '    <span class="bff-sp"></span>'
     + '    <button type="button" class="bff-btn sm" onclick="agentAcctMonthlySetFinal(\'' + acct + '\')">월별 계획/실적 조회</button></div>'
+    + cpWarn
     + (props.length ? (function () {
         var nP = props.filter(function (x) { return !agentMiniSelFinal[x.p.id]; }).length, nD = props.length - nP;
-        var open = bffBandsOpen === null ? !!bffFocus : bffBandsOpen;
+        var open = bffBandsOpen;
         return '<div class="bff-bands' + (open ? ' open' : '') + '">'
           + '<button type="button" class="bh" onclick="bffBandsToggle()" aria-expanded="' + open + '">'
           +   '<b>이 계정 조정안 ' + props.length + '건</b>'
           +   (nP ? '<span class="bff-rtag p">제안 ' + nP + '</span>' : '') + (nD ? '<span class="bff-rtag dn">반영 ' + nD + '</span>' : '')
-          +   '<span class="hint">표에서 노란 줄 = 제안 · 초록 줄 = 반영</span><span class="bff-sp"></span><u>' + (open ? '접기 ▴' : '펼치기 ▾') + '</u></button>'
+          +   '<span class="bff-sp"></span><u>' + (open ? '접기 ▴' : '펼치기 ▾') + '</u></button>'
           + (open ? props.map(function (x) { return bffBanner(x, acct); }).join('') : '') + '</div>';
       })() : '')
-    + '  <div class="agga-col detail acc bff-dbody" data-preview="' + preview.join(',') + '"><div class="agga-col-body detail">' + body + '</div></div>'
+    + '  <div class="agga-col detail acc bff-dbody"><div class="agga-col-body detail">' + body + '</div></div>'
     +    renderAgentAcctMonthlyPopFinal(viewData, acct)
     + '</div>';
 }
@@ -679,7 +522,7 @@ function bffSave() {                         // crud U — [저장] 계정 상�
   bffOpenAcct(acct);
   if (typeof showToast === 'function') showToast(acct + ' 표에 저장하지 않은 입력이 있습니다. 확인하고 [저장]을 한 번 더 눌러 주세요.');
 }
-// 스크롤해서 위 요약이 안 보이면 아래에 고정 줄(반영 후 · 남는 CP · [저장] · [기안 올리기])
+// 스크롤해서 위 요약이 안 보이면 아래에 고정 줄(반영 후 · 남은 CP · [저장] · [기안 올리기])
 function bffDockHtml(roll) {
   var by = bffByAcct(), cp = roll.cp || 0, plan = roll.plan || 0, after = plan + bffSum(by.picked), remain = cp - after;
   var pend = agentProposalsFinal('pending');
@@ -687,7 +530,7 @@ function bffDockHtml(roll) {
   var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
   return '<div class="bff-dock" aria-hidden="true">'
     + '<span class="k">반영 후</span><b class="v ok">' + fmt(after) + '<small>원</small></b>'
-    + '<span class="k">' + (remain < 0 ? 'CP 초과' : '남는 CP') + '</span><b class="v' + (remain < 0 ? ' bad' : '') + '">' + fmt(Math.abs(remain)) + '<small>원</small></b>'
+    + '<span class="k">' + (remain < 0 ? 'CP 초과' : '남은 CP') + '</span><b class="v' + (remain < 0 ? ' bad' : '') + '">' + fmt(Math.abs(remain)) + '<small>원</small></b>'
     + '<span class="bff-sp"></span>'
     + (past ? '' : bffSaveBtn(true) + '<button type="button" class="bff-pri" ' + (selN ? '' : 'disabled') + ' onclick="agentSimDraftFinal()">기안 올리기' + (selN ? ' ' + selN + '건' : '') + ' →</button>')
     + '<button type="button" class="bff-ghost sm" onclick="window.scrollTo({top:0,behavior:\'smooth\'})" title="맨 위로">맨 위 ↑</button>'
@@ -697,7 +540,7 @@ function bffDockHtml(roll) {
   if (typeof window === 'undefined' || window.__bffDock) return;
   window.__bffDock = true;
   var tick = function () {
-    var d = document.querySelector('#s-budget .bff-dock'), t = document.querySelector('#s-budget .bff-tabs');
+    var d = document.querySelector('#s-budget .bff-dock'), t = document.querySelector('#s-budget .bff-accs');
     if (!d || !t) return;
     var show = t.getBoundingClientRect().bottom < 0;
     d.classList.toggle('show', show); d.setAttribute('aria-hidden', String(!show));
@@ -714,24 +557,26 @@ renderAgentGaViewFinal = function (viewData, data, projInfo, roll) {
   bffInjectStyle();
   agentSimFixScrollerFinal();
   agentManualSyncAllFinal();
-  if (agentAiSheetFinal) bffLastAcct = agentAiSheetFinal;
+  if (!agentAiSheetFinal) agentAiSheetFinal = bffLastAcct || bffFirstAcct(roll);
+  bffLastAcct = agentAiSheetFinal;
   var folded = bffAgentFolded();
-  var left = agentAiSheetFinal ? bffDetail(viewData, data, roll) : '<div class="bff-card bff-work">' + bffList() + '</div>';
+  var left = bffDetail(viewData, data, roll);
   var right = folded
     ? '<button type="button" class="bff-rail" onclick="bffAgentFold(false)" title="Agent와 대화 칸 펼치기" aria-label="Agent와 대화 칸 펼치기" aria-expanded="false">'
       + '<span class="av" aria-hidden="true">A</span><span class="t">Agent와 대화</span><span class="o" aria-hidden="true">‹</span></button>'
     : '<div class="bff-split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="대화 칸 폭 조절 — 끌거나 ← → 키, 두 번 누르면 기본 폭"'
       + ' title="끌어서 폭 조절 · 두 번 누르면 기본 폭" onpointerdown="bffSplitStart(event)" ondblclick="bffSplitReset()" onkeydown="bffSplitKey(event)"><i></i></div>'
       + '<div class="bff-card bff-aside">' + bffChat(false) + '</div>';
-  var main = '<div class="bff-row ' + (agentAiSheetFinal ? 'detail' : 'list') + (folded ? ' folded' : '') + '"'
+  var main = '<div class="bff-row detail' + (folded ? ' folded' : '') + '"'
     + (bffAgent.w ? ' style="--bff-aw:' + bffAgent.w + 'px"' : '') + '>'
     + '<div class="bff-main">' + left + '</div>' + right + '</div>';
   return ''
-    + '<div class="agent-shell bff' + (agentAiSheetFinal ? ' is-detail' : '') + '">'
+    + '<div class="agent-shell bff is-detail">'
     +    bffHero(viewData, data, roll)
     +    renderAgentRiskFocusFinal(roll)
     +    main
     +    bffDockHtml(roll)
+    +    bffAllHtml()
     + '</div>'
     + (agentApprovalPopupFinal.length ? renderAgentApprovalPopupFinal() : '')
     + renderAgentReturnNoticeFinal()
@@ -740,41 +585,38 @@ renderAgentGaViewFinal = function (viewData, data, projInfo, roll) {
     + renderAgentCpOverPopFinal()
     + renderAgentHistPopFinal();
 };
+// 처음 열 계정 — 반영 안 한 제안이 있는 첫 계정, 없으면 첫 계정
+function bffFirstAcct(roll) {
+  var list = (roll.rows || []).map(function (r) { return r.acct; });
+  if (!list.length) list = BFF_ACCTS;
+  for (var i = 0; i < list.length; i++) {
+    if (bffAcctProps(list[i]).some(function (x) { return !agentMiniSelFinal[x.p.id]; })) return list[i];
+  }
+  return list[0];
+}
+// [전체 보기] 팝업 — 계정별로 모든 조정안. 여러 계정에 걸친 건 처음 나온 계정에 한 번만
+function bffAllHtml() {
+  if (!bffAllOpen) return '';
+  var seen = {}, n = 0;
+  var secs = BFF_ACCTS.map(function (a) {
+    var rows = bffAcctProps(a).filter(function (x) { if (seen[x.c.p.id]) return false; seen[x.c.p.id] = 1; return true; });
+    n += rows.length;
+    if (!rows.length) return '';
+    return '<section><button type="button" class="sh" onclick="bffAllGo(\'' + a + '\')">' + bffDot(a) + escHtml(a) + ' <span>' + rows.length + '건</span><u>예산내역 보기 →</u></button>'
+      + rows.map(function (x) { return bffBanner(x, a); }).join('') + '</section>';
+  }).join('');
+  return '<div class="bff-allbg" onclick="if(event.target===this) bffAllToggle(false)">'
+    + '<div class="bff-all" role="dialog" aria-modal="true" aria-label="조정안 전체">'
+    + '<div class="hd"><b>조정안 전체 ' + n + '건</b><span class="bff-sp"></span><button type="button" class="bff-btn sm" onclick="bffAllToggle(false)">닫기</button></div>'
+    + '<div class="bd" data-bff-scroll="all">' + (secs || '<div class="bff-empty">조정안이 없습니다.</div>') + '</div></div></div>';
+}
 
 /* ── 동작 ────────────────────────────────────────────────────────────── */
 function bffDisarm() { if (typeof agentGaDelArmFinal !== 'undefined') agentGaDelArmFinal = ''; }
-function bffView(v) {                         // crud N — [예산 조정안 · Agent] / [계정 상세] 전환
-  bffDisarm();
-  bffMenu = '';
-  if (v === 'list') agentAiSheetFinal = '';
-  else if (!agentAiSheetFinal) agentAiSheetFinal = bffLastAcct || '인건비';
-  renderBudgetPage();
-  bffTop();
-}
 function bffOpenAcct(acct) {                  // crud R — 위 계정 칸을 눌러 그 계정 상세 조회
-  bffMenu = ''; bffDisarm();
-  if (agentAiSheetFinal !== acct) bffFocus = '';
+  bffDisarm();
   agentAiSheetFinal = acct;
   renderBudgetPage();
-}
-function bffGo(pid) {                         // crud R — 조정안의 [상세에서 보기] → 그 계정 상세, 바뀌는 줄 노란색
-  var p = agentFindProposalFinal(pid);
-  if (!p) return;
-  var g = bffGroup(pid);
-  bffFocus = pid;
-  bffMenu = ''; bffDisarm();
-  agentAiSheetFinal = (p.legs || []).length > 1 && g ? g.acct : p.acct;
-  if (agentAiSheetFinal === '인건비' && typeof agentLabKindFinal !== 'undefined') agentLabKindFinal = 'direct';
-  renderBudgetPage();
-  setTimeout(function () {
-    bffSeekTab(pid);
-    var hit = document.querySelector('#s-budget .bff-dbody tr[data-bff-pid="' + pid + '"]') || document.querySelector('#s-budget .bff-dbody tr.bff-hl, #s-budget .bff-dbody tr.bff-dn');
-    var band = document.querySelector('#s-budget .bff-band[data-pid="' + pid + '"]');
-    var el = hit || band;
-    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
-    if (hit) { hit.classList.add('bff-flash'); setTimeout(function () { hit.classList.remove('bff-flash'); }, 1900); }
-  }, 60);
 }
 function bffPickRow(pid, on) {                // crud U — 계정 상세 띠에서 [반영] / [되돌리기] → 표의 그 줄로 가서 잠깐 노랗게
   agentAiPickFinal(pid, on);
@@ -810,19 +652,12 @@ function bffFlashRow(pid) {
     setTimeout(function () { tr.classList.remove('bff-flash'); }, 1900);
   });
 }
-function bffBandsToggle() {                   // crud R — 계정 상세 「이 계정 조정안」 줄 펼치기/접기
-  var cur = bffBandsOpen === null ? !!bffFocus : bffBandsOpen;
-  bffBandsOpen = !cur; renderBudgetPage();
-}
+function bffBandsToggle() { bffBandsOpen = !bffBandsOpen; renderBudgetPage(); }   // crud R — 「이 계정 조정안」 줄 펼치기/접기
+function bffAllToggle(on) { bffAllOpen = !!on; bffDisarm(); renderBudgetPage(); }   // crud R — [전체 보기] 조정안 전체 팝업 열기/닫기
+function bffAllGo(acct) { bffAllOpen = false; bffOpenAcct(acct); }                // crud R — 팝업에서 계정 예산내역으로
 function bffWhyToggle(id) { bffWhyOpen[id] = !bffWhyOpen[id]; renderBudgetPage(); }   // crud R — 근거 자세히 펼치기/접기
-function bffCompactSet(on) {                 // crud R — 조정안 보기 방식 [자세히] / [간단히](한 건 = 두 줄)
-  bffCompact = !!on; bffOpenCard = {};
-  try { localStorage.setItem('bff-compact', on ? '1' : '0'); } catch (e) { /* 저장 막힘 */ }
-  renderBudgetPage();
-}
-function bffCardOpen(id) { bffOpenCard[id] = !bffOpenCard[id]; renderBudgetPage(); }   // crud R — 간단히 보기에서 카드 하나 펼치기/접기
 function bffAgentFold(on) {                   // crud N — Agent 대화 칸 접기/펼치기(화면마다 따로 기억)
-  if (agentAiSheetFinal) bffAgent.foldDetail = !!on; else bffAgent.foldList = !!on;
+  bffAgent.foldDetail = !!on;
   bffAgentSave(); renderBudgetPage();
   if (!on) setTimeout(function () { var i = document.getElementById('agent-chat-input'); if (i) i.focus({ preventScroll: true }); }, 30);
 }
@@ -855,38 +690,16 @@ function bffSplitKey(e) {                     // crud N — 키보드로 폭 조
   bffAgent.w = bffAgentClamp(row, aside.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 32 : -32));
   row.style.setProperty('--bff-aw', bffAgent.w + 'px'); bffAgentSave();
 }
-function bffMenuToggle() { bffMenu = bffMenu ? '' : 'root'; bffMenuDraft = null; renderBudgetPage(); }   // crud N — [필터 ▾] 메뉴 열기/닫기
-function bffMenuGo(k) { bffMenu = k; bffMenuDraft = Object.assign({}, bffFilter[k]); renderBudgetPage(); }   // crud N — 계정별 › / 날짜별 › 체크 목록 열기
-function bffMenuPick(v, on) { bffMenuDraft = bffMenuDraft || {}; bffMenuDraft[v] = !on; renderBudgetPage(); }   // crud N — 체크 하나
-function bffMenuAll(on) {                     // crud N — (모두 선택)
-  var cards = bffCards(), d = {};
-  cards.forEach(function (c) { var v = bffMenu === 'acct' ? bffAcctOfCard(c.p) : bffDateOf(c.p); d[v] = !on; });
-  bffMenuDraft = d; renderBudgetPage();
-}
-function bffMenuOk() {                        // crud R — 필터 [확인] → 고른 것만 조회
-  if (bffMenu === 'acct' || bffMenu === 'date') bffFilter[bffMenu] = Object.assign({}, bffMenuDraft || {});
-  bffMenu = ''; bffMenuDraft = null; renderBudgetPage();
-}
-function bffMenuClose() { bffMenu = ''; bffMenuDraft = null; renderBudgetPage(); }   // crud N — 필터 [취소]
-function bffFilterClear() { bffFilter = { acct: {}, date: {} }; bffMenu = ''; bffMenuDraft = null; renderBudgetPage(); }   // crud R — 필터 모두 풀기
-function bffTop() {
-  var h = document.querySelector('#s-budget .bff-hero');
-  if (h && h.getBoundingClientRect().top < 0) window.scrollTo({ top: window.scrollY + h.getBoundingClientRect().top - 70 });
-}
-
-// 메뉴 밖을 누르면 닫기 · Esc 로 닫기
+// 대화 기록 밖을 누르면 닫기 · Esc 로 팝업 닫기
 (function bffOutside() {
   if (typeof document === 'undefined' || window.__bffOutside) return;
   window.__bffOutside = true;
   document.addEventListener('mousedown', function (e) {
-    if (bffHistOpen && !(e.target.closest && e.target.closest('.bff-histwrap'))) { bffHistOpen = false; renderBudgetPage(); return; }
-    if (!bffMenu) return;
-    if (e.target.closest && e.target.closest('.bff-fbtn')) return;
-    bffMenu = ''; bffMenuDraft = null; renderBudgetPage();
+    if (bffHistOpen && !(e.target.closest && e.target.closest('.bff-histwrap'))) { bffHistOpen = false; renderBudgetPage(); }
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (bffMenu) { bffMenu = ''; bffMenuDraft = null; renderBudgetPage(); }
+    if (bffAllOpen) { bffAllOpen = false; renderBudgetPage(); }
     else if (bffHistOpen) { bffHistOpen = false; renderBudgetPage(); }
   });
 })();
@@ -924,12 +737,11 @@ function bffPaintRows(root) {
   var dbody = root.querySelector('.bff-dbody');
   if (!dbody) return;
   var acct = agentAiSheetFinal;
-  var preview = (dbody.getAttribute('data-preview') || '').split(',').filter(Boolean);
   var rows = Array.prototype.slice.call(dbody.querySelectorAll('table tbody tr, table tr')).filter(function (tr) { return !tr.querySelector('th'); });
   var subHits = {};
   bffAcctProps(acct).forEach(function (x) {
     var p = x.p, picked = !!agentMiniSelFinal[p.id];
-    var isPrev = preview.indexOf(p.id) >= 0;
+    if (!picked) return;
     var keys = bffKeys(p, acct);
     if (!keys.length) return;
     var n = 0;
@@ -1054,11 +866,41 @@ function bffInjectStyle() {
   .bff-ver em.draft{color:#1d4ed8;background:#eff6ff}
   .bff-ver u{text-decoration:none;color:var(--mute2)}
   .bff-verwrap{margin-top:12px}
-  .bff-tabs{display:flex;align-items:center;gap:4px;height:54px;margin:12px -28px 0;padding:0 28px;border-bottom:1px solid #eceef2}
-  .bff-tab{height:54px;display:flex;align-items:center;gap:8px;padding:0 6px;margin-right:18px;border:0;background:none;border-bottom:2.5px solid transparent;
-    font-size:15px;font-weight:600;color:var(--mute);cursor:pointer}
-  .bff-tab:hover{color:var(--ink)}
-  .bff-tab.on{color:var(--ink);font-weight:700;border-color:var(--ink)}
+  .bff-pcount{font-size:13.5px;color:var(--ink2);white-space:nowrap;margin-left:6px}
+  .bff-pcount b{color:var(--prop);font-weight:700}
+  .bff-h1 .bff-link{white-space:nowrap}
+  .bff-fl{display:inline-flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap}
+  .bff-fl .f{font-weight:700;color:var(--ink2)}
+  .bff-fl .f.bad{color:var(--bad)}
+  .bff-fl .f.ok{color:var(--ok)}
+  .bff-fl .f+.f::before{content:"·";color:var(--mute2);margin-right:8px;font-weight:400}
+  .bff-mvtag{font-size:12px;font-weight:700;color:var(--ink2);background:#f1f3f6;border-radius:6px;padding:2px 7px;white-space:nowrap}
+  .bff-band .mv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:var(--mute)}
+  .bff-band .mv .me{color:var(--ink)}
+  .bff-band .mv b,.bff-band .a{font-weight:700;font-variant-numeric:tabular-nums}
+  .bff-band .mv i{font-style:normal;color:var(--mute2)}
+  #s-budget .bff .bff-band b.up,#s-budget .bff .bff-band .a.up{color:var(--up) !important}
+  #s-budget .bff .bff-band b.down,#s-budget .bff .bff-band .a.down{color:var(--down) !important}
+  .bff-band .bff-opts{margin:4px 0 4px}
+  .bff-band .bff-opt{padding:8px 12px}
+  .bff-band .bff-opt .pk{flex:none;height:28px;display:inline-flex;align-items:center;padding:0 12px;border-radius:7px;border:1px solid #dfe2e8;background:#fff;font-size:13px;font-weight:600;color:var(--ink2)}
+  .bff-band .bff-opt:hover .pk{border-color:#9ca3af;color:var(--ink)}
+  .bff-band .bff-whybox{margin:4px 0 6px}
+  .bff-whybox .wh{margin:8px 0 4px}
+  .bff-whybox .wh>span{display:block;font-weight:700;color:var(--ink2);margin-bottom:4px}
+  .bff-whybox .src{color:var(--mute);font-size:12.5px}
+  .bff-link.mute{color:var(--ink2);font-weight:600}
+  .bff-band .bff-link,.bff-band .t{white-space:nowrap}
+  .bff-band .bff-link{flex:none}
+  .bff-allbg{position:fixed;inset:0;z-index:1000;background:rgba(17,24,39,.32);display:flex;align-items:center;justify-content:center}
+  .bff-all{width:min(880px,calc(100vw - 80px));max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(16,24,40,.22)}
+  .bff-all .hd{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid var(--line)}
+  .bff-all .hd b{font-size:16px}
+  .bff-all .bd{overflow-y:auto;padding:4px 22px 18px}
+  .bff-all section{margin-top:14px}
+  .bff-all .sh{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:6px 0;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}
+  .bff-all .sh span{color:var(--mute);font-weight:600}
+  .bff-all .sh u{margin-left:auto;text-decoration:none;color:var(--blue);font-size:13px}
   .bff-cnt{font-size:12px;font-weight:700;color:var(--prop);background:var(--prop-bg);border-radius:99px;padding:1px 8px;line-height:18px}
   .bff-scope{margin-top:16px;font-size:13px;font-weight:700;color:var(--mute)}
   .bff-stats{display:grid;grid-template-columns:1fr 2fr;margin-top:6px}
@@ -1083,9 +925,10 @@ function bffInjectStyle() {
   .bff-st.red .v{color:var(--bad)}
   .bff-delta{display:inline-flex;margin-left:6px;font-style:normal;font-size:12px;font-weight:700;color:var(--ok);background:var(--ok-bg);border-radius:6px;padding:1px 7px;vertical-align:1px}
   .bff-gauge{margin-top:16px}
-  .bff-gauge .bar{height:10px;border-radius:99px;background:#eef0f3;display:flex;overflow:hidden}
+  .bff-gauge .bar{height:8px;border-radius:99px;background:#eef0f3;display:flex;overflow:hidden}
   .bff-gauge .bar i{display:block;height:100%;transition:width .25s ease}
-  .bff-gauge .plan{background:var(--ink)}
+  .bff-gauge .plan{background:#64748b}   /* [12/14] 거의 검정(#111827)이라 막대만 보였음 → 회색 */
+  .bff-gauge .bar i+i{box-shadow:inset 2px 0 0 #fff}   /* 회색 · 초록이 밝기가 비슷해 칸 사이 흰 틈으로도 구분 */
   .bff-gauge .pick{background:var(--ok-bar);min-width:10px}
   .bff-gauge .bar .rest{min-width:4px}
   .bff-gauge .lg b.pick{background:var(--ok-bar) !important}
@@ -1111,6 +954,24 @@ function bffInjectStyle() {
   .bff-acc.sel{background:#fff;border-color:var(--ink);box-shadow:0 2px 6px rgba(16,24,40,.08)}
   .bff-badge{margin-left:auto;font-size:12px;font-weight:700;color:var(--prop);background:var(--prop-bg);border-radius:99px;padding:2px 8px;white-space:nowrap}
   .bff-badge.ok{color:var(--ok);background:var(--ok-bg)}
+  /* [12/14] 계정 칸이 꽉 차 보임 — 회색 판 · 굵은 숫자 · 색 배지 5개 → 판 없이 세로 줄로 나눈 한 줄(위 CP 총액 | 수립 예산과 같은 방식). 금액은 원 단위 그대로 */
+  .bff-accs{gap:0;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+  .bff-acc{position:relative;background:none;border:0;border-radius:8px;padding:6px 16px 8px;min-height:0}
+  .bff-acc:first-child:not(.sel){padding-left:0}
+  .bff-acc+.bff-acc::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:1px;background:var(--line)}
+  .bff-acc:hover{background:#f8f9fb}
+  .bff-acc .m{font-weight:600;font-variant-numeric:tabular-nums}
+  .bff-acc .d{font-variant-numeric:tabular-nums}
+  .bff-acc.sel{background:#f1f3f6;border:0;box-shadow:none}
+  .bff-acc.sel .n{color:var(--ink);font-weight:700}
+  .bff-acc.sel::before,.bff-acc.sel+.bff-acc::before{display:none}
+  .bff-badge{margin-left:2px;padding:0;background:none;border-radius:0;font-weight:600}
+  .bff-badge.ok{background:none}
+  .bff-st .v,.bff-st .s,.bff-gauge .lg{font-variant-numeric:tabular-nums}
+  .bff-cmp{display:flex;align-items:flex-end;gap:clamp(14px,1.6vw,24px);min-width:0}
+  .bff-cmp .c{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+  .bff-cmp .ar{font-size:22px;color:var(--mute2);line-height:1;padding-bottom:6px}
+  .bff-cmp .after .v{color:var(--ok)}
 
   /* 조정안 + 대화 */
   /* [왼쪽] [경계 12px] [Agent 칸] — 칸 폭 기본 = 작업 폭의 36%(340~520px), 끌면 --bff-aw */
@@ -1337,9 +1198,10 @@ function bffInjectStyle() {
   .bff-bands .bh .hint{font-size:12.5px;color:var(--mute);margin-left:6px}
   .bff-bands .bh u{text-decoration:none;font-size:13px;font-weight:700;color:var(--blue)}
   #s-budget .bff .bff-bands .bh .bff-rtag{margin:0}
-  .bff-band{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line2);font-size:13.5px;color:var(--ink2);min-height:48px}
+  .bff-band{padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px;color:var(--ink2)}
+  .bff-band>.r{display:flex;align-items:center;gap:10px;min-height:36px}
   .bff-band .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .bff-band .a{font-weight:700;color:var(--ink);white-space:nowrap}
+  .bff-band .a{color:var(--ink);white-space:nowrap}
   #s-budget .bff .bff-band .bff-rtag{margin:0}
   .bff-band .ask{font-size:13px;font-weight:700;color:var(--ink)}
   #s-budget .bff .bff-dbody{margin:6px 8px 0;border:0 !important;box-shadow:none !important;background:transparent !important;
