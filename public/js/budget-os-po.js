@@ -746,3 +746,200 @@ function bopMpDecorate(html) {
   table.agos-flat .bop-mp-mark { display:inline-block; margin-top:4px; }`;
   document.head.appendChild(st);
 })();
+
+
+
+/* ── [2026.12.15] 상품재료비 — 월별 검수 예정 금액 (외주 월별 계획과 같은 방식) ─────────────────────
+   2026.12.08 협의 · 12.15 사용자 확인: POP에서 상품 확정 견적과 월별 납품 예정 금액을 받아 BMS의 월별 검수 예정 금액으로 쓰고,
+   외주와 마찬가지로 PM이 월별로 고칠 수 있게 합니다(외주 · 상품 모두 월별 수정 필요). 실투입(상품) 금액 = 그 달 검수 예정 금액.
+   · 상품은 비율 없이 금액만 입력. 합계 = 계획 금액, 마감된 달은 못 고침, 저장 = 실행예산 변경 → 수기 입력 조정안(결재).
+   · 기본값: [검수 주기대로 나누기](기존 검수 주기 칸 — 없애지 않음) / POP 확정 견적이 있으면 [POP 납품 예정대로].
+   · 고친 월별 값은 r.mgMonthly 에 두고, 그 때의 계획 금액 · 납품 기간 · 검수 주기를 함께 적어 둡니다(r.mgKey).
+     구매계획 수정에서 셋 중 하나라도 바뀌면 고친 월별 값은 쓰지 않고 다시 검수 주기대로 나눕니다.
+   공유 파일은 고치지 않습니다 — agentMatGoodsSpreadFinal 을 감싸고, 재료비 상세 렌더러 출력에 버튼만 붙입니다. */
+
+// 목업 — POP 확정 견적의 월별 납품 예정 금액(라이선스플러스 PO 4500241031, 5,200만 원)
+(function bopMgSeed() {
+  if (typeof AGENT_MAT_PO_SEED_FINAL === 'undefined' || !AGENT_MAT_PO_SEED_FINAL['mi-1001']) return;
+  AGENT_MAT_PO_SEED_FINAL['mi-1001'].popPlan = { '2026-09': 10400000, '2026-12': 13900000, '2027-03': 13900000, '2027-06': 13800000 };
+})();
+function bopMgKey(r) { return [r.amount || 0, r.deliveryStart || '', r.deliveryEnd || '', r.inspectCycle || '월별'].join('|'); }
+function bopMgMonths(r) { return typeof monthRangeByDate === 'function' ? monthRangeByDate(r.deliveryStart || '', r.deliveryEnd || '') : []; }
+(function () {
+  const before = typeof agentMatGoodsSpreadFinal === 'function' ? agentMatGoodsSpreadFinal : null;
+  if (!before) return;
+  window.bopMgSpreadAuto = before;                       // 검수 주기대로 나눈 값(원래 계산)
+  agentMatGoodsSpreadFinal = function (x) {
+    if (x && x.mgMonthly && x.mgKey === bopMgKey(x)) {
+      const out = {};
+      Object.keys(x.mgMonthly).forEach(m => { if (x.mgMonthly[m]) out[m] = x.mgMonthly[m]; });
+      return out;
+    }
+    return before.apply(this, arguments);
+  };
+})();
+
+var bopMg = null;   // { id, rows: { 'YYYY-MM': 금액 } }
+function bopMgRow(id) { return (typeof agentMatGoodsFinal === 'function' ? agentMatGoodsFinal() : []).find(r => r.id === id) || null; }
+function bopMgOpen(id) {                               // crud R — 월별 검수 예정 팝업 열기
+  const r = bopMgRow(id); if (!r) return;
+  const sp = agentMatGoodsSpreadFinal(r), rows = {};
+  bopMgMonths(r).forEach(m => { rows[m] = Number(sp[m] || 0); });
+  bopMg = { id, rows };
+  renderBudgetPage();
+}
+function bopMgClose() { bopMg = null; renderBudgetPage(); }   // crud N — 닫기
+function bopMgFill(src) {                              // 마감 안 된 달만 src 값으로 채움
+  const r = bopMgRow(bopMg.id); if (!r) return;
+  bopMgMonths(r).filter(m => !bopMpLocked(m)).forEach(m => { bopMg.rows[m] = Number(src[m] || 0); });
+  renderBudgetPage();
+}
+function bopMgCycle() {                                // crud U — [검수 주기대로 나누기]
+  const r = bopMgRow(bopMg.id); if (!r) return;
+  const auto = window.bopMgSpreadAuto ? window.bopMgSpreadAuto(r) : {};
+  // 마감된 달 금액은 그대로 두고, 남은 금액을 검수 주기 달에 다시 나눔
+  const ms = bopMgMonths(r), open = ms.filter(m => !bopMpLocked(m)).filter(m => auto[m]);
+  const fixed = ms.filter(m => bopMpLocked(m)).reduce((t, m) => t + (bopMg.rows[m] || 0), 0);
+  const rest = (r.amount || 0) - fixed, out = {};
+  if (!open.length) { showToast('검수 주기에 맞는 마감 안 된 달이 없습니다. 금액을 직접 넣어 주세요.'); return; }
+  const unit = Math.floor(rest / open.length);
+  open.forEach((m, k) => { out[m] = k === open.length - 1 ? rest - unit * (open.length - 1) : unit; });
+  bopMgFill(out);
+}
+function bopMgPop() { const r = bopMgRow(bopMg.id); if (r && r.popPlan) bopMgFill(r.popPlan); }   // crud U — [POP 납품 예정대로]
+function bopMgInput(el) {                              // crud U — 검수 예정 금액 입력(다시 그리지 않음)
+  const n = Number(String(el.value).replace(/[^\d]/g, '')) || 0;
+  bopMg.rows[el.dataset.m] = n;
+  el.value = n ? bopMpFmt(n) : '';
+  const f = document.getElementById('bop-mg-foot'); if (f) f.innerHTML = bopMgFootHtml();
+}
+function bopMgSums() {
+  const r = bopMgRow(bopMg.id), ms = bopMgMonths(r);
+  const sum = ms.reduce((t, m) => t + (bopMg.rows[m] || 0), 0);
+  return { total: r.amount || 0, sum, diff: (r.amount || 0) - sum };
+}
+function bopMgFootHtml() {
+  const s = bopMgSums();
+  const msg = !s.diff ? '<span class="ok">계획 금액과 맞습니다</span>'
+    : s.diff > 0 ? `<span class="bad">계획 금액보다 ${bopMpFmt(s.diff)}원 모자랍니다</span>`
+    : `<span class="bad">계획 금액보다 ${bopMpFmt(-s.diff)}원 많습니다</span>`;
+  return `<td>합계</td><td class="num">${bopMpFmt(s.sum)}원</td><td>${msg}</td>`;
+}
+function bopMgSave() {                                 // crud U — 월별 검수 예정 저장(실행예산 변경 · 결재 대상)
+  const r = bopMgRow(bopMg.id); if (!r) return;
+  const s = bopMgSums();
+  if (s.diff) { showToast(`월별 합계가 계획 금액(${bopMpFmt(s.total)}원)과 ${bopMpFmt(Math.abs(s.diff))}원 다릅니다. 맞춘 뒤 저장해 주세요.`); return; }
+  const before = agentMatGoodsSpreadFinal(r);
+  const ms = bopMgMonths(r);
+  if (!ms.some(m => (bopMg.rows[m] || 0) !== Number(before[m] || 0))) { bopMg = null; showToast('바뀐 내용이 없습니다.'); renderBudgetPage(); return; }
+  const prev = JSON.parse(JSON.stringify(r));
+  r.mgMonthly = {}; ms.forEach(m => { r.mgMonthly[m] = bopMg.rows[m] || 0; });
+  r.mgKey = bopMgKey(r);
+  if (typeof agentMatDeltaAddFinal === 'function') agentMatDeltaAddFinal('goods', '상품재료비', prev, r);
+  const lb = `${r.productDetail || r.small || ''}${r.poNo ? ' PO ' + r.poNo : ''}`;
+  agentHandRecordFinal('재료비', '상품재료비', `월별 검수 예정 금액 변경 · ${lb}`,
+    agentMonthsDiffFinal(agentMatGoodsSpreadFinal(r), before), [r]);
+  r.bopMgEdited = true;
+  bopMg = null;
+  agentHandToastFinal(`월별 검수 예정 금액을 바꿨습니다 (${lb})`);
+  renderBudgetPage();
+}
+function bopMgPopHtml() {
+  if (!bopMg) return '';
+  const r = bopMgRow(bopMg.id); if (!r) return '';
+  const can = typeof agentCanEditFinal === 'function' ? agentCanEditFinal() : true;
+  const ms = bopMgMonths(r), hasOpen = ms.some(m => !bopMpLocked(m));
+  const pop = r.popPlan || null;
+  const body = ms.map(m => {
+    const a = bopMg.rows[m] || 0, lock = bopMpLocked(m) || !can;
+    const label = `${Number(m.slice(0, 4))}년 ${Number(m.slice(5, 7))}월`;
+    return `<tr class="${bopMpLocked(m) ? 'lock' : ''}">
+      <td><b>${label}</b></td>
+      <td class="num">${lock ? bopMpFmt(a) + '원'
+        : `<span class="bop-mp-in amt"><input data-m="${m}" inputmode="numeric" value="${a ? bopMpFmt(a) : ''}" placeholder="0" oninput="bopMgInput(this)" aria-label="${label} 검수 예정 금액"><i>원</i></span>`}</td>
+      <td>${bopMpLocked(m) ? '<em class="bop-mp-st done">마감</em>' : pop && pop[m] ? `<span class="bop-mg-pop">POP 납품 예정 ${bopMpFmt(pop[m])}원</span>` : '<em class="bop-mp-st">예정</em>'}</td>
+    </tr>`;
+  }).join('');
+  return `
+    <div class="agv-pop-dim" onclick="if(event.target===this)bopMgClose()">
+      <div class="agv-pop bop-mp" role="dialog" aria-modal="true" aria-label="월별 검수 예정 금액">
+        <div class="agv-pop-head">
+          <div><strong>월별 검수 예정 금액</strong><span>${escHtml(r.productDetail || r.small || '')} · ${escHtml(r.vendor || r.manufacturer || '')}</span></div>
+          <button class="agv-pop-x" onclick="bopMgClose()" aria-label="닫기">✕</button>
+        </div>
+        <div class="agv-pop-body">
+          <dl class="bop-mp-info">
+            <div><dt>PO번호</dt><dd>${r.poNo ? escHtml(r.poNo) : '<span class="agos-none">아직 없음(계약 대기)</span>'}</dd></div>
+            <div><dt>납품 기간</dt><dd>${escHtml(r.deliveryStart || '')} ~ ${escHtml(r.deliveryEnd || '')}</dd></div>
+            <div><dt>검수 주기</dt><dd>${escHtml(r.inspectCycle || '월별')}</dd></div>
+            <div><dt>계획 금액</dt><dd><b>${bopMpFmt(r.amount || 0)}원</b></dd></div>
+          </dl>
+          <ul class="bop-mp-rule">
+            <li>그 달 검수 예정 금액이 그 달 <b>상품 실투입 금액</b>이 됩니다. POP 확정 견적의 월별 납품 예정 금액을 받아 기본값으로 씁니다.</li>
+            <li>달마다 금액을 고칠 수 있습니다. 합계는 계획 금액과 같아야 하고, 마감된 달은 고칠 수 없습니다.</li>
+            <li>저장하면 실행예산 변경으로 [예산 조정안]에 올라가 결재를 거칩니다. 구매계획에서 금액 · 납품 기간 · 검수 주기를 바꾸면 다시 검수 주기대로 나뉩니다.</li>
+          </ul>
+          ${can && hasOpen ? `<div class="bop-mp-bar">
+            <button type="button" class="agos-ed" onclick="bopMgCycle()">검수 주기대로 나누기</button>
+            ${pop ? '<button type="button" class="agos-ed" onclick="bopMgPop()">POP 납품 예정대로</button>' : ''}
+            <span>마감 안 된 달만 바뀝니다</span>
+          </div>` : ''}
+          <table class="bop-mp-tb">
+            <thead><tr><th>월</th><th class="num">검수 예정 금액</th><th>참고</th></tr></thead>
+            <tbody>${body}</tbody>
+            <tfoot><tr id="bop-mg-foot">${bopMgFootHtml()}</tr></tfoot>
+          </table>
+        </div>
+        <div class="agv-pop-foot">
+          ${can && hasOpen ? '<button class="agv-ok" onclick="bopMgSave()">저장</button>' : ''}
+          <button class="agv-cancel" onclick="bopMgClose()">닫음</button>
+        </div>
+      </div>
+    </div>`;
+}
+// 상품재료비 표 — 계획 금액 아래 [월별 검수 예정 수정 / 조회] · 바꾼 줄 표시 + 팝업
+function bopMgDecorate(html) {
+  if (typeof html !== 'string' || html.indexOf('agmg') < 0 || typeof document === 'undefined') return html;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const table = tpl.content.querySelector('table.agmg');
+  if (!table || !table.tBodies[0]) return html;
+  const heads = Array.prototype.map.call(table.querySelectorAll('thead th'), th => th.textContent.trim());
+  const iAmt = heads.indexOf('계획 금액'), iPo = heads.indexOf('PO번호'), iSt = heads.indexOf('상태');
+  const can = typeof agentCanEditFinal === 'function' ? agentCanEditFinal() : true;
+  const list = typeof agentMatGoodsFinal === 'function' ? agentMatGoodsFinal() : [];
+  Array.prototype.forEach.call(table.tBodies[0].rows, tr => {
+    let r = null;
+    const ed = tr.querySelector('button[onclick*="agentMatGoodsOpenFinal"]');
+    const mm = ed && /agentMatGoodsOpenFinal\('([^']+)'\)/.exec(ed.getAttribute('onclick'));
+    if (mm) r = list.find(x => x.id === mm[1]);
+    else if (iPo >= 0 && tr.cells[iPo]) {
+      const no = String((tr.cells[iPo].firstChild || {}).textContent || '').trim();
+      r = no ? list.find(x => x.poNo === no) : null;
+    }
+    if (!r || !tr.cells[iAmt]) return;
+    const open = bopMgMonths(r).some(m => !bopMpLocked(m));
+    tr.cells[iAmt].insertAdjacentHTML('beforeend', `<button type="button" class="bop-mp-btn" onclick="event.stopPropagation();bopMgOpen('${r.id}')">${can && open ? '월별 검수 예정 수정' : '월별 검수 예정 조회'}</button>`);
+    if (r.bopMgEdited && iSt >= 0 && tr.cells[iSt] && typeof agentHandOpenFinal === 'function' && agentHandOpenFinal(r.handPid)) {
+      tr.cells[iSt].insertAdjacentHTML('beforeend', '<em class="aglb-st hand bop-mp-mark">월별 검수 예정 변경(결재전)</em>');
+    }
+  });
+  return tpl.innerHTML + bopMgPopHtml();
+}
+(function () {
+  const before = window.renderAgentMaterialDetailFinal;
+  if (typeof before !== 'function') return;
+  window.renderAgentMaterialDetailFinal = function () { return bopMgDecorate(before.apply(this, arguments)); };
+})();
+(function bopMgStyle() {
+  if (typeof document === 'undefined' || document.getElementById('bop-mg-style')) return;
+  const st = document.createElement('style');
+  st.id = 'bop-mg-style';
+  st.textContent = `
+  table.agmg .bop-mp-btn { display:block; margin:6px 0 0 auto; height:28px; padding:0 10px; border:1px solid #c7d2e3; border-radius:6px;
+    background:#fff; color:#1f3f7a; font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
+  table.agmg .bop-mp-btn:hover { background:#f1f5fb; border-color:#3b5fa6; }
+  table.agmg .bop-mp-mark { display:inline-block; margin-top:4px; }
+  .bop-mg-pop { font-size:13px; color:#5b6576; }`;
+  document.head.appendChild(st);
+})();
