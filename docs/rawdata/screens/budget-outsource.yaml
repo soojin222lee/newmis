@@ -844,7 +844,7 @@ elements:
         수기 입력 조정안으로 올린다(agentHandRecordFinal — '월별 계획(도급 업무 비율) 변경 · 업체 PO번호 · 월 배분만 변경'). 12/08 결정 — 비율 변경 = 실행예산 변경이라 결재를 거쳐 ERP에 반영.
       validation: "합계 ≠ 계약 금액(끝 원 단위 넘게 차이) → '월별 합계가 계약 금액(N원)과 N원 다릅니다. 맞춘 뒤 저장해 주세요.' 토스트"
       state_writes: [osv3VendorsV3.pos.plan, AGENT_PROPOSALS_FINAL, AGENT_HAND_EDITS_FINAL, bopMp]
-    backend: { note: "실행예산 변경 결재 후 BMS가 월별 계획(계약금 × 비율)으로 ERP 실투입 생성 — 목업 미구현" }
+    backend: { note: "실행예산 변경 결재 후 BMS가 월별 계획(계약금 × 비율)으로 ERP 실투입 생성 — 생성 · 취소는 원가현황 > 전체 현황 [실투입 생성](budget-status.yaml btn-status-ri-open)" }
     result: 예산 조정안에 수기 입력 1건 · 표 상태 칸에 '월별 계획 변경(결재전)'
 
   - id: btn-os-mp-close

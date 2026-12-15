@@ -496,7 +496,7 @@ function bopOsSubtotal(html) {
     amount: 36000000, mm: 0, actual: 18000000, planned: 18000000,
     plan: { '2026-09': { amount: 6000000, mm: 0 }, '2026-10': { amount: 6000000, mm: 0 }, '2026-11': { amount: 6000000, mm: 0 },
             '2026-12': { amount: 6000000, mm: 0 }, '2027-01': { amount: 6000000, mm: 0 }, '2027-02': { amount: 6000000, mm: 0 } },
-    quote: null });
+    quote: null, lineId: 'pl-' + (typeof osv3LineSeqV3 !== 'undefined' ? ++osv3LineSeqV3 : 'po118') });
   v.pos.sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
   if (typeof agentOsSyncVendorFinal === 'function') agentOsSyncVendorFinal(v);
 })();
@@ -527,7 +527,7 @@ function bopMpSpread(amounts) {
   const r = bopMpLine(bopMp.vid, bopMp.i); if (!r) return;
   const months = bopMpMonths(r.x), open = months.filter(m => !bopMpLocked(m));
   if (!open.length) { showToast('마감 안 된 달이 없어 바꿀 수 없습니다.'); return; }
-  const fixed = months.filter(bopMpLocked).reduce((t, m) => t + (bopMp.rows[m] || 0), 0);
+  const fixed = months.filter(m => bopMpLocked(m)).reduce((t, m) => t + (bopMp.rows[m] || 0), 0);
   const rest = (r.x.amount || 0) - fixed;
   open.forEach((m, k) => { bopMp.rows[m] = amounts ? amounts[k] : 0; });
   if (!amounts) {
@@ -747,6 +747,238 @@ function bopMpDecorate(html) {
   document.head.appendChild(st);
 })();
 
+/* ── [2026.12.15] 원가현황 > 예산 확정 화면 — [실투입 생성] (외주 · 상품, BMS → ERP) ─────────────────────
+   2026.12.08 구매·외주·상품 개편 협의 TO-BE (2026.12.15 사용자 확인):
+   · POP의 "실투입 생성 요청" 절차는 없어지고, BMS가 확정된 월별 계획으로 외주 · 상품의 실투입을 계산 · 생성합니다.
+       외주(실투입대상 외주비) = PO 계약 금액 × 그 달 도급 업무 비율(월별 계획 금액, osv3LineMonthAmountV3)
+       상품(상품재료비)       = 그 달 검수 예정 금액(POP 월별 납품 예정 금액 → BMS 월별 검수 예정 금액, 목업은 agentMatGoodsSpreadFinal)
+   · PM이 대상 월과 PO를 골라 생성을 실행하면, BMS가 PO별 · 월별 실투입 금액을 ERP로 보내고 전표 생성을 요청,
+     응답으로 받은 전표번호 · 처리 상태를 그 실투입 건에 반영합니다(이후 POP에 제공 — 화면 밖).
+   · 위치: 사용자 지시(12/15)로 일단 원가현황 > [예산 확정 화면 →] 의 아래 버튼 줄(회의 화면 제안의 후보는 '전체 현황' 화면).
+     [실투입 생성]을 누르면 PO 목록을 열고,
+     생성 · 취소 라디오(기본 = 생성). 생성을 고르면 생성할 수 있는 PO만, 취소를 고르면 취소할 수 있는 PO만 보여 줍니다.
+   · 취소 = ERP에 마이너스 전표(89) 요청. 취소한 건은 다시 "생성할 수 있는 PO"로 돌아옵니다(재생성).
+   버튼은 예산 확정 화면을 다시 그리는 budget-status-view.js 가 둡니다(공유 budget-status-3.js 는 안 고침).
+   목업: 실투입 이력은 PO 줄 · 상품 품목 객체의 ri[월] = [{ type:'create'|'cancel', amount, slip, at }] (새로고침하면 사라짐). */
+// 목업 데이터 — 마감 전 당월(12월)에 걸친 외주 PO 1건 더(인젠트, 2026-11 ~ 2027-01). 11월은 마감 · 실투입 완료.
+(function bopRiSeed() {
+  if (typeof osv3VendorsV3 === 'undefined') return;
+  const v = osv3VendorsV3.find(x => x.id === 'v-injent');
+  if (!v || v.pos.some(x => x.poNo === '45000121')) return;
+  v.pos.push({ poNo: '45000121', fx: 'USD 10,900', start: '2026-11-01', end: '2027-01-31', contract: '데이터 마이그레이션 2차',
+    amount: 15000000, mm: 0, actual: 4500000, planned: 10500000,
+    plan: { '2026-11': { amount: 4500000, mm: 0 }, '2026-12': { amount: 6000000, mm: 0 }, '2027-01': { amount: 4500000, mm: 0 } },
+    quote: null, lineId: 'pl-' + (typeof osv3LineSeqV3 !== 'undefined' ? ++osv3LineSeqV3 : 'po121') });
+  v.pos.sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+  if (typeof agentOsSyncVendorFinal === 'function') agentOsSyncVendorFinal(v);
+})();
+var bopRi = null;   // 열린 실투입 팝업 { ym, mode: 'create'|'cancel', pick: { key: true }, done: 방금 처리 결과 }
+function bopRiCur() { return typeof CUR_YM !== 'undefined' ? CUR_YM : '2026-12'; }
+function bopRiYmLabel(m) { return `${Number(m.slice(0, 4))}년 ${Number(m.slice(5, 7))}월`; }
+function bopRiLog(o, m) { return (o && o.ri && o.ri[m]) || []; }
+function bopRiLast(o, m) { const l = bopRiLog(o, m); return l[l.length - 1] || null; }
+function bopRiNow() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function bopRiSlip(head, key, n) {                     // 목업 전표번호 — ERP 응답 대신 PO · 월 · 횟수로 고정값
+  let h = 7; const s = key + '#' + n;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100000000;
+  return head + String(h).padStart(8, '0');
+}
+// 대상 — PO가 있는 외주 계획 줄 + 상품 품목. 월별 금액: 외주 = 계약 × 도급 업무 비율, 상품 = 검수 예정 금액
+function bopRiTargets(m) {
+  const out = [];
+  (typeof osv3VendorsV3 !== 'undefined' ? osv3VendorsV3 : []).forEach(v => (v.pos || []).forEach(x => {
+    if (!x.poNo) return;
+    const amt = typeof osv3LineMonthAmountV3 === 'function' ? osv3LineMonthAmountV3(x, m) : 0;
+    out.push({ key: 'os|' + x.poNo, kind: '외주', obj: x, vendor: v.vendor, item: x.contract || v.contract || '', po: x.poNo,
+      total: x.amount || 0, amount: amt, basis: bopMpPct(amt, x.amount || 0) + '%', basisLabel: '도급 업무 비율' });
+  }));
+  const mats = typeof agentMatGoodsFinal === 'function' ? agentMatGoodsFinal() : [];
+  mats.forEach(r => {
+    if (!r.poNo) return;
+    const sp = typeof agentMatGoodsSpreadFinal === 'function' ? agentMatGoodsSpreadFinal(r) : {};
+    out.push({ key: 'mat|' + r.poNo, kind: '상품', obj: r, vendor: r.vendor || r.manufacturer || '', item: r.productDetail || r.small || '',
+      po: r.poNo, total: r.purchase || r.amount || 0, amount: Number(sp[m] || 0), basis: '검수 예정', basisLabel: '검수 예정 금액' });
+  });
+  out.forEach(t => { t.last = bopRiLast(t.obj, m); t.sent = !!(t.last && t.last.type === 'create'); });
+  return out;
+}
+// 고를 수 있는 달 — 마감 전 당월부터, 대상 PO에 금액이 있는 달(제 해석: 마감된 달은 실투입이 끝난 달로 봄)
+function bopRiMonths() {
+  const cur = bopRiCur(), set = {};
+  (typeof osv3VendorsV3 !== 'undefined' ? osv3VendorsV3 : []).forEach(v => (v.pos || []).forEach(x => {
+    if (x.poNo) bopMpMonths(x).forEach(m => { if (m >= cur) set[m] = 1; });
+  }));
+  (typeof agentMatGoodsFinal === 'function' ? agentMatGoodsFinal() : []).forEach(r => {
+    if (r.poNo) Object.keys(agentMatGoodsSpreadFinal(r) || {}).forEach(m => { if (m >= cur) set[m] = 1; });
+  });
+  set[cur] = 1;
+  return Object.keys(set).sort();
+}
+function bopRiList() {                                 // 지금 라디오에 맞는 줄만 — 생성: 금액 있고 안 보낸 것 / 취소: 보낸 것
+  const all = bopRiTargets(bopRi.ym);
+  return bopRi.mode === 'create' ? all.filter(t => t.amount > 0 && !t.sent) : all.filter(t => t.sent);
+}
+function bopRiOpen() { bopRi = { ym: bopRiCur(), mode: 'create', pick: {} }; bopRiRender(); }   // crud R — [실투입 생성] 팝업 열기
+function bopRiClose() { bopRi = null; bopRiRender(); }                                          // crud N — 닫기
+function bopRiMode(mode) { bopRi.mode = mode; bopRi.pick = {}; bopRi.done = null; bopRiRender(); }                // crud N — 생성 · 취소 라디오
+function bopRiMonth(m) { bopRi.ym = m; bopRi.pick = {}; bopRi.done = null; bopRiRender(); }                       // crud R — 대상 월 고르기
+function bopRiToggle(key, on) { if (on) bopRi.pick[key] = true; else delete bopRi.pick[key]; bopRiRender(); }   // crud N — 줄 고르기
+function bopRiToggleAll(on) { bopRi.pick = {}; if (on) bopRiList().forEach(t => { bopRi.pick[t.key] = true; }); bopRiRender(); }   // crud N — 모두 고르기
+function bopRiPicked() { return bopRiList().filter(t => bopRi.pick[t.key]); }
+function bopRiRun() {                                  // crud C(생성) / D(취소) — 고른 PO 실행
+  const p = bopRiPicked();
+  if (!p.length) { showToast(bopRi.mode === 'create' ? '실투입을 생성할 PO를 골라 주세요.' : '생성을 취소할 PO를 골라 주세요.'); return; }
+  const m = bopRi.ym, create = bopRi.mode === 'create';
+  const sum = p.reduce((t, x) => t + (create ? x.amount : x.last.amount), 0);
+  if (!confirm(create
+    ? `${bopRiYmLabel(m)} 실투입 ${p.length}건, 합계 ${bopMpFmt(sum)}원을 생성합니다.\nPO별 금액을 ERP로 보내고 전표 생성을 요청합니다.`
+    : `${bopRiYmLabel(m)} 실투입 ${p.length}건, 합계 ${bopMpFmt(sum)}원의 생성을 취소합니다.\nERP에 같은 금액의 마이너스 전표(89)를 요청합니다.`)) return;
+  p.forEach(t => {
+    const o = t.obj; if (!o.ri) o.ri = {};
+    const log = o.ri[m] || (o.ri[m] = []);
+    log.push({ type: create ? 'create' : 'cancel', amount: create ? t.amount : t.last.amount,
+      slip: bopRiSlip(create ? '88' : '89', t.key + m, log.length), state: create ? '전표 생성 완료' : '취소 전표 생성 완료', at: bopRiNow() });
+  });
+  bopRi.pick = {};
+  // 처리한 줄은 목록에서 빠지므로, 팝업 안에 결과를 남겨 둡니다(토스트만으로는 사라진 줄을 찾게 됨)
+  bopRi.done = { create, n: p.length, sum, rows: p.map(t => ({ vendor: t.vendor, po: t.po, slip: bopRiLast(t.obj, m).slip })) };
+  showToast(create ? `실투입 ${p.length}건(${bopMpFmt(sum)}원)을 생성했습니다 — ERP 전표번호를 받았습니다.`
+    : `실투입 ${p.length}건(${bopMpFmt(sum)}원)의 생성을 취소했습니다 — ERP 마이너스 전표번호를 받았습니다.`);
+  bopRiRender();
+}
+function bopRiRowsHtml(list) {
+  const create = bopRi.mode === 'create';
+  if (!list.length) return `<tr><td colspan="${create ? 8 : 9}" class="bop-ri-empty">${bopRiYmLabel(bopRi.ym)}에 ${create ? '실투입을 생성할 수 있는 PO가 없습니다.' : '생성을 취소할 수 있는 PO가 없습니다. 생성한 PO만 여기에 나옵니다.'}</td></tr>`;
+  return list.map(t => {
+    const hist = bopRiLog(t.obj, bopRi.ym), nCancel = hist.filter(e => e.type === 'cancel').length;
+    return `<tr>
+      <td class="ck"><input type="checkbox" ${bopRi.pick[t.key] ? 'checked' : ''} onchange="bopRiToggle('${t.key}',this.checked)" aria-label="${escHtml(t.vendor)} PO ${escHtml(t.po)} 고르기"></td>
+      <td><em class="bop-ri-kind ${t.kind === '외주' ? 'os' : 'mat'}">${t.kind}</em></td>
+      <td><b>${escHtml(t.vendor)}</b><i>${escHtml(t.item)}</i></td>
+      <td>${escHtml(t.po)}</td>
+      <td class="num">${bopMpFmt(t.total)}원</td>
+      <td class="num">${t.kind === '외주' ? t.basis : '<span class="bop-ri-sub">검수 예정</span>'}</td>
+      <td class="num"><b>${bopMpFmt(create ? t.amount : t.last.amount)}원</b>${create && nCancel ? `<i>취소한 뒤 다시 생성</i>` : ''}</td>
+      ${create ? `<td>${t.last ? `<span class="bop-ri-st cancel">생성 취소함</span><i>${escHtml(t.last.at)}</i>` : '<span class="bop-ri-st ready">생성 전</span>'}</td>`
+        : `<td>${escHtml(t.last.slip)}</td><td><span class="bop-ri-st sent">${escHtml(t.last.state)}</span><i>${escHtml(t.last.at)} 생성</i></td>`}
+    </tr>`;
+  }).join('');
+}
+function bopRiPopHtml() {
+  if (!bopRi) return '';
+  const create = bopRi.mode === 'create', list = bopRiList(), picked = list.filter(t => bopRi.pick[t.key]);
+  const sum = picked.reduce((t, x) => t + (create ? x.amount : x.last.amount), 0);
+  const all = bopRiTargets(bopRi.ym);
+  const nReady = all.filter(t => t.amount > 0 && !t.sent).length, nSent = all.filter(t => t.sent).length;
+  const months = bopRiMonths();
+  const head = create
+    ? '<th class="num">그 달 비율</th><th class="num">실투입 금액</th><th>상태</th>'
+    : '<th class="num">그 달 비율</th><th class="num">실투입 금액</th><th>전표번호</th><th>처리 상태</th>';
+  return `
+    <div class="agv-pop-dim" onclick="if(event.target===this)bopRiClose()">
+      <div class="agv-pop bop-ri" role="dialog" aria-modal="true" aria-label="실투입 생성">
+        <div class="agv-pop-head">
+          <div><strong>실투입 생성</strong><span>외주 · 상품 PO의 그 달 실투입을 BMS가 계산해 ERP로 보내고 전표를 받습니다</span></div>
+          <button class="agv-pop-x" onclick="bopRiClose()" aria-label="닫기">✕</button>
+        </div>
+        <div class="agv-pop-body">
+          <div class="bop-ri-ctl">
+            <label class="bop-ri-month"><span>대상 월</span>
+              <select onchange="bopRiMonth(this.value)" aria-label="대상 월">${months.map(m => `<option value="${m}" ${m === bopRi.ym ? 'selected' : ''}>${bopRiYmLabel(m)}${m === bopRiCur() ? ' (마감 전 당월)' : ''}</option>`).join('')}</select>
+            </label>
+            <div class="bop-ri-radio" role="radiogroup" aria-label="처리">
+              <label class="${create ? 'on' : ''}"><input type="radio" name="bop-ri-mode" ${create ? 'checked' : ''} onchange="bopRiMode('create')"> 생성 <em>${nReady}건</em></label>
+              <label class="${!create ? 'on' : ''}"><input type="radio" name="bop-ri-mode" ${!create ? 'checked' : ''} onchange="bopRiMode('cancel')"> 생성 취소 <em>${nSent}건</em></label>
+            </div>
+          </div>
+          <ul class="bop-mp-rule">
+            ${create
+              ? `<li>실투입 금액 — 외주 = <b>PO 계약 금액 × 그 달 도급 업무 비율</b>, 상품 = <b>그 달 검수 예정 금액</b>(확정된 월별 계획 기준).</li>
+                 <li>생성하면 PO별 금액을 ERP로 보내고 전표 생성을 요청합니다. 받은 전표번호 · 처리 상태는 [생성 취소]를 고르면 볼 수 있습니다.</li>`
+              : `<li>생성한 PO만 나옵니다. 취소하면 ERP에 같은 금액의 마이너스 전표(89)를 요청합니다.</li>
+                 <li>생성을 취소한 PO는 [생성]으로 돌아가 다시 생성할 수 있습니다.</li>`}
+          </ul>
+          ${bopRi.done ? `<div class="bop-ri-done ${bopRi.done.create ? '' : 'cancel'}" role="status">
+            <b>${bopRi.done.create ? `${bopRi.done.n}건 실투입을 생성했습니다` : `${bopRi.done.n}건 생성을 취소했습니다`} · ${bopMpFmt(bopRi.done.sum)}원</b>
+            <span>${bopRi.done.rows.map(r => `${escHtml(r.vendor)} PO ${escHtml(r.po)} → 전표 ${escHtml(r.slip)}`).join(' · ')}</span>
+            <span>${bopRi.done.create ? '생성한 PO는 [생성 취소]를 고르면 전표번호 · 처리 상태와 함께 보입니다.' : '취소한 PO는 [생성]에서 다시 생성할 수 있습니다.'}</span>
+          </div>` : ''}
+          <table class="bop-ri-tb">
+            <thead><tr>
+              <th class="ck">${list.length ? `<input type="checkbox" onchange="bopRiToggleAll(this.checked)" aria-label="모두 고르기" ${picked.length && picked.length === list.length ? 'checked' : ''}>` : ''}</th>
+              <th>구분</th><th>업체 · 내용</th><th>PO번호</th><th class="num">계약 · 구매 금액</th>${head}
+            </tr></thead>
+            <tbody>${bopRiRowsHtml(list)}</tbody>
+            ${list.length ? `<tfoot><tr><td></td><td colspan="5">목록 합계 ${list.length}건</td><td class="num">${bopMpFmt(list.reduce((t, x) => t + (create ? x.amount : x.last.amount), 0))}원</td><td colspan="${create ? 1 : 2}"></td></tr></tfoot>` : ''}
+          </table>
+        </div>
+        <div class="agv-pop-foot">
+          <button class="${create ? 'agv-ok' : 'agv-ok bop-ri-cancel'}" onclick="bopRiRun()">${picked.length
+            ? (create ? `고른 ${picked.length}건 실투입 생성 (${bopMpFmt(sum)}원)` : `고른 ${picked.length}건 생성 취소 (${bopMpFmt(sum)}원)`)
+            : (create ? '고른 PO 실투입 생성' : '고른 PO 생성 취소')}</button>
+          <button class="agv-cancel" onclick="bopRiClose()">닫음</button>
+        </div>
+      </div>
+    </div>`;
+}
+function bopRiRender() {                               // 팝업만 다시 그림(전체 현황 표는 그대로)
+  if (typeof document === 'undefined') return;
+  let root = document.getElementById('bop-ri-root');
+  if (!root) { root = document.createElement('div'); root.id = 'bop-ri-root'; document.body.appendChild(root); }
+  root.innerHTML = bopRiPopHtml();
+}
+// [실투입 생성] 버튼은 예산 확정 화면을 다시 그리는 budget-status-view.js(renderBudgetConfirmScreen)가 아래 버튼 줄 왼쪽에 둡니다.
+(function bopRiStyle() {
+  if (typeof document === 'undefined' || document.getElementById('bop-ri-style')) return;
+  const st = document.createElement('style');
+  st.id = 'bop-ri-style';
+  st.textContent = `
+  .bcp-actions .bop-ri-open { margin-right:auto; height:36px; padding:0 16px; border:1px solid #1f3f7a; border-radius:8px;
+    background:#fff; color:#1f3f7a; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .bcp-actions .bop-ri-open:hover { background:#f1f5fb; }
+  .agv-pop.bop-ri { width:min(1100px, calc(100vw - 48px)); }
+  .bop-ri .agv-pop-head span { font-size:14px; }
+  .bop-ri-ctl { display:flex; align-items:center; gap:24px; margin:0 0 12px; padding:12px 16px; background:#f6f7f9; border-radius:8px; }
+  .bop-ri-month { display:flex; align-items:center; gap:10px; font-size:14px; color:#374151; font-weight:700; }
+  .bop-ri-month select { height:36px; padding:0 10px; border:1px solid #cbd5e1; border-radius:6px; font:inherit; font-size:14px; font-weight:600; background:#fff; }
+  .bop-ri-radio { display:inline-flex; gap:2px; padding:3px; border-radius:9px; background:#e5e8ed; }
+  .bop-ri-radio label { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 14px; border-radius:7px; font-size:14px; font-weight:600; color:#4b5563; cursor:pointer; }
+  .bop-ri-radio label.on { background:#fff; color:#111827; font-weight:800; box-shadow:0 1px 2px rgba(15,23,42,.14); }
+  .bop-ri-radio input { margin:0; width:16px; height:16px; }
+  .bop-ri-radio em { font-style:normal; font-size:13px; color:#5b6576; font-weight:600; }
+  .bop-ri .bop-mp-rule { margin:0 0 12px; padding-left:18px; font-size:13.5px; line-height:1.65; color:#374151; }
+  .bop-ri-tb { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  .bop-ri-tb th { text-align:left; font-size:13px; font-weight:700; color:#4b5563; background:#f6f7f9; padding:8px 10px; border-bottom:1px solid #e3e6eb; white-space:nowrap; }
+  .agv-pop.bop-ri .bop-ri-tb tbody td { font-size:14px; line-height:1.4; padding:9px 10px; border-bottom:1px solid #eef0f3; vertical-align:middle; }
+  .bop-ri-tb .num { text-align:right; white-space:nowrap; }
+  .bop-ri-tb th.num { text-align:right; }
+  .bop-ri-tb .ck { width:36px; text-align:center; }
+  .bop-ri-tb .ck input { width:18px; height:18px; cursor:pointer; }
+  .bop-ri-tb td i { display:block; font-style:normal; font-size:12.5px; color:#6b7280; margin-top:2px; }
+  .bop-ri-kind { display:inline-block; padding:2px 8px; border-radius:5px; font-style:normal; font-size:12.5px; font-weight:700; }
+  .bop-ri-kind.os { background:#fbeef3; color:#9d3a63; }
+  .bop-ri-kind.mat { background:#f8f0e3; color:#8a5a17; }
+  .bop-ri-sub { color:#6b7280; font-size:13px; }
+  .bop-ri-st { font-size:13.5px; font-weight:700; }
+  .bop-ri-st.ready { color:#1d4ed8; }
+  .bop-ri-st.sent { color:#0f7a4d; }
+  .bop-ri-st.cancel { color:#b45309; }
+  .bop-ri-tb tfoot td { padding:9px 10px; font-size:14px; font-weight:800; color:#111827; background:#f6f7f9; }
+  .bop-ri-done { display:flex; flex-direction:column; gap:3px; margin:0 0 12px; padding:10px 14px; border:1px solid #b7e1c8; border-radius:8px; background:#f0faf4; }
+  .bop-ri-done b { font-size:14.5px; color:#0f5d3b; }
+  .bop-ri-done span { font-size:13px; color:#374151; line-height:1.5; }
+  .bop-ri-done.cancel { border-color:#f1d3a8; background:#fff8ee; }
+  .bop-ri-done.cancel b { color:#8a4a0b; }
+  .bop-ri-empty { text-align:center; color:#6b7280; padding:28px 0 !important; }
+  .bop-ri .agv-pop-foot { justify-content:flex-end; }
+  .bop-ri .agv-pop-foot > button { flex:0 0 auto; width:auto; min-height:42px; padding:10px 22px; }
+  .bop-ri .agv-pop-foot > button:disabled { background:#fff; color:#6b7280; border-color:#cbd5e1; cursor:not-allowed; }
+  .bop-ri .agv-pop-foot > .bop-ri-cancel:not(:disabled) { background:#fff; color:#c40025; border-color:#c40025; }`;
+  document.head.appendChild(st);
+})();
 
 
 /* ── [2026.12.15] 상품재료비 — 월별 검수 예정 금액 (외주 월별 계획과 같은 방식) ─────────────────────
