@@ -375,8 +375,6 @@ function psvOpenDetail(type, key) {
   if (typeof window.tabOpenProjectHint === 'function') window.tabOpenProjectHint(desc);
   if (typeof window[meta.show] === 'function') window[meta.show]();
   if (typeof window[meta.detail] === 'function') window[meta.detail](key);
-  // 이 상세는 '프로젝트 현황'에서 진입 → [목록] 클릭 시 프로젝트 현황으로 복귀
-  window.psvFromStatus = true;
   // 탭에 "프로젝트번호 + 명칭" 태깅 (+ 즐겨찾기용 재진입 서술자)
   try {
     const store = psvStore(meta.data);
@@ -681,11 +679,9 @@ function psvRenderMember() {
 }
 
 // ── 상세 '목록' 버튼 분기 ──
-// '프로젝트 현황'에서 상세로 진입한 경우에만 [목록] 클릭 시 #/project-status 로 복귀.
-// 유형 자체 리스트에서 진입하면 기존 동작(해당 유형 리스트)을 그대로 유지.
-// (project-status.js 는 모든 유형 파일 뒤에 로드되므로 close/open 함수를 감쌀 수 있다.)
+// 어느 상세든 [목록]을 누르면 #/project-status 로 돌아간다.
+// (project-status.js 는 모든 유형 파일 뒤에 로드되므로 close 함수를 감쌀 수 있다.)
 (function psvWireDetailBack() {
-  window.psvFromStatus = window.psvFromStatus || false;
   const types = [
     { open: 'openSIDetail',       close: 'closeSIDetail' },
     { open: 'openProposalDetail', close: 'closeProposalDetail' },
@@ -694,15 +690,14 @@ function psvRenderMember() {
     { open: 'openInvDetail',      close: 'closeInvDetail' },
     { open: 'openAdvDetail',      close: 'closeAdvDetail' },
   ];
+  // [2026.12.16] 유형별 리스트(수주형 프로젝트 등)는 쓰지 않는다 → 상세 [목록]은 언제나 프로젝트 현황으로.
+  //   전에는 '현황에서 들어옴' 표시가 탭마다가 아니라 전체에 하나뿐이라, 상세 탭을 2개 이상 열고
+  //   한 탭에서 [목록]을 누르면 다른 탭의 [목록]은 유형 리스트로 갔다.
   types.forEach(function (t) {
-    const origOpen = window[t.open];
-    if (typeof origOpen === 'function') {
-      window[t.open] = function () { window.psvFromStatus = false; return origOpen.apply(this, arguments); };
-    }
     const origClose = window[t.close];
     if (typeof origClose === 'function') {
       window[t.close] = function () {
-        if (window.psvFromStatus) { window.psvFromStatus = false; showProjectStatus(); return; }
+        if (typeof showProjectStatus === 'function') { showProjectStatus(); return; }
         return origClose.apply(this, arguments);
       };
     }
