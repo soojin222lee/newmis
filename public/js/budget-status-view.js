@@ -100,24 +100,15 @@ function bsvSummary(data, actual, quasi) {
   }).join('');
 
   return `
-    <div class="project-plan-summary">
-      <div class="pps-titlebar">
-        <div><span></span><strong>프로젝트 수행비용</strong></div>
-      </div>
-      <div class="pps-top">
-        <div>
-          <span>총 계획예산</span>
-          <strong>${fmt(total.totalPlan)}원</strong>
-        </div>
-        <div class="pps-top-progress">
-          <span>실행예산 진행률</span>
-          <div><i style="width:${Math.min(total.rate, 100)}%"></i><b>${total.rate}%</b></div>
-        </div>
-        <ul>
-          <li><span>실적</span><strong>${fmt(total.totalActual)}원</strong></li>
-          <li><span>잔여예산</span><strong>${fmt(total.remain)}원</strong></li>
-        </ul>
-      </div>
+    <div class="bsvs-card">
+      <h3 class="bsvs-title">프로젝트 수행비용</h3>
+      <dl class="bsvs-kpi">
+        <div><dt>총 계획예산</dt><dd>${fmt(total.totalPlan)}<small>원</small></dd></div>
+        <div><dt>실적</dt><dd>${fmt(total.totalActual)}<small>원</small></dd></div>
+        <div><dt>잔여예산</dt><dd>${fmt(total.remain)}<small>원</small></dd></div>
+        <div class="rate"><dt>실행예산 진행률</dt><dd>${total.rate}<small>%</small></dd>
+          <div class="bsvs-bar" role="progressbar" aria-label="실행예산 진행률" aria-valuenow="${total.rate}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.min(total.rate, 100)}%"></i></div></div>
+      </dl>
       <div class="bmv-wrap bsv-wrap">
         ${bmvTools(cv, "bxeMonthly('전체 현황', this)").replace('<em class="bmv-unit">',
           `<button type="button" class="bmv-act bsv-foldall${bsvAllFolded ? '' : ' open'}" onclick="bsvFoldAll(${bsvAllFolded ? 'false' : 'true'})"
@@ -162,6 +153,237 @@ function bsvInjectStyle() {
   .bsv-table tr.bsv-lv2 td.bmv-c0 { padding-left:46px; font-weight:600; color:#334155; }
   .bsv-table tr.bsv-lv1 td { border-top:1px solid #e2e8f0; }
   .bsv-table tr.bsv-lv1 td:not(.sum):not(.act):not(.past) { background:#fcfdff; }
+  /* [2026.12.16] 전체 현황 다시 그리기 — 예산 확정 화면과 같은 톤(흰 바탕 · 옅은 1px 회색 선 · 남색 주요 버튼 · 색은 상태에만) */
+  .bsvs-card { margin-top:16px; padding:20px 24px 18px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; color:#0f172a; }
+  .bsvs-title { margin:0 0 14px; font-size:18px; font-weight:800; color:#0f172a; }
+  .bsvs-kpi { display:grid; grid-template-columns:repeat(4, 1fr); margin:0; padding:16px 0; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; }
+  .bsvs-kpi > div { padding:0 22px; border-left:1px solid #e2e8f0; min-width:0; }
+  .bsvs-kpi > div:first-child { border-left:0; }
+  .bsvs-kpi dt { font-size:14px; font-weight:600; color:#475569; }
+  .bsvs-kpi dd { margin:6px 0 0; font-size:24px; font-weight:800; color:#0f172a; font-variant-numeric:tabular-nums; letter-spacing:-.01em; white-space:nowrap; }
+  .bsvs-kpi dd small { margin-left:2px; font-size:15px; font-weight:600; color:#475569; }
+  .bsvs-bar { height:8px; margin-top:8px; border-radius:99px; background:#e2e8f0; overflow:hidden; }
+  .bsvs-bar i { display:block; height:100%; border-radius:99px; background:#1e3a8a; }
+  .bsvs-card .bsv-wrap { margin-top:16px; }
+  .bsvs-card .bsv-table tbody td { border-bottom:1px solid #eef2f6 !important; }
+  .bsvs-card .bsv-table tr.bsv-lv1 td { border-top:1px solid #e2e8f0 !important; }
+  .bsvs-card .bsv-c4 b { font-size:13px; }
+  .bsvs-card .bsv-c4 .bsv-rate i { background:#1e3a8a; }
+  .bsvs-card .bmv-note { font-size:13px; color:#475569; line-height:1.5; }
+  #s-budget .bsvs-card .bmv-seg button, #s-budget .bsvs-card .bmv-act, #s-budget .bsvs-card .bxe-btn { font-size:14px !important; }
+  #s-budget .bsvs-card .bmv-sel, #s-budget .bsvs-card .bmv-sel select, #s-budget .bsvs-card .bmv-unit { font-size:14px !important; }
+  #s-budget .bsvs-head .budget-process-sub { color:#475569 !important; }
+  /* [2026.12.16] /ui-ux-pro-max 점검 — 글자 12px 이상 · 대비 4.5:1 이상 · 누르는 곳 28px 이상(전체 현황 카드 안만) */
+  #s-budget .bsvs-card .bmv-table thead th i { font-size:12.5px !important; color:#475569 !important; }
+  #s-budget .bsvs-card .bsv-cur em { font-size:12.5px !important; color:#1d4ed8 !important; }
+  #s-budget .bsvs-card .bmv-seg button { height:32px !important; padding:0 14px !important; color:#475569 !important; }
+  #s-budget .bsvs-card .bmv-seg button.on { color:#0f172a !important; }
+  #s-budget .bsvs-card .bmv-unit { color:#475569 !important; }
+  #s-budget .bsvs-card .bmv-acttg { font-size:13px !important; padding:5px 10px !important; }
+  #s-budget .bsvs-card .bsv-tog { width:28px; height:28px; margin:0 4px 0 -6px; vertical-align:-8px; }
+  /* 머리(공유 showBudgetSummaryGrid 출력) — 원가현황에서만 바꿈, bsvsHead 가 클래스를 붙임 */
+  #s-budget .budget-process-head.bsvs-head { display:flex !important; align-items:flex-end; gap:16px; padding:4px 2px 0 !important; margin-bottom:0 !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+  .bsvs-head > div:not(.budget-process-actions) { flex:1 1 auto; }
+  .bsvs-head .budget-process-title { font-size:22px; font-weight:800; color:#0f172a; }
+  .bsvs-head .budget-process-sub { margin-top:4px; font-size:15px; }
+  .bsvs-head .budget-process-actions { display:flex; gap:8px; }
+  #s-budget .bsvs-head .budget-process-actions button, .bsvs-head .budget-process-actions button { height:40px !important; padding:0 18px !important; border-radius:8px !important; font-size:15px !important; font-weight:700 !important; cursor:pointer; box-shadow:none !important; }
+  #s-budget .bsvs-head .budget-process-actions .labor-main-btn { border:1px solid #1e3a8a !important; background:#1e3a8a !important; color:#fff !important; }
+  #s-budget .bsvs-head .budget-process-actions .labor-main-btn:hover { background:#172e6e !important; }
+  #s-budget .bsvs-head .budget-process-actions .bsvs-sub { border:1px solid #cbd5e1 !important; background:#fff !important; color:#1e3a8a !important; }
+  #s-budget .bsvs-head .budget-process-actions .bsvs-sub:hover { background:#f8fafc !important; border-color:#94a3b8 !important; }
   `;
   document.head.appendChild(st);
 }
+
+/* ── [2026.12.16] 원가현황 > 전체 현황 머리 — 뒤로가기 하나만 ───────────────────────────
+   원가현황은 목록 → 전체 현황으로 들어오는데 머리에 [← 상세 예산 수립]이 있어 '뒤로'가 둘(오른쪽 위 ← 목록)이었음.
+   원가현황에서는 화살표를 떼고 오른쪽 버튼 줄로 옮김([상세 예산 수립] · [예산 확정 →]) — 가는 곳 · 동작은 그대로.
+   원가조정(상세 예산 수립 → 전체 현황 보기)에서는 실제로 돌아가는 길이라 그대로 둠. 공유 showBudgetSummaryGrid 는 고치지 않고 감쌈. */
+function bsvsHead() {
+  const head = document.querySelector('#budget-body .budget-process-head');
+  if (!head || head.classList.contains('bsvs-head')) return;
+  head.classList.add('bsvs-head');
+  const back = head.querySelector('.budget-process-back');
+  const acts = head.querySelector('.budget-process-actions');
+  if (back && acts && typeof costMode !== 'undefined' && costMode === 'status') {
+    back.className = 'bsvs-sub';
+    back.textContent = '상세 예산 수립';
+    acts.insertBefore(back, acts.firstChild);
+  }
+}
+var showBudgetSummaryGridBeforeBsvs = (typeof showBudgetSummaryGrid === 'function') ? showBudgetSummaryGrid : null;
+if (showBudgetSummaryGridBeforeBsvs) {
+  showBudgetSummaryGrid = function () {               // crud R — 전체 현황(머리만 손봄)
+    const r = showBudgetSummaryGridBeforeBsvs.apply(this, arguments);
+    try { bsvsHead(); } catch (e) { /* 머리가 없으면 그대로 */ }
+    return r;
+  };
+}
+
+/* ── [2026.12.15] 원가현황 > 예산 확정 — 화면 다시 그리기 · 버튼 이름 정리 ───────────────────────────
+   사용자 지적(12/15): ① 버튼 이름에 '화면'이 들어가 어색함 ② 예산 확정에서 왼쪽 위 버튼이 '전체 계획 요약'이라 전체 현황으로 돌아갈 수 없음
+   ③ 보기 불편하고 눈이 편하지 않음. /ui-ux-pro-max 점검 기준(업무용 화면 — 흰 바탕 · 옅은 1px 선 · 색은 상태에만,
+   뒤로가기는 들어온 곳으로)으로 다시 그립니다. 글자(제목 · 단계 · 칸 이름 · 버튼 이름)는 예전 그대로 둡니다(사용자 지시).
+   · [예산 확정 화면 →] → [예산 확정 →] (모든 화면의 같은 버튼 글자만 바꿈 — 공유 코드는 안 고침)
+   · 왼쪽 위 = 원가현황에서 들어오면 [← 전체 현황](showBudgetSummaryGrid), 원가조정에서 들어오면 [← 상세 예산 수립]
+   · 머리: 제목 왼쪽 정렬 + 버전 · 상태 · ERP 상태를 작은 꼬리표로(주황 큰 상자 없앰)
+   · 진행 단계: 큰 상자 3개 → 한 줄 단계(완료 ✓ · 지금 · 남음)
+   · 메일 수신 · 메일 상태 · 확정 일시 · ERP 전송 일시: 큰 카드 4개 → 회색 띠 한 줄
+   · 변동 표: 가로 스크롤 없이 한 화면, 0원은 0으로(0원과 '–'는 다름 — 사용자 지시), 맨 위 합계 줄, 계정 줄 옅은 바탕
+   · 아래 버튼: 왼쪽 [계획 다시 보기](상세 예산 수립) · [실투입 생성](budget-os-po.js), 오른쪽 [예산 확정] · [ERP 전송 및 팀장 메일]
+     — ERP 전송은 확정 전에도 보이되 비활성 + 옆에 '예산 확정 후 보낼 수 있습니다' 글자
+   공유 렌더러 renderBudgetConfirmScreen(budget-status-3.js)은 고치지 않고 이 파일에서 다시 정의합니다(뒤에 로드되므로 이김). */
+function bsvcBack() {                                   // crud N — 들어온 곳으로 돌아가기
+  if (typeof costMode !== 'undefined' && costMode === 'status' && typeof showBudgetSummaryGrid === 'function') { showBudgetSummaryGrid(); return; }
+  budgetDetailStep = 'setup'; budgetSetupEditAccount = null; renderBudgetPage();
+}
+function bsvcNum(n, sign) {
+  if (!n) return '0';
+  const s = (typeof fmt === 'function' ? fmt(Math.abs(n)) : String(Math.abs(n)));
+  if (!sign) return (n < 0 ? '−' : '') + s;
+  return `<span class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '+' : '−'}${s}</span>`;
+}
+renderBudgetConfirmScreen = function (data, actual, quasi) {
+  const st = getBudgetConfirm();
+  const rows = getConfirmCompareRows(data, actual, quasi);
+  const fromStatus = typeof costMode !== 'undefined' && costMode === 'status';
+  const confirmed = st.status === '확정완료' || st.erpStatus === '전송완료', sent = st.erpStatus === '전송완료';
+  const step = sent ? 3 : confirmed ? 2 : 1;
+  const tops = rows.filter(r => !r.level);
+  const tot = k => tops.reduce((t, r) => t + (r[k] || 0), 0);
+  const line = (r, cls) => `<tr class="${cls}">
+      <td class="nm">${r.level ? '<i class="bsvc-indent"></i>' : ''}${escHtml(r.name)}</td>
+      <td class="num">${bsvcNum(r.before)}</td><td class="num">${bsvcNum(r.after)}</td><td class="num dif">${bsvcNum(r.diff, true)}</td>
+      <td class="num erp">${bsvcNum(r.erp)}</td>
+      <td class="num">${bsvcNum(r.remainBefore)}</td><td class="num">${bsvcNum(r.remainAfter)}</td><td class="num dif">${bsvcNum(r.remainDiff, true)}</td>
+    </tr>`;
+  const total = { name: '합계', before: tot('before'), after: tot('after'), diff: tot('diff'), erp: tot('erp'),
+    remainBefore: tot('remainBefore'), remainAfter: tot('remainAfter'), remainDiff: tot('remainDiff') };
+  const stepHtml = ['계획 요약 확인', '예산 확정', 'ERP 전송/팀장 메일'].map((t, i) => {
+    const n = i + 1, cls = n < step || (n === 3 && sent) ? 'done' : n === step ? 'now' : '';
+    return `<li class="${cls}"><b>${cls === 'done' ? '✓' : n}</b><span>${t}</span></li>`;
+  }).join('<li class="bar" aria-hidden="true"></li>');
+  // [ERP 전송]은 늘 보이되 확정 전엔 비활성 + 이유를 글자로(툴팁 아님)
+  const erpBtn = confirmed
+    ? '<button type="button" class="bsvc-btn bsvc-main" onclick="sendBudgetToErp()">ERP 전송 및 팀장 메일</button>'
+    : '<span class="bsvc-why">예산 확정 후 보낼 수 있습니다</span><button type="button" class="bsvc-btn bsvc-main" disabled>ERP 전송 및 팀장 메일</button>';
+  const confirmBtn = `<button type="button" class="bsvc-btn ${confirmed ? 'bsvc-sub' : 'bsvc-main'}" onclick="confirmBudgetVersion()">예산 확정</button>`;
+  return `
+    <div class="bsvc">
+      <div class="bsvc-top">
+        <button type="button" class="bsvc-back" onclick="bsvcBack()">← ${fromStatus ? '전체 현황' : '상세 예산 수립'}</button>
+      </div>
+      <div class="bsvc-head">
+        <div>
+          <div class="bsvc-eyebrow">실행예산 확정</div>
+          <h2>이전 버전 대비 변동 내역 확인</h2>
+          <p>확정 전 변경전/변경후/증감과 ERP 실적, 잔여예산 변동을 확인합니다.</p>
+        </div>
+        <div class="bsvc-tags">
+          <span class="tag">v${st.version}</span>
+          <span class="tag ${confirmed ? 'ok' : 'wait'}">${escHtml(st.status)}</span>
+          <span class="tag ${sent ? 'ok' : 'wait'}">ERP ${escHtml(st.erpStatus)}</span>
+        </div>
+      </div>
+      <ol class="bsvc-steps" aria-label="진행 단계">${stepHtml}</ol>
+      <dl class="bsvc-info">
+        <div><dt>메일 수신</dt><dd>${escHtml(st.mailTo)}</dd></div>
+        <div><dt>메일 상태</dt><dd>${escHtml(st.mailStatus)}</dd></div>
+        <div><dt>확정일시</dt><dd>${escHtml(st.confirmedAt || '-')}</dd></div>
+        <div><dt>ERP 전송일시</dt><dd>${escHtml(st.sentAt || '-')}</dd></div>
+      </dl>
+      <div class="bsvc-tbwrap">
+        <table class="bsvc-tb">
+          <colgroup><col class="c-nm"><col span="7"></colgroup>
+          <thead>
+            <tr><th rowspan="2" class="nm">구분</th><th colspan="3" class="grp">실행예산</th><th rowspan="2" class="num erp">ERP 실적<br>(누계)</th><th colspan="3" class="grp">잔여예산</th></tr>
+            <tr><th class="num">변경전(A)</th><th class="num">변경후(B)</th><th class="num">증감(B-A)</th><th class="num">변경전(A)</th><th class="num">변경후(B)</th><th class="num">증감(B-A)</th></tr>
+          </thead>
+          <tbody>${line(total, 'total')}${rows.map(r => line(r, r.level ? 'child' : 'parent')).join('')}</tbody>
+        </table>
+      </div>
+      <p class="bsvc-note">단위 원 · 증감 <span class="up">+ 파랑</span> = 늘어남, <span class="down">− 빨강</span> = 줄어듦.</p>
+      <div class="bsvc-foot">
+        <button type="button" class="bsvc-btn bsvc-sub" onclick="budgetDetailStep='setup';renderBudgetPage()">계획 다시 보기</button>
+        ${typeof bopRiOpen === 'function' ? '<button type="button" class="bsvc-btn bsvc-sub" onclick="bopRiOpen()">실투입 생성</button>' : ''}
+        <span class="bsvc-sp"></span>
+        ${confirmBtn}
+        ${erpBtn}
+      </div>
+    </div>`;
+};
+// 모든 화면의 [예산 확정 화면 →] 글자를 [예산 확정 →]로 (공유 코드는 그대로, 그려진 뒤 글자만)
+(function () {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  let q = false;
+  const fix = () => {
+    document.querySelectorAll('#budget-body button[onclick*="budgetDetailStep=\'confirm\'"]').forEach(b => {
+      if (/예산 확정 화면/.test(b.textContent)) b.textContent = '예산 확정 →';
+    });
+  };
+  new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; fix(); }); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+})();
+(function bsvcStyle() {
+  if (typeof document === 'undefined' || document.getElementById('bsvc-style')) return;
+  const st = document.createElement('style');
+  st.id = 'bsvc-style';
+  st.textContent = `
+  .bsvc { max-width:1180px; margin:0 auto; padding:22px 28px 24px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; color:#0f172a; }
+  .bsvc-top { margin:0 0 14px; }
+  .bsvc-back { height:36px; padding:0 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#334155; font-size:14px; font-weight:600; cursor:pointer; }
+  .bsvc-back:hover { background:#f8fafc; border-color:#94a3b8; }
+  .bsvc-head { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding:0 0 16px; border-bottom:1px solid #e2e8f0; }
+  .bsvc-head h2 { margin:0; font-size:22px; font-weight:800; letter-spacing:-.01em; }
+  .bsvc-head p { margin:6px 0 0; font-size:15px; color:#475569; }
+  .bsvc-tags { display:flex; gap:6px; flex-shrink:0; }
+  .bsvc-tags .tag { display:inline-flex; align-items:center; height:28px; padding:0 10px; border-radius:6px; font-size:13.5px; font-weight:700; background:#f1f5f9; color:#334155; }
+  .bsvc-tags .tag.wait { background:#fff7ed; color:#9a3412; }
+  .bsvc-tags .tag.ok { background:#ecfdf5; color:#047857; }
+  .bsvc-steps { display:flex; align-items:center; gap:0; margin:18px 0 16px; padding:0; list-style:none; }
+  .bsvc-steps li:not(.bar) { display:flex; align-items:center; gap:8px; font-size:15px; color:#64748b; font-weight:600; white-space:nowrap; }
+  .bsvc-steps li b { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; border:1.5px solid #cbd5e1; font-size:13.5px; color:#64748b; background:#fff; }
+  .bsvc-steps li.now { color:#0f172a; font-weight:800; }
+  .bsvc-steps li.now b { border-color:#1e3a8a; background:#1e3a8a; color:#fff; }
+  .bsvc-steps li.done { color:#334155; }
+  .bsvc-steps li.done b { border-color:#047857; background:#ecfdf5; color:#047857; }
+  .bsvc-steps li.bar { flex:1; height:1.5px; margin:0 14px; background:#e2e8f0; min-width:24px; }
+  .bsvc-info { display:flex; margin:0 0 16px; padding:12px 0; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; }
+  .bsvc-info div { flex:1; padding:0 18px; border-left:1px solid #e2e8f0; }
+  .bsvc-info div:first-child { border-left:0; }
+  .bsvc-info dt { font-size:13px; color:#64748b; }
+  .bsvc-info dd { margin:3px 0 0; font-size:15px; font-weight:700; color:#0f172a; }
+  .bsvc-tbwrap { border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; }
+  .bsvc-tb { width:100%; border-collapse:collapse; table-layout:fixed; font-variant-numeric:tabular-nums; }
+  .bsvc-tb col.c-nm { width:200px; }
+  .bsvc-tb th { padding:9px 12px; font-size:13.5px; font-weight:700; color:#475569; background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left; }
+  .bsvc-tb th.grp { text-align:center; border-bottom:1px solid #e2e8f0; border-left:1px solid #e2e8f0; }
+  .bsvc-tb thead tr:first-child th.erp, .bsvc-tb thead tr:first-child th.grp:last-child { border-left:1px solid #e2e8f0; }
+  .bsvc-tb thead tr:nth-child(2) th:nth-child(1), .bsvc-tb thead tr:nth-child(2) th:nth-child(4) { border-left:1px solid #e2e8f0; }
+  .bsvc-tb th.num, .bsvc-tb td.num { text-align:right; }
+  #s-budget .bsvc-tb tbody td, .bsvc-tb tbody td { padding:9px 12px; font-size:14.5px; line-height:1.4; border-top:0; border-bottom:1px solid #eef2f6 !important; color:#1e293b; font-weight:400; }
+  .bsvc-tb td { border-left:0 !important; border-right:0 !important; }
+  .bsvc-tb td.erp, .bsvc-tb td:nth-child(6) { border-left:1px solid #e2e8f0 !important; }
+  .bsvc-tb td.erp { background:#fbfcfe; }
+  .bsvc-tb tr.total td { font-weight:800 !important; background:#f1f5f9; border-bottom:1px solid #e2e8f0; }
+  .bsvc-tb tr.parent td { font-weight:700 !important; background:#fafbfc; box-shadow:inset 0 1px 0 #e2e8f0; }
+  .bsvc-tb tr.child td.nm { color:#334155; }
+  .bsvc-indent { display:inline-block; width:16px; }
+  .bsvc-tb .up, .bsvc-note .up { color:#1d4ed8; font-weight:700; }
+  .bsvc-tb .down, .bsvc-note .down { color:#b91c1c; font-weight:700; }
+  .bsvc-eyebrow { font-size:13.5px; font-weight:700; color:#1e3a8a; margin:0 0 4px; }
+  .bsvc-why { font-size:14px; color:#475569; }
+  .bsvc-foot .bsvc-btn.bsvc-main:disabled { background:#e2e8f0 !important; border-color:#e2e8f0 !important; color:#64748b !important; cursor:not-allowed; }
+  .bsvc-note { margin:8px 2px 0; font-size:13px; color:#64748b; }
+  .bsvc-foot { display:flex; align-items:center; gap:10px; margin-top:18px; padding-top:16px; border-top:1px solid #e2e8f0; }
+  .bsvc-foot .bsvc-sp { flex:1 1 auto; }
+  .bsvc-foot .bsvc-btn { flex:0 0 auto !important; width:auto !important; height:42px; padding:0 20px; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; }
+  .bsvc-foot .bsvc-btn.bsvc-main { border:1px solid #1e3a8a !important; background:#1e3a8a !important; color:#fff !important; }
+  .bsvc-foot .bsvc-btn.bsvc-main:hover { background:#172e6e !important; }
+  .bsvc-foot .bsvc-btn.bsvc-sub { border:1px solid #cbd5e1 !important; background:#fff !important; color:#1e3a8a !important; }
+  .bsvc-foot .bsvc-btn.bsvc-sub:hover { background:#f8fafc !important; border-color:#94a3b8 !important; }
+  .bsvc-btn:focus-visible, .bsvc-back:focus-visible { outline:2px solid #3b82f6; outline-offset:2px; }
+`;
+  document.head.appendChild(st);
+})();
