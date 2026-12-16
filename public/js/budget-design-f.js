@@ -3,34 +3,42 @@
 //  원가조정 파일들(budget-agent-console · flat-layers · design-d · design-e …) 맨 뒤에 로드되어 화면 배치만 새로 그립니다.
 //  원본 파일은 고치지 않습니다. 반영 · 택1 · 삭제 · 기안 · 대화 명령 · 계정 상세 표는 원래 함수를 그대로 부릅니다.
 //
-//   · 위 요약(늘 보임)  : 프로젝트 이름 · 실행예산 버전 · [이력]
-//                         [예산 조정안 · Agent (N)] [계정 상세] 전환 탭 + [기안 올리기 →]
-//                         CP 총액(아래 남은 CP) · 수립 예산(확정 → 반영 후, 반영했을 때만 오른쪽) + CP 사용 막대 + 계정 5칸(지금 → 다 반영 시)
-//   · 예산 조정안 · Agent : 왼쪽 조정안 목록(넓게) + 오른쪽 Agent와 대화. 높이 고정(600px, 최소 420px), 각자 스크롤
-//                         목록 머리: 검토 대기 N건 · [필터 ▾](계정별 › · 날짜별 › 체크 목록) · [제안만 보기] [전부 반영]
-//                         카드마다 「바뀌는 곳」 미리보기 + [상세에서 보기 →] + [삭제] [반영]
-//   · 계정 상세          : 위 계정 칸을 눌러 계정을 고름. 이 계정에 걸린 조정안 띠(노랑 = 반영 전 · 연두 = 반영함)
-//                         [상세에서 보기]로 오면 바뀌는 줄이 노란색(반영하면 연두색). 오른쪽 아래 [Agent에게 묻기] → 대화 서랍
+//  [2026.12.16] 레나님 「MAIN SHOW 예산」 디자인을 바탕으로 다시 그림 + 남주 요청 8가지
+//   · 위 요약 카드(우리 목업과 같은 정보) : 프로젝트 이름 · 실행예산 버전 · [이력 조회] [저장] [기안 올리기]
+//                         CP 총액(아래 남은 CP) · 수립 예산(확정 → 반영 후) · CP 사용 막대(반영 금액 함께)
+//   · 계정 카드(탭 모양) : 고른 카드가 아래 예산내역 칸과 이어짐. 스크롤하면 작게 줄어 위에 붙고,
+//                         그때 오른쪽 끝에 [저장] [기안 올리기]가 함께 붙음(아래 고정 줄은 없앰 — 한 곳에만)
+//   · 계정 예산내역      : [‹ 전체 조정안] · 제목(옆 금액 없음) · [월별 계획/실적 조회]
+//                         왼쪽 표 + 오른쪽 「예산 조정안」 칸(접으면 머리에 [예산 조정안 N] 버튼)
+//                         조정안 칸: [(계정) 전부 반영] [(계정) 전부 해제](보이는 것만) · 전체 보기 / 반영한 것만 보기 · [자세히]를 펼치면 근거 표
+//                         [반영]하면 표의 그 줄로 옮겨 잠깐 노랗게(반영 + 신규 금액은 원래 표 그대로)
+//   · 계정을 고르지 않으면(‹ 전체 조정안) 조정안 목록이 전체 폭
+//   · AI 에이전트        : 화면 오른쪽 위 [AI 에이전트] 버튼 → 오른쪽에 붙는 칸(화면이 그만큼 좁아짐)
+//                         머리의 [창 띄우기]로 떠 있는 창(끌어 옮기기 · 모서리로 크기 조절) ↔ [오른쪽에 붙이기]
+//                         닫을 때 붙임/띄움 · 창 위치 · 크기 · 보던 대화 · 스크롤을 기억했다가 다시 열면 그대로
 //   · 직책자(결재자) 화면은 바꾸지 않고 원래 화면을 그대로 씁니다.
 // ════════════════════════════════════════════════════════════════════════════════
 
 var BFF_ACCTS = ['인건비', '외주비', '재료비', '경비', 'A/S Cost'];
 var BFF_COLOR = { '인건비': '#5DA7A2', '외주비': '#D2779C', '재료비': '#C78A3B', '경비': '#8FA347', 'A/S Cost': '#9E88DA' };
 
-var bffAllOpen = false;       // [전체 보기] 팝업 — 모든 계정의 조정안
-// Agent 대화 칸 — 두 화면 공통으로 오른쪽에 붙음. 폭은 끌어서(최소 320px · 최대 화면의 55%), 접으면 얇은 띠
-//   폭 0 = 기본 비율(작업 폭의 36%, 340~520px). 접힘은 화면마다 따로 기억 — 조정안은 펼침, 계정 상세는 접힘으로 시작
-var BFF_AGENT = { min: 320, maxRatio: 0.55, listMin: 480, ratio: 0.36, defMin: 340, defMax: 520 };
+// 기억해 두는 화면 상태(localStorage bff-agent)
+//   ppFold = 예산 조정안 칸 접음
+//   ai = AI 에이전트 열림 · win = 떠 있는 창 · dw = 붙인 칸 폭 · x y w h = 떠 있는 창 위치 · 크기
+//   hist = 보던 대화(now = 지금 대화) · sc = 대화 스크롤 위치
+var BFF_AI = { def: 420, min: 380, max: 680, top: 52, winMinW: 360, winMinH: 380 };
 var bffAgent = (function () {
-  var d = { w: 0, foldList: false, foldDetail: true };
-  try { var o = JSON.parse(localStorage.getItem('bff-agent') || '{}'); return { w: Number(o.w) || 0, foldList: !!o.foldList, foldDetail: o.foldDetail === undefined ? true : !!o.foldDetail }; }
-  catch (e) { return d; }
+  var o = {};
+  try { o = JSON.parse(localStorage.getItem('bff-agent') || '{}') || {}; } catch (e) { o = {}; }
+  var n = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
+  return { ppFold: !!o.ppFold, ai: !!o.ai, win: !!o.win, dw: Number(o.dw) || 0,
+    x: n(o.x), y: n(o.y), w: Number(o.w) || 0, h: Number(o.h) || 0, hist: o.hist || 'now', sc: n(o.sc) };
 })();
 function bffAgentSave() { try { localStorage.setItem('bff-agent', JSON.stringify(bffAgent)); } catch (e) { /* 저장 막힘 */ } }
-function bffAgentFolded() { return bffAgent.foldDetail; }
 var bffWhyOpen = {};          // 근거 자세히 펼친 카드
-var bffBandsOpen = true;      // 계정 예산내역 위 「이 계정 조정안」 줄 펼침
+var bffPP = { all: false, done: false };   // 예산 조정안 칸 — 전체 보기(다른 계정 것도) · 반영한 것만 보기
 var bffLastAcct = '';         // 마지막으로 본 계정 — 처음엔 제안이 있는 첫 계정
+var bffIsHome = false;        // [‹ 전체 조정안] — 계정을 고르지 않고 조정안 목록만 볼 때
 
 /* ── 조정안 → 화면에 보일 정보 ─────────────────────────────────────────── */
 // 바뀌는 곳 경로 · 상세 표에서 찾을 글자(그 줄을 칠함)
@@ -92,6 +100,128 @@ var BFF_TABLE = {
   'ap-04': { cols: ['항목', '월', '월 계획'], opt: [],
              rows: [['조직운영비(의욕관리비)', '2026년 12월', { d: 600000 }]] }
 };
+/* ── [2026.12.16] 목업 조정안 더 — 남주 요청 「예산 조정안 더 많이 만들어놔봐」 ──────────────
+   공유 파일(budget-agent-console.js)의 조정안 목록은 고치지 않고 여기서 뒤에 붙입니다(id ap-f1 ~ ap-f7).
+   모두 각 계정 상세 표에 실제로 있는 줄을 대상으로 해서, [반영]하면 그 줄로 옮겨 칠해집니다.        */
+// [12/16 검토] AI 첫 인사 · 예시 대화의 숫자가 화면과 달랐음(5건 · 견적 24,500,000원) → 지금 조정안 · ap-03 근거와 맞춤.
+//   공유 파일 글을 고치지 않고 처음 그대로일 때만 바꿈
+(function bffChatSeedFix() {
+  if (typeof AGENT_CHAT_FINAL === 'undefined' || !AGENT_CHAT_FINAL.length) return;
+  var c0 = AGENT_CHAT_FINAL[0], c2 = AGENT_CHAT_FINAL[2];
+  if (c0 && /변경 5건/.test(c0.text)) c0.bffSeed = true;
+  if (c2 && /24,500,000원/.test(c2.text))
+    c2.text = '지금 예산으로는 확정된 견적 30,000,000원대로 계약할 수 없습니다. 10,000,000원이 모자라서, 예산을 먼저 올려야 구매가 진행됩니다.';
+})();
+function bffChatSeedText() {          // 첫 인사 — 지금 검토 대기 조정안 수 · 계정별 건수(카드 기준, 택1은 1건)
+  var by = {}, n = 0;
+  bffCards().forEach(function (c) { var a = bffAcctOfCard(c.p); by[a] = (by[a] || 0) + 1; n++; });
+  var parts = BFF_ACCTS.filter(function (a) { return by[a]; }).map(function (a) { return a + ' ' + by[a] + '건'; });
+  return '오늘 4개 소스를 점검했습니다. PM 확인이 필요한 변경 ' + n + '건을 예산 조정안에 정리해 두었습니다. ' + parts.join(', ') + '입니다.';
+}
+// [12/16] 외주비 세부 탭(전문직수수료 · 외주출장비 · 공사MA · 기타외주비 · 이관외주비) [수정] 줄이 깨지던 것 —
+//   입력 양식에 PO번호 칸(agos-ed-po)이 새로 생겼는데 표 안 배치표(budget-inline-edit.js BIE_FORMS)에는 자리가 없어서
+//   PO 칸이 항목 칸에 끼고 뒤 칸이 한 칸씩 밀렸음(기간 → PO번호 열, 금액 → 기간 열, [취소] → 상태 열).
+//   공유 파일은 고치지 않고 배치표만 표 열 순서(… 거래처 · PO번호 · 기간 · 금액 …)에 맞게 바꿔 둠
+(function bffBieFormFix() {
+  if (typeof BIE_FORMS === 'undefined' || !Array.isArray(BIE_FORMS)) return;
+  BIE_FORMS.forEach(function (f) {
+    var flat = JSON.stringify(f.cols || '') || '';
+    if (!f.cols || flat.indexOf('agos-ed-po') >= 0) return;          // 이미 PO 자리가 있으면 그대로
+    if (f.probe === '#agos-ed-name')
+      f.cols = [['agos-ed-name'], ['agos-ed-party'], ['agos-ed-po'], ['agos-ed-start', 'agos-ed-end'], ['agos-ed-amount'], 'k', 'k', 'k', 'a'];
+    else if (f.probe === '#agos-ed-type')
+      f.cols = [['agos-ed-type'], ['agos-ed-month'], ['agos-ed-po'], ['agos-ed-desc'], ['agos-ed-amount'], 'k', 'k', 'a'];
+  });
+})();
+
+var BFF_MORE = [
+  { id: 'ap-f1', acct: '인건비', status: 'pending', confidence: 0.92,
+    detectedAt: '2026-08-28 10:20', trigger: 'SCM 인력 확정(승인) 수신',
+    title: 'SCM에서 추가 확정된 테스트 인력 1명을 인건비에 편성해야 합니다',
+    short: '테스트 인력 1명 · 3.0MM이 SCM에서 추가 확정됨',
+    legs: [{ acct: '인건비', delta: 15000000 }],
+    why: 'SCM에서 통합테스트 인력 1명 · 3.0MM이 확정(승인)되어 I/F로 수신되었습니다. 인건비 예산에 등록하지 않으면 11월 투입 때 집행할 예산이 없습니다.',
+    evidence: ['최유진 P3 · 3.0MM · 2026-11 ~ 2027-01 · 단가 5,000,000원 → 15,000,000원', 'SCM 확정 상태 · 승인일 2026-08-27 · I/F 수신 2026-08-28 10:12'],
+    persons: [{ name: '최유진', grade: 'P3', org: 'AX 품질팀', role: '통합테스트', mm: 3.0, period: '2026-11 ~ 2027-01', unit: 5000000, amount: 15000000 }],
+    monthly: [{ m: '2026-11', delta: 5000000 }, { m: '2026-12', delta: 5000000 }, { m: '2027-01', delta: 5000000 }],
+    impact: '인건비 CP한도(800,000,000원) 이내입니다.' },
+  { id: 'ap-f2', acct: '외주비', status: 'pending', confidence: 0.9,
+    detectedAt: '2026-08-29 14:05', trigger: '구매 계약 변경 요청 수신',
+    title: '펜타시스템테크놀러지 백엔드 개발 계약이 1개월 연장됩니다',
+    short: '백엔드 개발 계약 2027-02 → 2027-03 연장 요청',
+    legs: [{ acct: '외주비', delta: 6000000 }],
+    why: '구매시스템에서 펜타시스템테크놀러지 백엔드 개발 계약의 종료일을 2027-02-28 → 2027-03-31로 바꾸는 변경 요청이 들어왔습니다. 월 6,000,000원 계약이라 3월분 예산을 먼저 올려야 변경 계약을 진행할 수 있습니다.',
+    evidence: ['계약 변경 요청 · 2026-08-29 13:58 · 종료일 2027-02-28 → 2027-03-31', '월 계약 금액 6,000,000원 × 1개월 = 6,000,000원'],
+    monthly: [{ m: '2027-03', delta: 6000000 }],
+    impact: '외주비 CP한도(1,200,000,000원) 이내입니다.' },
+  { id: 'ap-f3', acct: '외주비', status: 'pending', confidence: 0.95,
+    detectedAt: '2026-08-30 09:40', trigger: '구매 계약 변경 요청 수신',
+    title: '(주)인젠트 데이터 마이그레이션 2차 범위가 줄어 3,000,000원을 줄일 수 있습니다',
+    short: '이관 대상 테이블 축소 — 계약 15,000,000원 → 12,000,000원',
+    legs: [{ acct: '외주비', delta: -3000000 }],
+    why: '고객사 결정으로 2차 이관 대상 테이블이 줄어 계약 금액을 15,000,000원 → 12,000,000원으로 바꾸는 변경 요청이 들어왔습니다. 남는 3,000,000원을 줄여 두면 CP 여유로 돌아가 다른 계정에서 쓸 수 있습니다.',
+    evidence: ['계약 변경 요청 · 2026-08-30 09:31 · (주)인젠트 15,000,000원 → 12,000,000원 (PO 45000121)', '남은 계획 10,500,000원에서 3,000,000원 감액'],
+    monthly: [{ m: '2026-11', delta: -1000000 }, { m: '2026-12', delta: -1000000 }, { m: '2027-01', delta: -1000000 }],
+    impact: '감액분 3,000,000원은 CP총액 여유로 돌아갑니다.' },
+  { id: 'ap-f4', acct: '재료비', status: 'pending', confidence: 0.88,
+    detectedAt: '2026-08-30 11:15', trigger: '구매견적 수신 (PO 발행 전)',
+    title: '운영 모니터링 도구 라이선스 견적이 3,500,000원 올랐습니다',
+    short: '라이선스 단가 인상 — 견적이 계획보다 3,500,000원 많음',
+    legs: [{ acct: '재료비', delta: 3500000 }],
+    why: '데이터웍스에서 MON-ENT-50 라이선스 견적을 다시 보내왔습니다. 2027년 단가 인상으로 계획보다 3,500,000원이 많아 예산을 올려야 1월에 구매할 수 있습니다.',
+    evidence: ['견적 MQ-202612-014 재수신 · 2026-08-30 11:02 · 데이터웍스 MON-ENT-50 1식 22,800,000원', '계획 19,300,000원 대비 +3,500,000원 (2027년 단가 인상)'],
+    monthly: [{ m: '2027-01', delta: 3500000 }],
+    impact: '재료비 CP한도(160,000,000원) 이내입니다.' },
+  { id: 'ap-f5', acct: '재료비', status: 'pending', confidence: 0.81,
+    detectedAt: '2026-08-31 09:10', trigger: '집행 추세 분석 (월 마감 실적)',
+    title: '개발/테스트 솔루션 라이선스 사용자 수를 줄이면 2,000,000원을 아낄 수 있습니다',
+    short: 'DEV-CLOUD-PRO 20명 계약 중 12명만 사용 중',
+    legs: [{ acct: '재료비', delta: -2000000 }],
+    why: '라이선스플러스 DEV-CLOUD-PRO는 20명으로 계약했는데 6~8월 실제 사용자는 12명입니다. 마지막 분기(2027-05 ~ 07) 갱신 때 사용자 수를 줄이면 2,000,000원이 CP 여유로 돌아갑니다. 인원이 다시 늘 계획이면 삭제하세요.',
+    evidence: ['사용자 접속 기록 · 2026-06 ~ 08 · 20명 중 12명 사용', '마지막 분기 갱신분 중 8명분 2,000,000원 (PO 4500241031)'],
+    monthly: [{ m: '2027-05', delta: -2000000 }],
+    impact: '감액분 2,000,000원은 CP총액 여유로 돌아갑니다.' },
+  { id: 'ap-f6', acct: '경비', status: 'pending', confidence: 0.86,
+    detectedAt: '2026-08-31 09:10', trigger: 'ERP 가용예산 체크 (집행 전)',
+    title: '개발 PC 소모품 교체로 소모품비 800,000원이 모자랍니다',
+    short: '10월 키보드 · 모니터 케이블 등 교체 요청 접수',
+    legs: [{ acct: '경비', delta: 800000 }],
+    why: '개발팀에서 10월 소모품 교체 요청(키보드 · 모니터 케이블 등)이 들어왔습니다. 소모품비 남은 가용 1,300,000원으로는 모자라 800,000원을 먼저 확보해야 10월에 집행할 수 있습니다.',
+    evidence: ['소모품 교체 요청 접수 · 2026-08-30 · 2,100,000원', '소모품비 계획 1,400,000원 − 실적 100,000원 = 남은 가용 1,300,000원 → 부족 800,000원'],
+    monthly: [{ m: '2026-10', delta: 800000 }],
+    impact: '경비 CP한도(100,000,000원) 이내입니다.' },
+  { id: 'ap-f7', acct: 'A/S Cost', status: 'pending', confidence: 0.84,
+    detectedAt: '2026-08-31 15:30', trigger: '하자보수 계획 수신',
+    title: '오픈 뒤 하자보수 인력 0.5MM을 A/S 비용에 편성해야 합니다',
+    short: '2027-02 오픈 뒤 하자보수 기간 0.5MM 편성 필요',
+    legs: [{ acct: 'A/S Cost', delta: 9435748 }],
+    why: '계약서상 오픈 뒤 3개월 하자보수 의무가 있는데, A/S 비용에는 프로젝트 관리 1.454MM만 잡혀 있습니다. 하자보수 인력 0.5MM(9,435,748원)을 더 편성해야 합니다.',
+    evidence: ['계약서 하자보수 조항 · 오픈 후 3개월', '하자보수 0.5MM × 단가 18,871,496원 = 9,435,748원'],
+    monthly: [{ m: '2027-03', delta: 3145250 }, { m: '2027-04', delta: 3145249 }, { m: '2027-05', delta: 3145249 }],
+    impact: 'A/S Cost CP한도 이내입니다.' }
+];
+BFF_MORE.forEach(function (p) {
+  if (typeof AGENT_PROPOSALS_FINAL === 'undefined') return;
+  if (!AGENT_PROPOSALS_FINAL.some(function (x) { return x.id === p.id; })) AGENT_PROPOSALS_FINAL.push(p);
+});
+BFF_WHERE['ap-f1'] = { path: '인건비 › 실투입인건비', keys: ['최유진'] };
+BFF_WHERE['ap-f2'] = { path: '외주비 › 펜타시스템테크놀러지 6개월', keys: [['펜타시스템테크놀러지', '6개월']] };
+BFF_WHERE['ap-f3'] = { path: '외주비 › (주)인젠트 마이그레이션 2차', keys: [['인젠트', '2차']] };
+BFF_WHERE['ap-f4'] = { path: '재료비 › 운영 모니터링 도구 라이선스', keys: ['MON-ENT-50'] };
+BFF_WHERE['ap-f5'] = { path: '재료비 › 개발/테스트 솔루션 라이선스', keys: ['DEV-CLOUD-PRO'] };
+BFF_WHERE['ap-f6'] = { path: '경비 › 소모품비', keys: ['소모품비'] };
+BFF_WHERE['ap-f7'] = { path: 'A/S Cost › 프로젝트 관리', keys: ['프로젝트 관리'] };
+BFF_TABLE['ap-f2'] = { cols: ['업체명', '계약', '계약 기간', '계획 금액'], opt: [2],
+  rows: [['펜타시스템테크놀러지(주)', '백엔드 개발 6개월', '~ 2027-02-28 → 2027-03-31', { from: 36000000, to: 42000000 }]] };
+BFF_TABLE['ap-f3'] = { cols: ['업체명', '계약', '계약 기간', '계획 금액'], opt: [2],
+  rows: [['(주)인젠트', '데이터 마이그레이션 2차', '2026-11-01 ~ 2027-01-31', { from: 15000000, to: 12000000 }]] };
+BFF_TABLE['ap-f4'] = { cols: ['항목', '모델', '업체', '계획 금액'], opt: [1],
+  rows: [['운영 모니터링 도구 라이선스', 'MON-ENT-50', '데이터웍스', { from: 19300000, to: 22800000 }]] };
+BFF_TABLE['ap-f5'] = { cols: ['항목', '모델', '업체', '계획 금액'], opt: [1],
+  rows: [['개발/테스트 솔루션 라이선스', 'DEV-CLOUD-PRO', '라이선스플러스', { from: 52000000, to: 50000000 }]] };
+BFF_TABLE['ap-f6'] = { cols: ['항목', '월', '월 계획'], opt: [],
+  rows: [['소모품비', '2026년 10월', { d: 800000 }]] };
+
 function bffYm(s) { var m = String(s || '').match(/(\d{4})-(\d{2})/); return m ? +m[1] * 12 + +m[2] : 0; }
 function bffVal(v) {     // 표 칸 금액 — {from,to} = 지금 → 바뀐 후 · {d} = 증감만 · {add} = 신규
   if (v == null || typeof v !== 'object') return escHtml(String(v == null ? '' : v));
@@ -196,20 +326,16 @@ function bffSum(o) { return Object.keys(o).reduce(function (t, k) { return t + o
 /* ── 위 요약 ─────────────────────────────────────────────────────────── */
 function bffHero(viewData, data, roll) {
   var cards = bffCards();
-  var waiting = cards.filter(function (c) { return !c.picked; }).length;
   var by = bffByAcct();
   var cp = roll.cp || 0, plan = roll.plan || 0;
   var pickedNet = bffSum(by.picked), allNet = bffSum(by.all);
   var after = plan + pickedNet, remain = cp - after;       // 큰 숫자 = 반영한 것만(누르면 바로 움직임)
-  var allAfter = plan + allNet;                              // 참고 = 조정안을 다 반영하면
   var pct = function (v) { return cp ? Math.max(0, Math.min(100, v / cp * 100)) : 0; };
-  // 막대: 진한 칸 = 지금 수립(감액을 반영하면 그만큼 짧아짐) · 초록 = 반영으로 늘어남 · 빗금 = 남은 조정안. 작은 증감은 범례 글자로
+  // 막대: 진한 칸 = 지금 수립(감액을 반영하면 그만큼 짧아짐) · 초록 = 반영으로 늘어남 · 빗금 = 남은 조정안
   var pPlan = pct(Math.min(plan, after));
   var pPick = pickedNet > 0 ? Math.min(100 - pPlan, pct(pickedNet)) : 0;
-  var pCut = 0;
   var restNet = allNet - pickedNet;
-  var pRest = restNet > 0 ? Math.max(0, Math.min(100 - pPlan - pPick - pCut, pct(restNet))) : 0;
-  var pFree = Math.max(0, 100 - pPlan - pPick - pCut - pRest);
+  var pRest = restNet > 0 ? Math.max(0, Math.min(100 - pPlan - pPick, pct(restNet))) : 0;
   var wPlan = pct(plan);
   var r1 = function (v) { return v > 0 && v < 1 ? '1% 미만' : Math.round(v) + '%'; };
 
@@ -219,55 +345,30 @@ function bffHero(viewData, data, roll) {
   var vs = (typeof agentVersionsFinal === 'function') ? agentVersionsFinal() : null;
   var cur = vs && typeof agentVerSelFinal === 'function' ? agentVerSelFinal() : null;
   var conf = vs && typeof agentVerConfirmedFinal === 'function' ? agentVerConfirmedFinal() : null;
-  var pend = agentProposalsFinal('pending');
-  var selN = agentSelCountFinal(pend.filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; }));
-  var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
-
-  var accts = (roll.rows || []).map(function (r) {
-    var a = r.acct;
-    var dAll = by.all[a] || 0, dPick = by.picked[a] || 0, dRest = dAll - dPick;
-    var mine = cards.filter(function (c) {
-      var p = c.g ? agentFindProposalFinal(c.sel || c.g.ids[0]) : c.p;
-      return p && (p.legs || []).some(function (l) { return l.acct === a; });
-    });
-    var nWait = mine.filter(function (c) { return !c.picked; }).length;
-    var badge = nWait ? '<span class="bff-badge">제안 ' + nWait + '건</span>'
-      : (mine.length ? '<span class="bff-badge ok">반영함</span>' : '');
-    var sel = agentAiSheetFinal === a;
-    // 칸에는 꼭 필요한 것만 — 반영 후 금액 한 줄 + 반영한 만큼(있을 때만). 남은 제안 금액은 조정안 카드에서 봄
-    return '<button type="button" class="bff-acc' + (sel ? ' sel' : '') + '" onclick="bffOpenAcct(\'' + a + '\')"'
-      + ' title="' + a + ' 상세 보기 — 지금 수립 ' + fmt(r.plan) + '원' + (dPick ? ' → 반영 후 ' + fmt(r.plan + dPick) + '원' : '') + ' · CP 승인액 ' + fmt(r.cp) + '원">'
-      + '<span class="n">' + bffDot(a) + a + badge + '</span>'
-      + '<span class="m">' + fmt(r.plan + dPick) + '</span>'
-      + '<span class="d">' + (dPick ? '<b class="ok">반영 ' + bffSigned(dPick) + '</b>' : '') + '</span>'
-      + '</button>';
-  }).join('');
+  var past = bffPast();
 
   return ''
     + '<div class="bff-card bff-hero">'
     + '  <div class="bff-h1">'
-    + '    <h1 title="' + escHtml(name) + '">' + escHtml(name) + '</h1>'
+    + '    <h1>' + escHtml(name) + '</h1>'
     + (code ? '<span class="bff-chip">' + escHtml(code) + '</span>' : '')
-    + (cur ? '<button type="button" class="bff-ver" onclick="agentVerPopToggleFinal()" title="실행예산 버전 고르기">실행예산 <b>' + escHtml(cur.label) + '</b>'
+    + (cur ? '<button type="button" class="bff-ver" onclick="agentVerPopToggleFinal()">실행예산 <b>' + escHtml(cur.label) + '</b>'
         + '<em class="' + (cur.status === '작성중' ? 'draft' : '') + '">' + escHtml(cur.status) + '</em><u aria-hidden="true">▾</u></button>' : '')
     + (conf && cur && cur.key !== conf.key ? '<span class="bff-meta">확정 ' + escHtml(conf.label) + '</span>' : '')
-    + (past ? '' : '<span class="bff-pcount">' + (waiting ? '제안 <b>' + waiting + '</b>건' : '제안 없음') + '</span>'
-        + (cards.length ? '<button type="button" class="bff-link" onclick="bffAllToggle(true)" aria-haspopup="dialog">전체 보기</button>' : ''))
     + '    <span class="bff-sp"></span>'
     +      bffFlowHtml()
     + '    <button type="button" class="bff-btn" onclick="agentHistOpenFinal(\'approval\')">이력 조회</button>'
-    + (past ? '' : bffSaveBtn())
-    + (past ? '' : '<button type="button" class="bff-pri" ' + (selN ? '' : 'disabled') + ' onclick="agentSimDraftFinal()">기안 올리기' + (selN ? ' ' + selN + '건' : '') + ' →</button>')
+    + (past ? '' : bffActBtns())
     + '  </div>'
+    + (past || bffSelN() ? '' : '<p class="bff-draft-hint">조정안을 [반영]하면 [기안 올리기]를 누를 수 있습니다.</p>')
     + (typeof agentVerPopFinal !== 'undefined' && agentVerPopFinal && typeof renderAgentVersionBarFinal === 'function'
         ? '<div class="bff-verwrap">' + renderAgentVersionBarFinal() + '</div>' : '')
-  + '  <div class="bff-scope">프로젝트 전체</div>'
+    + '  <div class="bff-scope">프로젝트 전체</div>'
     + '  <div class="bff-stats">'
-    + '    <button type="button" class="bff-st link" onclick="openCpTotalPopupFinal()" title="계정별 CP 승인액 보기">'
+    + '    <button type="button" class="bff-st link" onclick="openCpTotalPopupFinal()">'
     + '      <span class="l">CP 총액 (승인) <u>계정별 ▾</u></span><span class="v">' + fmt(cp) + '<small>원</small></span>'
     +        '<span class="s cp' + (remain < 0 ? ' bad' : '') + '" aria-live="polite">'
     +        (remain < 0 ? 'CP 초과 <b>' + fmt(-remain) + '원</b>' : '남은 CP <b>' + fmt(remain) + '원</b>') + '</span></button>'
-    // [12/14] 확정(결재 끝난) 예산은 중요한 정보라 늘 크게. 반영하면 오른쪽에 → 반영 후(같은 크기). 반영 안 했을 땐 설명 글 없이 확정만
     + '    <div class="bff-st bff-plan" aria-live="polite"><div class="bff-cmp">'
     + '      <div class="c"><span class="l">수립 예산 (확정)</span><span class="v">' + fmt(plan) + '<small>원</small></span></div>'
     + (pickedNet ? '<span class="ar" aria-hidden="true">→</span><div class="c after"><span class="l">반영 후 <i class="bff-delta">' + bffSigned(pickedNet) + '</i></span>'
@@ -283,7 +384,42 @@ function bffHero(viewData, data, roll) {
     +        (pRest ? '<span><b class="rest"></b>남은 조정안 ' + r1(pRest) + '</span>' : '')
     +        '<span><b class="free"></b>' + (remain < 0 ? 'CP 초과' : '남은 CP ' + r1(pct(remain))) + '</span></div>'
     + '  </div>'
-    + '  <div class="bff-accs">' + accts + '</div>'
+    + '</div>';
+}
+function bffPast() { return (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal(); }
+// [저장] [기안 올리기] — 위 요약 오른쪽 위. 스크롤해서 계정 카드가 위에 붙으면 그 줄 오른쪽 끝으로(한 곳에만 보임)
+function bffSelN() {
+  var pend = agentProposalsFinal('pending');
+  return agentSelCountFinal(pend.filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; }));
+}
+function bffActBtns() {
+  var selN = bffSelN();
+  return bffSaveBtn()
+    + '<button type="button" class="bff-pri" ' + (selN ? '' : 'disabled') + ' onclick="agentSimDraftFinal()">기안 올리기' + (selN ? ' ' + selN + '건' : '') + ' →</button>';
+}
+/* ── 계정 카드(탭 모양) — 고른 카드가 아래 예산내역 칸과 이어짐. 스크롤하면 작게 줄어 위에 붙음 ── */
+function bffTabs(roll) {
+  var cards = bffCards(), by = bffByAcct();
+  var tabs = (roll.rows || []).map(function (r) {
+    var a = r.acct;
+    var dPick = by.picked[a] || 0;
+    var mine = cards.filter(function (c) {
+      var p = c.g ? agentFindProposalFinal(c.sel || c.g.ids[0]) : c.p;
+      return p && (p.legs || []).some(function (l) { return l.acct === a; });
+    });
+    var nWait = mine.filter(function (c) { return !c.picked; }).length;
+    var badge = nWait ? '<span class="bff-badge">제안 ' + nWait + '건</span>'
+      : (mine.length ? '<span class="bff-badge ok">반영함</span>' : '');
+    var sel = !bffIsHome && agentAiSheetFinal === a;
+    return '<button type="button" class="bff-tab' + (sel ? ' sel' : '') + '" onclick="bffOpenAcct(\'' + a + '\')" aria-pressed="' + sel + '">'
+      + '<span class="n">' + bffDot(a) + '<b>' + a + '</b>' + badge + '</span>'
+      + '<span class="m">' + fmt(r.plan + dPick) + '<small>원</small></span>'
+      + '<span class="d">' + (dPick ? '<em class="' + (dPick > 0 ? 'up' : 'down') + '">반영 ' + bffSigned(dPick) + '원</em>' : '') + '</span>'
+      + '</button>';
+  }).join('');
+  return '<div class="bff-tabs' + (bffIsHome ? ' home' : '') + '" role="group" aria-label="계정 고르기">'
+    + '<div class="bff-tabrow">' + tabs + '</div>'
+    + (bffPast() ? '' : '<div class="bff-tabact">' + bffActBtns() + '</div>')
     + '</div>';
 }
 
@@ -331,22 +467,22 @@ var BFF_CHAT_HIST = [
     { who: 'agent', text: '11월 실적은 확정 기준 41,200,000원입니다. 인건비가 33,800,000원으로 가장 큽니다.' } ] }
 ];
 var bffHistOpen = false;      // 대화 기록 팝업
-var bffHistSel = 'now';       // 보고 있는 대화 — now = 지금 대화
+var bffHistSel = bffAgent.hist || 'now';   // 보고 있는 대화 — now = 지금 대화(AI 에이전트를 닫았다 열어도 그대로)
 function bffHistToggle() { bffHistOpen = !bffHistOpen; renderBudgetPage(); if (bffHistOpen) setTimeout(function () { var i = document.getElementById('bff-hist-q'); if (i) i.focus({ preventScroll: true }); }, 30); }   // crud R — [대화 기록] 열기/닫기
-function bffHistPick(id) { bffHistSel = id; bffHistOpen = false; renderBudgetPage(); }   // crud R — 지난 대화 하나 조회(읽기만)
+function bffHistPick(id) { bffHistSel = id; bffAgent.hist = id; bffAgent.sc = null; bffAgentSave(); bffHistOpen = false; renderBudgetPage(); }   // crud R — 지난 대화 하나 조회(읽기만)
 function bffHistSearch(q) {                   // crud R — 대화 기록 검색(제목 · 내용) — 다시 그리지 않고 목록만 거름
   q = String(q || '').trim();
   var n = 0;
-  document.querySelectorAll('#s-budget .bff-hist [data-hq]').forEach(function (el) {
+  document.querySelectorAll('#bff-ai .bff-hist [data-hq]').forEach(function (el) {
     var hit = !q || el.getAttribute('data-hq').indexOf(q) >= 0;
     el.style.display = hit ? '' : 'none'; if (hit) n += 1;
   });
-  document.querySelectorAll('#s-budget .bff-hist .g').forEach(function (g) {
+  document.querySelectorAll('#bff-ai .bff-hist .g').forEach(function (g) {
     var any = false, el = g.nextElementSibling;
     while (el && !el.classList.contains('g')) { if (el.style.display !== 'none' && el.hasAttribute('data-hq')) any = true; el = el.nextElementSibling; }
     g.style.display = any ? '' : 'none';
   });
-  var e = document.querySelector('#s-budget .bff-hist .none'); if (e) e.style.display = n ? 'none' : '';
+  var e = document.querySelector('#bff-ai .bff-hist .none'); if (e) e.style.display = n ? 'none' : '';
 }
 function bffHistHtml() {
   if (!bffHistOpen) return '';
@@ -363,8 +499,8 @@ function bffHistHtml() {
     + '<div class="ls">' + out + '<div class="none" style="display:none">찾는 대화가 없습니다</div></div></div>';
 }
 
-/* ── Agent와 대화 (오른쪽 칸 · 계정 상세에서는 서랍) ─────────────────── */
-function bffChat(drawer) {
+/* ── AI 에이전트 대화 — 칸 안쪽(머리는 AI 에이전트 칸이 그림) ─────────── */
+function bffChat() {
   var on = typeof agentSimActiveFinal === 'function' && agentSimActiveFinal();
   var ref = agentSimReflectFinal();
   var items = on
@@ -375,121 +511,154 @@ function bffChat(drawer) {
   var hs = bffHistSel !== 'now' ? BFF_CHAT_HIST.filter(function (h) { return h.id === bffHistSel; })[0] : null;
   var msgs = (hs ? hs.msgs : AGENT_CHAT_FINAL).map(function (d) {
     if (d.who === 'pm') return '<div class="me">' + escHtml(d.text) + '</div>';
-    return '<div class="ag"><div class="av" aria-hidden="true">A</div><div class="bw"><div class="bub' + (d.pending ? ' pending' : '') + '">' + escHtml(d.text) + '</div>'
+    return '<div class="ag"><div class="av" aria-hidden="true">A</div><div class="bw"><div class="bub' + (d.pending ? ' pending' : '') + '">' + escHtml(d.bffSeed && !hs ? bffChatSeedText() : d.text) + '</div>'
       + (hs ? '' : renderAgentChatActionFinal(d)) + '</div></div>';
   }).join('');
   return ''
     + '<div class="bff-chat">'
-    + '  <div class="ch"><b>Agent와 대화하기</b>' + (on ? '<span class="bff-simtag">지시 반영 중 ' + bffSigned(agentSimNetFinal()) + '</span>' : '')
-    + '    <span class="bff-sp"></span>'
-    +      '<span class="bff-histwrap"><button type="button" class="bff-ghost sm' + (bffHistOpen ? ' on' : '') + '" onclick="bffHistToggle()" aria-haspopup="dialog" aria-expanded="' + bffHistOpen + '">대화 기록</button>' + bffHistHtml() + '</span>'
-    +      '<button type="button" class="bff-ghost sm" onclick="bffAgentFold(true)" aria-expanded="true" title="대화 칸을 접고 왼쪽을 넓게 봅니다">접기 ›</button>'
-    + '  </div>'
+    + (on ? '<div class="bff-simbar"><span class="bff-simtag">지시 반영 중 ' + bffSigned(agentSimNetFinal()) + '</span></div>' : '')
     + (hs ? '<div class="bff-histbar"><span><b>' + escHtml(hs.title) + '</b> · ' + escHtml(hs.when) + ' — 지난 대화는 읽기만 할 수 있습니다</span>'
         + '<button type="button" class="bff-btn sm" onclick="bffHistPick(\'now\')">지금 대화로</button></div>' : '')
     + '  <div class="msgs" data-bff-scroll="chat">' + msgs + '</div>'
     + (hs ? '' : '  <div class="sug">' + items.map(function (x) {
            return '<button type="button" onclick="agentSimAskFinal(\'' + x[0] + '\',' + x[1] + ')">' + escHtml(x[0]) + '</button>';
          }).join('') + '</div>'
-    + '  <div class="inp"><input id="agent-chat-input" type="text" aria-label="Agent에게 보낼 말"'
+    + '  <div class="inp"><input id="agent-chat-input" type="text" aria-label="AI 에이전트에게 보낼 말"'
     + '     placeholder="무엇이든 말씀하세요 — 금액 조정 · 계정 조회 · 기안까지" onkeydown="if(event.key===\'Enter\') agentChatSendFinal()">'
     + '    <button type="button" class="bff-dark" onclick="agentChatSendFinal()">보내기</button></div>')
     + '</div>';
 }
 
-/* ── 계정 상세 ───────────────────────────────────────────────────────── */
-// 이 계정에 걸린 조정안(택1은 고른 안, 없으면 상세에서 보기로 고른 안 · 1안)
-function bffAcctProps(acct) {
+/* ── 예산 조정안 칸 — 계정 예산내역 오른쪽(접을 수 있음) · 계정을 안 고르면 전체 폭 ── */
+var BFF_BULB = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/></svg>';
+// 칸에 보일 조정안 — 계정 예산내역에서는 그 계정 것만(전체 보기를 켜면 모두), 전체 조정안 화면은 모두
+function bffPanelItems(acct) {
   var out = [];
   bffCards().forEach(function (c) {
-    var p;
-    if (c.g) p = agentFindProposalFinal(c.sel || c.g.ids[0]);
-    else p = c.p;
+    var p = c.g ? agentFindProposalFinal(c.sel || c.g.ids[0]) : c.p;
     if (!p) return;
-    if ((p.legs || []).some(function (l) { return l.acct === acct; })) out.push({ p: p, c: c });
+    if (acct && !(p.legs || []).some(function (l) { return l.acct === acct; })) return;
+    out.push({ p: p, c: c });
   });
   return out;
 }
-function bffBanner(x, acct) {
-  var p = x.p, c = x.c, g = c.g, picked = !!agentMiniSelFinal[p.id];
-  var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
+// 그 계정에 걸린 검토 대기 조정안 수 — 접은 [예산 조정안 N] 버튼 · 펼친 칸 머리 숫자와 같게(12/16 검토)
+function bffAcctWait(acct) {
+  return bffPanelItems(bffPP.all ? '' : acct).filter(function (x) { return !x.c.picked; }).length;
+}
+function bffWaitCount() { return bffCards().filter(function (c) { return !c.picked; }).length; }
+function bffPanel(acct, home) {
+  var past = bffPast();
   var canAct = !agentIsExecFinal() && !past;
+  var items = bffPanelItems(home || bffPP.all ? '' : acct);
+  var nWait = items.filter(function (x) { return !x.c.picked; }).length, nDone = items.length - nWait;
+  var shown = bffPP.done ? items.filter(function (x) { return x.c.picked; }) : items;
+  var pend = agentProposalsFinal('pending');
+  var selIds = pend.filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; });
+  // [12/16 검토] [전부 반영] [전부 해제]는 지금 보이는 목록만 — 인건비만 보는데 다른 계정까지 반영되지 않게.
+  //   [기안]은 위 [기안 올리기] 한 곳에만(요청 8) → 여기서는 뺌
+  var scopeName = (home || bffPP.all) ? '' : escHtml(acct) + ' ';
+  var sw = function (k, on, label) {
+    return '<button type="button" class="bff-sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" onclick="bffPpSet(\'' + k + '\')"><i aria-hidden="true"></i>' + label + '</button>';
+  };
+  var empty = bffPP.done ? '반영한 조정안이 없습니다.' : (home || bffPP.all ? '조정안이 없습니다.' : escHtml(acct) + '에 걸린 조정안이 없습니다.<br>[전체 보기]를 켜면 다른 계정 조정안도 볼 수 있습니다.');
+  return '<section class="bff-pp' + (home ? ' home' : '') + '" aria-label="예산 조정안">'
+    + '<div class="bff-pph"><span class="ic">' + BFF_BULB + '</span><b>예산 조정안</b><em class="bff-cnt2" aria-label="검토 대기 ' + nWait + '건">' + nWait + '</em>'
+    +   '<span class="bff-sp"></span>'
+    +   (home ? '' : '<button type="button" class="bff-btn sm" onclick="bffPpFold(true)" aria-expanded="true">접기</button>')
+    + '</div>'
+    + '<div class="bff-ppbar">'
+    +   (canAct ? '<div class="acts">'
+        + '<button type="button" class="bff-btn sm" ' + (nWait ? '' : 'disabled') + ' onclick="bffPickScope(true)">' + scopeName + '전부 반영</button>'
+        + '<button type="button" class="bff-btn sm" ' + (nDone ? '' : 'disabled') + ' onclick="bffPickScope(false)">' + scopeName + '전부 해제</button></div>' : '')
+    +   '<div class="sws">' + (home ? '' : sw('all', bffPP.all, '전체 보기')) + sw('done', bffPP.done, '반영한 것만 보기')
+    +     '<span class="cnt">검토 대기 <b>' + nWait + '</b> · 반영 <b>' + nDone + '</b></span></div>'
+    + '</div>'
+    + '<div class="bff-ppl" data-bff-scroll="pp">'
+    +   (shown.length ? shown.map(function (x) { return bffPropCard(x, home ? '' : acct, canAct); }).join('') : '<div class="bff-empty">' + empty + '</div>')
+    + '</div>'
+    + '</section>';
+}
+// 조정안 카드 한 장 — 계정 · 꼬리표 · 금액 · [반영] / 제목 / 출처 + 한 줄 이유 / [▾ 자세히](근거 표) · [삭제]
+function bffPropCard(x, acct, canAct) {
+  var p = x.p, c = x.c, g = c.g, picked = !!agentMiniSelFinal[p.id];
   var key = c.p.id, open = !!bffWhyOpen[key];
   var choosing = g && !c.sel;
   var legs = (p.legs || []).filter(function (l) { return l.delta; });
-  var multi = legs.map(function (l) { return l.acct; }).filter(function (a, i, arr) { return arr.indexOf(a) === i; }).length > 1;
+  var accs = legs.map(function (l) { return l.acct; }).filter(function (a, i, arr) { return arr.indexOf(a) === i; });
+  var multi = accs.length > 1;
+  var main = (bffAcctOfCard(choosing ? c.p : p)) || accs[0] || '';
   var cls = function (v) { return v > 0 ? 'up' : v < 0 ? 'down' : ''; };
-  var amt;
-  if (choosing) amt = '';
-  else if (multi) amt = '<span class="mv">' + legs.slice().sort(function (a, b) { return a.delta - b.delta; }).map(function (l) {
-      return '<span class="' + (l.acct === acct ? 'me' : '') + '">' + escHtml(l.acct) + ' <b class="' + cls(l.delta) + '">' + bffSigned(l.delta) + '</b></span>';
-    }).join('<i aria-hidden="true">→</i>') + '</span>';
-  else {
-    var leg = (p.legs || []).filter(function (l) { return l.acct === acct; }).reduce(function (t, l) { return t + l.delta; }, 0);
-    amt = '<span class="a ' + cls(leg) + '">' + bffSigned(leg) + '원</span>';
-  }
+  var net = bffNet(p);
+  var amt = choosing ? '<span class="amt hint">방법 고르기</span>'
+    : '<span class="amt ' + cls(net) + '">' + (multi && net === 0 ? '이관 ±0' : bffSigned(net) + '원') + '</span>';
+  var tag = bffTag(choosing ? c.p : p);
+  var src = bffSrc(choosing ? c.p : p), short = bffShort(choosing ? c.p : p);
   var title = g ? (c.sel ? (g.ids.indexOf(c.sel) + 1) + '안 · ' + ((g.titles || {})[c.sel] || p.title) : g.problem) : p.title;
   var asking = typeof agentGaDelArmFinal !== 'undefined' && agentGaDelArmFinal === key;
-  var acts = !canAct ? '' : asking
+  var go = !canAct ? '' : picked
+    ? '<button type="button" class="bff-btn sm" onclick="bffPickRow(\'' + p.id + '\',false)">되돌리기</button>'
+    : (choosing ? '' : '<button type="button" class="bff-go sm" onclick="bffPickRow(\'' + p.id + '\',true)">반영</button>');
+  var del = !canAct || picked ? '' : asking
     ? '<span class="ask">삭제할까요?</span><button type="button" class="bff-btn sm" onclick="agentGaDeleteCancelFinal()">취소</button>'
       + '<button type="button" class="bff-dark sm" onclick="agentGaDeleteFinal(\'' + key + '\')">삭제</button>'
-    : picked
-    ? '<button type="button" class="bff-btn sm" onclick="bffPickRow(\'' + p.id + '\',false)">되돌리기</button>'
-    : '<button type="button" class="bff-ghost sm" onclick="agentGaDeleteAskFinal(\'' + key + '\')">삭제</button>'
-      + (choosing ? '' : '<button type="button" class="bff-go sm" onclick="bffPickRow(\'' + p.id + '\',true)">반영</button>');
-  // 택1 — 방법 고르기(고르면 반영)
+    : '<button type="button" class="bff-ghost sm" onclick="agentGaDeleteAskFinal(\'' + key + '\')">삭제</button>';
   var opts = (choosing && canAct) ? '<div class="bff-opts">' + g.ids.map(function (id, i) {
       var o = agentFindProposalFinal(id), n = bffNet(o);
       return '<button type="button" class="bff-opt" onclick="bffPickRow(\'' + id + '\',true)">'
         + '<span class="t"><b>' + (i + 1) + '안</b> ' + escHtml((g.titles || {})[id] || o.title) + '<em>' + escHtml((g.options || {})[id] || '') + '</em></span>'
         + '<span class="a ' + cls(n) + '">' + ((o.legs || []).length > 1 && n === 0 ? '이관 ±0' : bffSigned(n)) + '</span><span class="pk">선택</span></button>';
     }).join('') + '</div>' : '';
-  return '<div class="bff-band' + (picked ? ' ok' : '') + '" data-pid="' + p.id + '">'
-    + '<div class="r"><span class="bff-rtag ' + (picked ? 'dn' : 'p') + '">' + (picked ? '반영함' : choosing ? '택1' : '제안') + '</span>'
-    + (multi ? '<span class="bff-mvtag">계정 간 이동</span>' : '')
-    + '<span class="t" title="' + escHtml(title) + '">' + escHtml(title) + '</span>'
-    + amt
-    + '<span class="bff-sp"></span>'
-    + '<button type="button" class="bff-link mute" onclick="bffWhyToggle(\'' + key + '\')" aria-expanded="' + open + '">근거 ' + (open ? '▴' : '▾') + '</button>'
-    + acts + '</div>'
+  // 다른 계정 조정안(전체 보기)은 계정 이름을 눌러 그 계정 예산내역으로
+  var an = (main && main !== acct)
+    ? '<button type="button" class="an link" onclick="bffOpenAcct(\'' + main + '\')">' + bffDot(main) + escHtml(main) + ' <u>예산내역 보기</u></button>'
+    : '<span class="an">' + bffDot(main) + escHtml(main) + '</span>';
+  return '<article class="bff-pc2' + (picked ? ' ok' : '') + '" data-pid="' + p.id + '">'
+    + '<div class="r1">' + an + '<span class="bff-tg ' + tag[0] + '">' + tag[1] + '</span>'
+    +   (multi ? '<span class="bff-mvtag">계정 간 이동</span>' : '')
+    +   '<span class="rt">' + amt + go + '</span></div>'
+    + '<div class="tt">' + escHtml(title) + '</div>'
+    + (multi && !choosing ? '<div class="mv">' + legs.slice().sort(function (a, b) { return a.delta - b.delta; }).map(function (l) {
+        return '<span>' + escHtml(l.acct) + ' <b class="' + cls(l.delta) + '">' + bffSigned(l.delta) + '</b></span>';
+      }).join('<i aria-hidden="true">→</i>') + '</div>' : '')
+    + (short ? '<div class="why">' + (src ? '<span class="src">' + escHtml(src) + '</span>' : '') + escHtml(short) + '</div>' : '')
     + opts
-    + (open ? bffWhyBox(g && !c.sel ? c.p : p, g) : '')
-    + '</div>';
+    + '<div class="r3"><button type="button" class="bff-more" onclick="bffWhyToggle(\'' + key + '\')" aria-expanded="' + open + '">' + (open ? '▴ 접기' : '▾ 자세히') + '</button>'
+    +   '<span class="bff-sp"></span>' + (picked ? '<span class="bff-rtag dn">반영함 · 결재 전</span>' : del) + '</div>'
+    + (open ? bffWhyBox(choosing ? c.p : p, g) : '')
+    + '</article>';
 }
+
+/* ── 계정 예산내역 ───────────────────────────────────────────────────── */
 function bffDetail(viewData, data, roll) {
   var acct = agentAiSheetFinal;
   var r = (roll.rows || []).find(function (x) { return x.acct === acct; }) || { plan: 0, done: 0, cp: 0 };
-  var by = bffByAcct();
-  var props = bffAcctProps(acct);
-  // 표에는 [반영]한 조정안만 들어감(반영 전 제안은 위 조정안 줄에서만 봄)
   var body = acct === '인건비' ? renderAgentLaborDetailFinal(viewData, roll)
       : acct === '외주비' ? renderAgentOutsourceDetailFinal(viewData, roll)
       : acct === '재료비' ? renderAgentMaterialDetailFinal(viewData, roll)
       : acct === '경비' ? renderAgentExpenseDetailFinal(viewData, roll)
       : acct === 'A/S Cost' ? renderAgentAsDetailFinal(viewData, roll)
       : renderBudgetAccountEditor(viewData, acct);
-  var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
+  var past = bffPast();
   var pendIds = agentProposalsFinal('pending').filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; });
   var cpPick = (!agentIsExecFinal() && !past && pendIds.length && typeof agentCpCheckFinal === 'function') ? agentCpCheckFinal(pendIds).imp : null;
   var cpWarn = (cpPick && cpPick.overTotal) ? '<div class="bff-warn" role="alert"><b>반영한 대로 기안하면 CP 총액을 ' + fmt(-cpPick.remainAfter) + '원 넘습니다.</b></div>' : '';
+  var ppOpen = !bffAgent.ppFold;
   return ''
-    + '<div class="bff-card bff-detail">'
-    + '  <div class="bff-dh"><b>' + bffDot(acct) + escHtml(acct) + ' 예산내역</b>'
-    + '    <span class="bff-meta">실적 ' + fmt(r.done) + ' · CP 승인액 ' + fmt(r.cp) + '</span>'
+    + '<div class="bff-card bff-detail' + (ppOpen ? ' pp-on' : '') + '">'
+    + '  <div class="bff-dh">'
+    + '    <button type="button" class="bff-back" onclick="bffHome()">‹ 전체 조정안</button>'
+    + '    <div class="tt"><b>' + escHtml(acct) + ' 예산내역</b><span class="bff-meta">실적 ' + fmt(r.done) + ' · CP 승인액 ' + fmt(r.cp) + '</span></div>'
     + '    <span class="bff-sp"></span>'
-    + '    <button type="button" class="bff-btn sm" onclick="agentAcctMonthlySetFinal(\'' + acct + '\')">월별 계획/실적 조회</button></div>'
+    + '    <button type="button" class="bff-btn" onclick="agentAcctMonthlySetFinal(\'' + acct + '\')">월별 계획/실적 조회</button>'
+    + (ppOpen ? '' : '<button type="button" class="bff-btn" onclick="bffPpFold(false)" aria-expanded="false"><span class="ic">' + BFF_BULB + '</span>예산 조정안 <em class="bff-cnt2">' + bffAcctWait(agentAiSheetFinal) + '</em></button>')
+    + '  </div>'
     + cpWarn
-    + (props.length ? (function () {
-        var nP = props.filter(function (x) { return !agentMiniSelFinal[x.p.id]; }).length, nD = props.length - nP;
-        var open = bffBandsOpen;
-        return '<div class="bff-bands' + (open ? ' open' : '') + '">'
-          + '<button type="button" class="bh" onclick="bffBandsToggle()" aria-expanded="' + open + '">'
-          +   '<b>이 계정 조정안 ' + props.length + '건</b>'
-          +   (nP ? '<span class="bff-rtag p">제안 ' + nP + '</span>' : '') + (nD ? '<span class="bff-rtag dn">반영 ' + nD + '</span>' : '')
-          +   '<span class="bff-sp"></span><u>' + (open ? '접기 ▴' : '펼치기 ▾') + '</u></button>'
-          + (open ? props.map(function (x) { return bffBanner(x, acct); }).join('') : '') + '</div>';
-      })() : '')
-    + '  <div class="agga-col detail acc bff-dbody"><div class="agga-col-body detail">' + body + '</div></div>'
+    + '  <div class="bff-dgrid">'
+    + '    <div class="bff-dmain"><div class="agga-col detail acc bff-dbody"><div class="agga-col-body detail">' + body + '</div></div></div>'
+    + (ppOpen ? '<div class="bff-dside">' + bffPanel(acct, false) + '</div>' : '')
+    + '  </div>'
     +    renderAgentAcctMonthlyPopFinal(viewData, acct)
     + '</div>';
 }
@@ -512,7 +681,9 @@ function bffSaveBtn(bar) {
 function bffSave() {                         // crud U — [저장] 계정 상세 표의 입력 · 수정 · 삭제를 저장
   var all = bffUnsaved();
   if (!all.length) { if (typeof showToast === 'function') showToast('저장할 변경이 없습니다. 계정 상세 표에서 [＋ 등록] · [수정] · [선택삭제] 뒤 저장해 주세요.'); return; }
-  var here = agentAiSheetFinal && document.querySelector('#s-budget .bff-dbody .bie-savebar:not(.off)');
+  // 표 위 [저장]이 없는 세부 탭(외주비 전문직수수료 등)도 있음 → 지금 보는 표에 저장 안 한 게 있으면 바로 저장
+  var cur = typeof bieCtx === 'function' ? bieCtx() : '';
+  var here = agentAiSheetFinal && (document.querySelector('#s-budget .bff-dbody .bie-savebar:not(.off)') || all.indexOf(cur) >= 0);
   if (here && typeof bieSaveAll === 'function') { bieSaveAll(); return; }
   // 지금 표에는 없음 → 저장 안 한 행이 있는 표로 옮김
   var c = String(all[0]).split('|'), acct = c[0], sub = c[1];
@@ -522,31 +693,31 @@ function bffSave() {                         // crud U — [저장] 계정 상�
   bffOpenAcct(acct);
   if (typeof showToast === 'function') showToast(acct + ' 표에 저장하지 않은 입력이 있습니다. 확인하고 [저장]을 한 번 더 눌러 주세요.');
 }
-// 스크롤해서 위 요약이 안 보이면 아래에 고정 줄(반영 후 · 남은 CP · [저장] · [기안 올리기])
-function bffDockHtml(roll) {
-  var by = bffByAcct(), cp = roll.cp || 0, plan = roll.plan || 0, after = plan + bffSum(by.picked), remain = cp - after;
-  var pend = agentProposalsFinal('pending');
-  var selN = agentSelCountFinal(pend.filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; }));
-  var past = (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal();
-  return '<div class="bff-dock" aria-hidden="true">'
-    + '<span class="k">반영 후</span><b class="v ok">' + fmt(after) + '<small>원</small></b>'
-    + '<span class="k">' + (remain < 0 ? 'CP 초과' : '남은 CP') + '</span><b class="v' + (remain < 0 ? ' bad' : '') + '">' + fmt(Math.abs(remain)) + '<small>원</small></b>'
-    + '<span class="bff-sp"></span>'
-    + (past ? '' : bffSaveBtn(true) + '<button type="button" class="bff-pri" ' + (selN ? '' : 'disabled') + ' onclick="agentSimDraftFinal()">기안 올리기' + (selN ? ' ' + selN + '건' : '') + ' →</button>')
-    + '<button type="button" class="bff-ghost sm" onclick="window.scrollTo({top:0,behavior:\'smooth\'})" title="맨 위로">맨 위 ↑</button>'
-    + '</div>';
-}
-(function bffDockWatch() {
-  if (typeof window === 'undefined' || window.__bffDock) return;
-  window.__bffDock = true;
+// 스크롤하면 계정 카드 줄이 위에 붙음 — 붙은 동안 .stuck(작게 · 오른쪽 끝에 [저장] [기안 올리기])
+(function bffStickWatch() {
+  if (typeof window === 'undefined' || window.__bffStick) return;
+  window.__bffStick = true;
   var tick = function () {
-    var d = document.querySelector('#s-budget .bff-dock'), t = document.querySelector('#s-budget .bff-accs');
-    if (!d || !t) return;
-    var show = t.getBoundingClientRect().bottom < 0;
-    d.classList.toggle('show', show); d.setAttribute('aria-hidden', String(!show));
+    var t = document.querySelector('#s-budget .bff-tabs'), z = document.querySelector('#s-budget .bff-zone');
+    if (!t || !z) return;
+    // 계정 카드 줄이 위에 붙기 시작하는 바로 그 순간에 작은 모양으로(그 전에 붙으면 아래 칸과 이음새가 벌어짐)
+    var top = parseFloat(getComputedStyle(t).top) || 0;
+    var stuck = z.getBoundingClientRect().top < top - 0.5;
+    // 작아질 때 줄어든 높이만큼 아래 여백으로 채워 화면 전체 높이가 그대로이게(안 그러면 스크롤이 튀고 이음새가 벌어짐)
+    if (!t.classList.contains('stuck')) t.setAttribute('data-h', t.offsetHeight);
+    if (t.classList.contains('stuck') !== stuck) {
+      t.classList.toggle('stuck', stuck);
+      var h0 = +t.getAttribute('data-h') || 0;
+      t.style.marginBottom = stuck && h0 ? Math.max(0, h0 - t.offsetHeight) + 'px' : '';
+    }
+    var dt = document.querySelector('#s-budget .bff-detail');
+    if (dt) { var nw = dt.getBoundingClientRect().width < 1040; if (dt.classList.contains('narrow') !== nw) dt.classList.toggle('narrow', nw); }
+    var shell = t.closest('.bff');
+    if (shell) shell.style.setProperty('--bff-tabs-h', Math.round(t.getBoundingClientRect().height) + 'px');
   };
   window.addEventListener('scroll', tick, { passive: true });
-  window.__bffDockTick = tick;
+  window.addEventListener('resize', tick);
+  window.__bffStickTick = tick;
 })();
 
 /* ── 화면 전체 ───────────────────────────────────────────────────────── */
@@ -557,26 +728,17 @@ renderAgentGaViewFinal = function (viewData, data, projInfo, roll) {
   bffInjectStyle();
   agentSimFixScrollerFinal();
   agentManualSyncAllFinal();
-  if (!agentAiSheetFinal) agentAiSheetFinal = bffLastAcct || bffFirstAcct(roll);
-  bffLastAcct = agentAiSheetFinal;
-  var folded = bffAgentFolded();
-  var left = bffDetail(viewData, data, roll);
-  var right = folded
-    ? '<button type="button" class="bff-rail" onclick="bffAgentFold(false)" title="Agent와 대화 칸 펼치기" aria-label="Agent와 대화 칸 펼치기" aria-expanded="false">'
-      + '<span class="av" aria-hidden="true">A</span><span class="t">Agent와 대화</span><span class="o" aria-hidden="true">‹</span></button>'
-    : '<div class="bff-split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="대화 칸 폭 조절 — 끌거나 ← → 키, 두 번 누르면 기본 폭"'
-      + ' title="끌어서 폭 조절 · 두 번 누르면 기본 폭" onpointerdown="bffSplitStart(event)" ondblclick="bffSplitReset()" onkeydown="bffSplitKey(event)"><i></i></div>'
-      + '<div class="bff-card bff-aside">' + bffChat(false) + '</div>';
-  var main = '<div class="bff-row detail' + (folded ? ' folded' : '') + '"'
-    + (bffAgent.w ? ' style="--bff-aw:' + bffAgent.w + 'px"' : '') + '>'
-    + '<div class="bff-main">' + left + '</div>' + right + '</div>';
+  if (agentAiSheetFinal) bffIsHome = false;
+  else if (!bffIsHome) agentAiSheetFinal = bffLastAcct || bffFirstAcct(roll);
+  if (agentAiSheetFinal) bffLastAcct = agentAiSheetFinal;
   return ''
     + '<div class="agent-shell bff is-detail">'
     +    bffHero(viewData, data, roll)
     +    renderAgentRiskFocusFinal(roll)
-    +    main
-    +    bffDockHtml(roll)
-    +    bffAllHtml()
+    + '  <div class="bff-zone' + (bffIsHome ? ' home' : '') + bffSelEdge(roll) + '">'
+    +      bffTabs(roll)
+    +      (bffIsHome ? '<div class="bff-card bff-homecard">' + bffPanel('', true) + '</div>' : bffDetail(viewData, data, roll))
+    + '  </div>'
     + '</div>'
     + (agentApprovalPopupFinal.length ? renderAgentApprovalPopupFinal() : '')
     + renderAgentReturnNoticeFinal()
@@ -585,44 +747,71 @@ renderAgentGaViewFinal = function (viewData, data, projInfo, roll) {
     + renderAgentCpOverPopFinal()
     + renderAgentHistPopFinal();
 };
+// 고른 카드가 맨 왼쪽 · 맨 오른쪽이면 아래 칸의 그쪽 위 모서리를 각지게(카드 벽이 그대로 아래로 이어지게)
+function bffSelEdge(roll) {
+  if (bffIsHome) return '';
+  var list = (roll.rows || []).map(function (r) { return r.acct; });
+  var i = list.indexOf(agentAiSheetFinal);
+  return (i === 0 ? ' sel-first' : '') + (i >= 0 && i === list.length - 1 ? ' sel-last' : '');
+}
 // 처음 열 계정 — 반영 안 한 제안이 있는 첫 계정, 없으면 첫 계정
 function bffFirstAcct(roll) {
   var list = (roll.rows || []).map(function (r) { return r.acct; });
   if (!list.length) list = BFF_ACCTS;
   for (var i = 0; i < list.length; i++) {
-    if (bffAcctProps(list[i]).some(function (x) { return !agentMiniSelFinal[x.p.id]; })) return list[i];
+    if (bffPanelItems(list[i]).some(function (x) { return !agentMiniSelFinal[x.p.id]; })) return list[i];
   }
   return list[0];
-}
-// [전체 보기] 팝업 — 계정별로 모든 조정안. 여러 계정에 걸친 건 처음 나온 계정에 한 번만
-function bffAllHtml() {
-  if (!bffAllOpen) return '';
-  var seen = {}, n = 0;
-  var secs = BFF_ACCTS.map(function (a) {
-    var rows = bffAcctProps(a).filter(function (x) { if (seen[x.c.p.id]) return false; seen[x.c.p.id] = 1; return true; });
-    n += rows.length;
-    if (!rows.length) return '';
-    return '<section><button type="button" class="sh" onclick="bffAllGo(\'' + a + '\')">' + bffDot(a) + escHtml(a) + ' <span>' + rows.length + '건</span><u>예산내역 보기 →</u></button>'
-      + rows.map(function (x) { return bffBanner(x, a); }).join('') + '</section>';
-  }).join('');
-  return '<div class="bff-allbg" onclick="if(event.target===this) bffAllToggle(false)">'
-    + '<div class="bff-all" role="dialog" aria-modal="true" aria-label="조정안 전체">'
-    + '<div class="hd"><b>조정안 전체 ' + n + '건</b><span class="bff-sp"></span><button type="button" class="bff-btn sm" onclick="bffAllToggle(false)">닫기</button></div>'
-    + '<div class="bd" data-bff-scroll="all">' + (secs || '<div class="bff-empty">조정안이 없습니다.</div>') + '</div></div></div>';
 }
 
 /* ── 동작 ────────────────────────────────────────────────────────────── */
 function bffDisarm() { if (typeof agentGaDelArmFinal !== 'undefined') agentGaDelArmFinal = ''; }
-function bffOpenAcct(acct) {                  // crud R — 위 계정 칸을 눌러 그 계정 상세 조회
+function bffOpenAcct(acct) {                  // crud R — 계정 카드를 눌러 그 계정 예산내역 조회
   bffDisarm();
+  bffIsHome = false;
   agentAiSheetFinal = acct;
   renderBudgetPage();
 }
-function bffPickRow(pid, on) {                // crud U — 계정 상세 띠에서 [반영] / [되돌리기] → 표의 그 줄로 가서 잠깐 노랗게
+function bffHome() {                          // crud R — [‹ 전체 조정안] 계정을 고르지 않고 조정안 목록 전체 조회
+  bffDisarm();
+  bffIsHome = true;
+  agentAiSheetFinal = '';
+  renderBudgetPage();
+}
+function bffPpFold(on) {                      // crud N — 예산 조정안 칸 접기/펼치기(기억)
+  bffAgent.ppFold = !!on; bffAgentSave(); renderBudgetPage();
+}
+function bffPpSet(k) {                        // crud R — 조정안 칸 [전체 보기] · [반영한 것만 보기] 켜기/끄기
+  bffPP[k] = !bffPP[k]; renderBudgetPage();
+}
+// [12/16 검토] 조정안 칸의 [전부 반영] / [전부 해제] — 지금 칸에 보이는 조정안만(계정 화면이면 그 계정 것만). 택1은 반영할 때 1안
+function bffPickScope(on) {                   // crud U
+  var acct = (bffIsHome || bffPP.all) ? '' : agentAiSheetFinal;
+  bffPanelItems(acct).forEach(function (x) {
+    var c = x.c;
+    if (on) {
+      if (c.picked) return;
+      var id = c.g ? c.g.ids[0] : c.p.id;
+      if (c.g) c.g.ids.forEach(function (y) { agentMiniSelFinal[y] = (y === id); });
+      else agentMiniSelFinal[id] = true;
+    } else {
+      (c.g ? c.g.ids : [c.p.id]).forEach(function (y) { agentMiniSelFinal[y] = false; });
+    }
+  });
+  renderBudgetPage();
+}
+// [반영] / [되돌리기] → 그 계정 예산내역 표의 그 줄로 옮겨 잠깐 노랗게. 다른 계정 조정안이면 그 계정으로 옮김
+function bffPickRow(pid, on) {                // crud U
+  var p = agentFindProposalFinal(pid);
+  var accs = p ? (p.legs || []).filter(function (l) { return l.delta; }).map(function (l) { return l.acct; }) : [];
+  if (accs.length && (bffIsHome || accs.indexOf(agentAiSheetFinal) < 0)) {
+    var to = (bffAcctOfCard(p) && accs.indexOf(bffAcctOfCard(p)) >= 0) ? bffAcctOfCard(p) : accs[0];
+    bffIsHome = false; agentAiSheetFinal = to;
+  }
   agentAiPickFinal(pid, on);
   setTimeout(function () { bffFlashRow(pid); }, 30);
 }
-// 그 조정안이 바꾸는 줄이 지금 세부 탭(예: 외주비 공사MA)에 없으면 줄이 있는 세부 탭으로 옮김. 어느 탭에도 없으면 보던 탭 그대로
+// 그 조정안이 바꾸는 줄이 지금 세부 탭에 없으면 줄이 있는 세부 탭으로 옮김. 어느 탭에도 없으면 보던 탭 그대로
 function bffSeekTab(pid) {
   var sel = '#s-budget .bff-dbody tr[data-bff-pid="' + pid + '"]';
   if (document.querySelector(sel)) return true;
@@ -646,51 +835,146 @@ function bffFlashRow(pid) {
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var r = rows[0].getBoundingClientRect();
   var vh = window.innerHeight || document.documentElement.clientHeight;
-  if (r.top < 80 || r.bottom > vh - 90) rows[0].scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  if (r.top < 160 || r.bottom > vh - 40) rows[0].scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
   Array.prototype.forEach.call(rows, function (tr) {
     tr.classList.remove('bff-flash'); void tr.offsetWidth; tr.classList.add('bff-flash');
     setTimeout(function () { tr.classList.remove('bff-flash'); }, 1900);
   });
 }
-function bffBandsToggle() { bffBandsOpen = !bffBandsOpen; renderBudgetPage(); }   // crud R — 「이 계정 조정안」 줄 펼치기/접기
-function bffAllToggle(on) { bffAllOpen = !!on; bffDisarm(); renderBudgetPage(); }   // crud R — [전체 보기] 조정안 전체 팝업 열기/닫기
-function bffAllGo(acct) { bffAllOpen = false; bffOpenAcct(acct); }                // crud R — 팝업에서 계정 예산내역으로
-function bffWhyToggle(id) { bffWhyOpen[id] = !bffWhyOpen[id]; renderBudgetPage(); }   // crud R — 근거 자세히 펼치기/접기
-function bffAgentFold(on) {                   // crud N — Agent 대화 칸 접기/펼치기(화면마다 따로 기억)
-  bffAgent.foldDetail = !!on;
-  bffAgentSave(); renderBudgetPage();
-  if (!on) setTimeout(function () { var i = document.getElementById('agent-chat-input'); if (i) i.focus({ preventScroll: true }); }, 30);
+function bffWhyToggle(id) { bffWhyOpen[id] = !bffWhyOpen[id]; renderBudgetPage(); }   // crud R — [▾ 자세히] 근거 표 펼치기/접기
+
+/* ── AI 에이전트 — 오른쪽에 붙는 칸 ↔ 떠 있는 창. 화면이 바뀌어도 남도록 body 에 둠 ──────── */
+var BFF_ICON_POP = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<rect x="2" y="4.5" width="9.5" height="9.5" rx="1.5"/><path d="M7 2h7v7"/><path d="M14 2 8 8"/></svg>';
+var BFF_ICON_DOCK = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">'
+  + '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M10 2.5h3a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-3z" fill="currentColor" stroke="none"/></svg>';
+function bffAiDockW() {
+  var max = Math.min(BFF_AI.max, Math.round(window.innerWidth * 0.45));
+  return Math.min(Math.max(bffAgent.dw || BFF_AI.def, BFF_AI.min), Math.max(BFF_AI.min, max));
 }
-function bffChatSet(on) { bffAgentFold(!on); }   // 예전 이름(대화 서랍) — 펼치기와 같음
-// 대화 칸 폭 — 최소 320px · 최대 줄 폭의 55% · 왼쪽은 최소 480px
-function bffAgentClamp(row, w) {
-  var W = row.getBoundingClientRect().width;
-  var max = Math.min(W * BFF_AGENT.maxRatio, W - BFF_AGENT.listMin);
-  return Math.round(Math.max(BFF_AGENT.min, Math.min(w, Math.max(BFF_AGENT.min, max))));
+function bffAiRect() {                        // 떠 있는 창 위치 · 크기(화면 밖으로 나가지 않게)
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var w = Math.min(Math.max(bffAgent.w || 440, BFF_AI.winMinW), vw - 16);
+  var h = Math.min(Math.max(bffAgent.h || Math.min(640, vh - 120), BFF_AI.winMinH), vh - 16);
+  var x = bffAgent.x === null ? vw - w - 40 : bffAgent.x;
+  var y = bffAgent.y === null ? 90 : bffAgent.y;
+  x = Math.min(Math.max(8, x), vw - w - 8);
+  y = Math.min(Math.max(8, y), vh - 48);
+  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 }
-function bffSplitStart(ev) {                  // crud N — 경계를 끌어 대화 칸 폭 조절
-  var row = ev.target.closest('.bff-row'); if (!row) return;
+function bffAiEls() {
+  if (!document.body) return null;
+  var b = document.getElementById('bff-ai-btn');
+  if (!b) {
+    b = document.createElement('button');
+    b.type = 'button'; b.id = 'bff-ai-btn';
+    b.setAttribute('onclick', 'bffAiToggle()');
+    b.innerHTML = '<span class="ic" aria-hidden="true">A</span>AI 에이전트';
+    document.body.appendChild(b);
+  }
+  var p = document.getElementById('bff-ai');
+  if (!p) {
+    p = document.createElement('aside');
+    p.id = 'bff-ai'; p.setAttribute('aria-label', 'AI 에이전트');
+    document.body.appendChild(p);
+  }
+  return { b: b, p: p };
+}
+// 열림 · 붙임/띄움 · 창 위치를 화면에 반영. full = 대화 내용도 다시 그림(입력 중인 글자는 지킴)
+function bffAiPaint(full) {
+  var e = bffAiEls();
+  if (!e) return;
+  var adm = document.getElementById('admin-entry');
+  if (adm && adm.getClientRects().length) {
+    var r = adm.getBoundingClientRect();
+    e.b.style.top = Math.round(r.top + (r.height - 34) / 2) + 'px';
+    e.b.style.right = Math.round(window.innerWidth - r.left + 8) + 'px';
+  }
+  var open = bffAgent.ai, win = bffAgent.win;
+  e.b.classList.toggle('on', open);
+  e.b.setAttribute('aria-pressed', String(open));
+  document.body.classList.toggle('bff-ai-dock', open && !win);
+  document.body.style.setProperty('--bff-ai-w', bffAiDockW() + 'px');
+  e.p.classList.toggle('open', open);
+  e.p.classList.toggle('win', win);
+  if (win) {
+    var R = bffAiRect();
+    e.p.style.left = R.x + 'px'; e.p.style.top = R.y + 'px'; e.p.style.width = R.w + 'px'; e.p.style.height = R.h + 'px';
+  } else { e.p.style.left = ''; e.p.style.top = ''; e.p.style.width = ''; e.p.style.height = ''; }
+  if (!open || !full) return;
+  var inp = document.getElementById('agent-chat-input');
+  var typed = inp ? inp.value : '', had = inp && document.activeElement === inp;
+  var popTip = win ? '오른쪽에 붙이기' : '창 띄우기';
+  e.p.innerHTML = ''
+    + '<div class="bff-ai-split" onpointerdown="bffAiSplitStart(event)" ondblclick="bffAiSplitReset()" role="separator" aria-orientation="vertical" aria-label="AI 에이전트 칸 폭 조절"><i></i></div>'
+    + '<div class="bff-ai-head" onpointerdown="bffAiDragStart(event)">'
+    +   '<b>AI 에이전트</b>'
+    +   '<span class="bff-histwrap"><button type="button" class="bff-btn sm' + (bffHistOpen ? ' on' : '') + '" onclick="bffHistToggle()" aria-haspopup="dialog" aria-expanded="' + bffHistOpen + '">대화 기록</button>' + bffHistHtml() + '</span>'
+    +   '<button type="button" class="bff-btn sm" onclick="bffAiPop()">' + (win ? BFF_ICON_DOCK : BFF_ICON_POP) + popTip + '</button>'
+    +   '<button type="button" class="bff-btn sm" onclick="bffAiToggle(false)">닫기</button>'
+    + '</div>'
+    + '<div class="bff-ai-body">' + bffChat() + '</div>'
+    + '<div class="bff-ai-grip" onpointerdown="bffAiGripStart(event)" aria-hidden="true"></div>';
+  var ni = document.getElementById('agent-chat-input');
+  if (ni && typed) ni.value = typed;
+  if (ni && had) try { ni.focus({ preventScroll: true }); } catch (x) { /* 무시 */ }
+}
+function bffAiToggle(on) {                    // crud N — [AI 에이전트] 열기 / [닫기] — 닫기 전 붙임·띄움 · 창 위치 · 보던 대화 · 스크롤 그대로 다시 열림
+  var m = document.querySelector('#bff-ai [data-bff-scroll="chat"]');
+  if (m && bffAgent.ai) bffAgent.sc = m.scrollTop;
+  bffAgent.ai = (on === undefined) ? !bffAgent.ai : !!on;
+  bffHistOpen = false;
+  bffAgentSave();
+  bffAiPaint(true);
+  if (bffAgent.ai) {
+    var c = document.querySelector('#bff-ai [data-bff-scroll="chat"]');
+    if (c) c.scrollTop = bffAgent.sc === null ? c.scrollHeight : bffAgent.sc;
+  }
+  if (window.__bffStickTick) window.__bffStickTick();
+}
+function bffAiPop() {                         // crud N — [창 띄우기] ↔ [오른쪽에 붙이기]
+  var m = document.querySelector('#bff-ai [data-bff-scroll="chat"]');
+  var sc = m ? m.scrollTop : null;
+  bffAgent.win = !bffAgent.win; bffAgent.ai = true; bffAgentSave();
+  bffAiPaint(true);
+  var c = document.querySelector('#bff-ai [data-bff-scroll="chat"]');
+  if (c && sc !== null) c.scrollTop = sc;
+}
+function bffAiDrag(ev, move) {
   ev.preventDefault();
-  var right = row.getBoundingClientRect().right;
-  var bar = ev.currentTarget; bar.classList.add('drag');
-  document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none';
-  var move = function (e) { bffAgent.w = bffAgentClamp(row, right - e.clientX - 6); row.style.setProperty('--bff-aw', bffAgent.w + 'px'); };
+  var x0 = ev.clientX, y0 = ev.clientY;
+  document.body.classList.add('bff-ai-moving');
+  var mv = function (e) { move(e.clientX - x0, e.clientY - y0); };
   var up = function () {
-    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
-    bar.classList.remove('drag'); document.body.style.cursor = ''; document.body.style.userSelect = '';
-    bffAgentSave();
+    document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
+    document.body.classList.remove('bff-ai-moving'); bffAgentSave();
   };
-  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
 }
-function bffSplitReset() { bffAgent.w = 0; bffAgentSave(); renderBudgetPage(); }   // crud N — 기본 폭(비율)으로
-function bffSplitKey(e) {                     // crud N — 키보드로 폭 조절(← 넓게 · → 좁게)
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  var row = e.target.closest('.bff-row'), aside = row && row.querySelector('.bff-aside'); if (!aside) return;
-  e.preventDefault();
-  bffAgent.w = bffAgentClamp(row, aside.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 32 : -32));
-  row.style.setProperty('--bff-aw', bffAgent.w + 'px'); bffAgentSave();
+function bffAiDragStart(ev) {                 // crud N — 떠 있는 창 머리를 끌어 옮기기
+  if (!bffAgent.win || ev.button !== 0 || (ev.target.closest && ev.target.closest('button, input, .bff-hist'))) return;
+  var R = bffAiRect();
+  bffAiDrag(ev, function (dx, dy) { bffAgent.x = R.x + dx; bffAgent.y = R.y + dy; var N = bffAiRect(); bffAgent.x = N.x; bffAgent.y = N.y; bffAiPaint(false); });
 }
-// 대화 기록 밖을 누르면 닫기 · Esc 로 팝업 닫기
+function bffAiGripStart(ev) {                 // crud N — 떠 있는 창 오른쪽 아래 모서리로 크기 조절
+  if (!bffAgent.win) return;
+  var R = bffAiRect(); bffAgent.x = R.x; bffAgent.y = R.y;
+  bffAiDrag(ev, function (dx, dy) { bffAgent.w = R.w + dx; bffAgent.h = R.h + dy; var N = bffAiRect(); bffAgent.w = N.w; bffAgent.h = N.h; bffAiPaint(false); });
+}
+function bffAiSplitStart(ev) {                // crud N — 붙인 칸 왼쪽 경계를 끌어 폭 조절
+  if (bffAgent.win) return;
+  var w0 = bffAiDockW();
+  bffAiDrag(ev, function (dx) { bffAgent.dw = w0 - dx; bffAgent.dw = bffAiDockW(); bffAiPaint(false); });
+}
+function bffAiSplitReset() { bffAgent.dw = 0; bffAgentSave(); bffAiPaint(false); }   // crud N — 기본 폭으로
+// 원가조정 화면을 벗어나면 버튼 · 칸을 감춤(CSS) — 돌아오면 기억한 대로
+(function bffAiWatch() {
+  if (typeof window === 'undefined' || window.__bffAiWatch) return;
+  window.__bffAiWatch = true;
+  window.addEventListener('resize', function () { if (document.getElementById('bff-ai')) bffAiPaint(false); });
+})();
+
+// 대화 기록 밖을 누르면 닫기 · Esc 로 대화 기록 닫기
 (function bffOutside() {
   if (typeof document === 'undefined' || window.__bffOutside) return;
   window.__bffOutside = true;
@@ -698,9 +982,7 @@ function bffSplitKey(e) {                     // crud N — 키보드로 폭 조
     if (bffHistOpen && !(e.target.closest && e.target.closest('.bff-histwrap'))) { bffHistOpen = false; renderBudgetPage(); }
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape') return;
-    if (bffAllOpen) { bffAllOpen = false; renderBudgetPage(); }
-    else if (bffHistOpen) { bffHistOpen = false; renderBudgetPage(); }
+    if (e.key === 'Escape' && bffHistOpen) { bffHistOpen = false; renderBudgetPage(); }
   });
 })();
 
@@ -710,7 +992,7 @@ if (typeof renderBudgetPage === 'function') {
   var bffRenderBefore = renderBudgetPage;
   renderBudgetPage = function () {
     var keep = {};
-    document.querySelectorAll('#s-budget [data-bff-scroll]').forEach(function (el) { keep[el.getAttribute('data-bff-scroll')] = el.scrollTop; });
+    document.querySelectorAll('#s-budget [data-bff-scroll], #bff-ai [data-bff-scroll]').forEach(function (el) { keep[el.getAttribute('data-bff-scroll')] = el.scrollTop; });
     var r = bffRenderBefore.apply(this, arguments);
     try { bffAfter(keep); } catch (e) { /* 화면에 없으면 무시 */ }
     return r;
@@ -719,18 +1001,20 @@ if (typeof renderBudgetPage === 'function') {
 function bffAfter(keep) {
   var root = document.querySelector('#s-budget .bff');
   if (!root) return;
-  var list = root.querySelector('[data-bff-scroll="list"]');
-  if (list && keep.list) list.scrollTop = keep.list;
-  var chat = root.querySelector('[data-bff-scroll="chat"]');
+  var pp = root.querySelector('[data-bff-scroll="pp"]');
+  if (pp && keep.pp) pp.scrollTop = keep.pp;
+  bffAiPaint(true);
+  var chat = document.querySelector('#bff-ai [data-bff-scroll="chat"]');
   if (chat) {
     var last = AGENT_CHAT_FINAL[AGENT_CHAT_FINAL.length - 1] || {};
-    var sig = AGENT_CHAT_FINAL.length + '|' + String(last.text || '').length + '|' + (root.classList.contains('is-detail') ? 'd' : 'l');
-    if (sig !== bffChatSig || keep.chat === undefined) chat.scrollTop = chat.scrollHeight;
-    else chat.scrollTop = keep.chat;
+    var sig = AGENT_CHAT_FINAL.length + '|' + String(last.text || '').length + '|' + bffHistSel;
+    if (sig !== bffChatSig && bffChatSig) chat.scrollTop = chat.scrollHeight;        // 새 말이 오면 맨 아래로
+    else if (keep.chat !== undefined) chat.scrollTop = keep.chat;
+    else chat.scrollTop = bffAgent.sc === null ? chat.scrollHeight : bffAgent.sc;    // 처음 열 때 = 기억한 위치
     bffChatSig = sig;
   }
   bffPaintRows(root);
-  if (window.__bffDockTick) window.__bffDockTick();
+  if (window.__bffStickTick) window.__bffStickTick();
 }
 // 상세 표에서 조정안이 바꾸는 줄 — 반영 전 노랑(상태 '제안') · 반영함 연두(상태 '반영함 · 결재 전')
 function bffPaintRows(root) {
@@ -739,7 +1023,7 @@ function bffPaintRows(root) {
   var acct = agentAiSheetFinal;
   var rows = Array.prototype.slice.call(dbody.querySelectorAll('table tbody tr, table tr')).filter(function (tr) { return !tr.querySelector('th'); });
   var subHits = {};
-  bffAcctProps(acct).forEach(function (x) {
+  bffPanelItems(acct).forEach(function (x) {
     var p = x.p, picked = !!agentMiniSelFinal[p.id];
     if (!picked) return;
     var keys = bffKeys(p, acct);
@@ -819,20 +1103,6 @@ function bffInjectStyle() {
   .bff-ghost{height:34px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:var(--mute);font-weight:600;font-size:13px;white-space:nowrap;cursor:pointer}
   .bff-ghost:hover,.bff-ghost.on{background:#eef0f3;color:var(--ink)}
   .bff-link.mute{color:var(--mute);margin-left:14px}
-  /* 보기 방식 [자세히 | 간단히] */
-  .bff-seg{display:inline-flex;background:#f0f1f4;border-radius:8px;padding:2px}
-  .bff-seg button{height:26px;padding:0 11px;border:0;background:transparent;border-radius:6px;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer}
-  .bff-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
-  /* 간단히 보기 — 한 건 = 두 줄 */
-  .bff-pc.mini{padding:12px 18px;margin-top:8px}
-  .bff-pc.mini .r2{display:flex;align-items:center;gap:8px;margin-top:4px}
-  .bff-pc.mini .r2 .tx{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:0 1 auto}
-  .bff-pc.mini .r2 .tx .tt{max-width:100%}
-  .bff-pc.mini .r2 .why{margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .bff-pc.mini .tt{margin:0;border:0;background:none;padding:0;text-align:left;cursor:pointer;font-family:inherit;font-size:14.5px;font-weight:700;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .bff-pc.mini .tt:hover{text-decoration:underline;text-decoration-color:#c5c9d1;text-underline-offset:4px}
-  .bff-pc.mini .tt u{text-decoration:none;color:var(--mute2);font-size:11px;margin-left:2px}
-  .bff-pc.mini .bff-amt{font-size:16px}
   /* 대화 기록 */
   .bff-histwrap{position:relative}
   .bff-hist{position:absolute;right:0;top:36px;width:300px;max-height:420px;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:0 0 0 1px #e5e7eb,0 14px 32px rgba(16,24,40,.16);padding:12px;z-index:20}
@@ -875,32 +1145,10 @@ function bffInjectStyle() {
   .bff-fl .f.ok{color:var(--ok)}
   .bff-fl .f+.f::before{content:"·";color:var(--mute2);margin-right:8px;font-weight:400}
   .bff-mvtag{font-size:12px;font-weight:700;color:var(--ink2);background:#f1f3f6;border-radius:6px;padding:2px 7px;white-space:nowrap}
-  .bff-band .mv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:var(--mute)}
-  .bff-band .mv .me{color:var(--ink)}
-  .bff-band .mv b,.bff-band .a{font-weight:700;font-variant-numeric:tabular-nums}
-  .bff-band .mv i{font-style:normal;color:var(--mute2)}
-  #s-budget .bff .bff-band b.up,#s-budget .bff .bff-band .a.up{color:var(--up) !important}
-  #s-budget .bff .bff-band b.down,#s-budget .bff .bff-band .a.down{color:var(--down) !important}
-  .bff-band .bff-opts{margin:4px 0 4px}
-  .bff-band .bff-opt{padding:8px 12px}
-  .bff-band .bff-opt .pk{flex:none;height:28px;display:inline-flex;align-items:center;padding:0 12px;border-radius:7px;border:1px solid #dfe2e8;background:#fff;font-size:13px;font-weight:600;color:var(--ink2)}
-  .bff-band .bff-opt:hover .pk{border-color:#9ca3af;color:var(--ink)}
-  .bff-band .bff-whybox{margin:4px 0 6px}
   .bff-whybox .wh{margin:8px 0 4px}
   .bff-whybox .wh>span{display:block;font-weight:700;color:var(--ink2);margin-bottom:4px}
   .bff-whybox .src{color:var(--mute);font-size:12.5px}
   .bff-link.mute{color:var(--ink2);font-weight:600}
-  .bff-band .bff-link,.bff-band .t{white-space:nowrap}
-  .bff-band .bff-link{flex:none}
-  .bff-allbg{position:fixed;inset:0;z-index:1000;background:rgba(17,24,39,.32);display:flex;align-items:center;justify-content:center}
-  .bff-all{width:min(880px,calc(100vw - 80px));max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(16,24,40,.22)}
-  .bff-all .hd{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid var(--line)}
-  .bff-all .hd b{font-size:16px}
-  .bff-all .bd{overflow-y:auto;padding:4px 22px 18px}
-  .bff-all section{margin-top:14px}
-  .bff-all .sh{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:6px 0;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left}
-  .bff-all .sh span{color:var(--mute);font-weight:600}
-  .bff-all .sh u{margin-left:auto;text-decoration:none;color:var(--blue);font-size:13px}
   .bff-cnt{font-size:12px;font-weight:700;color:var(--prop);background:var(--prop-bg);border-radius:99px;padding:1px 8px;line-height:18px}
   .bff-scope{margin-top:16px;font-size:13px;font-weight:700;color:var(--mute)}
   .bff-stats{display:grid;grid-template-columns:1fr 2fr;margin-top:6px}
@@ -918,8 +1166,6 @@ function bffInjectStyle() {
   .bff-st .s.cp b{font-weight:700;color:var(--ink)}
   .bff-st .s.cp.bad,.bff-st .s.cp.bad b{color:var(--bad)}
   .bff-st.idle .v{color:var(--ink2)}
-  .bff-acc .d b{font-weight:700;margin-right:8px;white-space:nowrap}
-  .bff-acc .d b.ok{color:var(--ok)}
   .bff-st.blue .v{color:var(--ok)}
   .bff-st.blue.idle .v{color:var(--ink2)}
   .bff-st.red .v{color:var(--bad)}
@@ -940,31 +1186,8 @@ function bffInjectStyle() {
   .bff-gauge .lg b{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
   .bff-gauge .lg b.free{background:#eef0f3;box-shadow:inset 0 0 0 1px #dfe2e8}
   .bff-gauge .lg b.rest{background:repeating-linear-gradient(135deg,#9aa3b0 0 2px,#d5dae1 2px 4px)}
-  .bff-accs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:16px}
-  .bff-acc{display:flex;flex-direction:column;align-items:stretch;text-align:left;border-radius:12px;padding:10px 16px;min-height:72px;background:#f8f9fb;border:1.5px solid transparent;cursor:pointer;min-width:0}
-  .bff-acc:hover{background:#f1f3f6}
-  .bff-acc .n{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ink2)}
-  .bff-acc .dot,.bff-dh .dot,.bff-fsub .dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
-  .bff-acc .m{margin-top:6px;font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.2px;display:flex;flex-wrap:wrap;column-gap:5px;line-height:1.4}
-  .bff-acc .m>span{white-space:nowrap}
-  .bff-acc .m em{font-style:normal;color:var(--ink);font-weight:700}
-  .bff-acc .d{font-size:12.5px;color:var(--mute);font-weight:600;margin-top:2px}
-  .bff-acc .d.up{color:var(--blue);font-weight:700}
-  .bff-acc .d.down{color:#dc2626;font-weight:700}
-  .bff-acc.sel{background:#fff;border-color:var(--ink);box-shadow:0 2px 6px rgba(16,24,40,.08)}
   .bff-badge{margin-left:auto;font-size:12px;font-weight:700;color:var(--prop);background:var(--prop-bg);border-radius:99px;padding:2px 8px;white-space:nowrap}
   .bff-badge.ok{color:var(--ok);background:var(--ok-bg)}
-  /* [12/14] 계정 칸이 꽉 차 보임 — 회색 판 · 굵은 숫자 · 색 배지 5개 → 판 없이 세로 줄로 나눈 한 줄(위 CP 총액 | 수립 예산과 같은 방식). 금액은 원 단위 그대로 */
-  .bff-accs{gap:0;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
-  .bff-acc{position:relative;background:none;border:0;border-radius:8px;padding:6px 16px 8px;min-height:0}
-  .bff-acc:first-child:not(.sel){padding-left:0}
-  .bff-acc+.bff-acc::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:1px;background:var(--line)}
-  .bff-acc:hover{background:#f8f9fb}
-  .bff-acc .m{font-weight:600;font-variant-numeric:tabular-nums}
-  .bff-acc .d{font-variant-numeric:tabular-nums}
-  .bff-acc.sel{background:#f1f3f6;border:0;box-shadow:none}
-  .bff-acc.sel .n{color:var(--ink);font-weight:700}
-  .bff-acc.sel::before,.bff-acc.sel+.bff-acc::before{display:none}
   .bff-badge{margin-left:2px;padding:0;background:none;border-radius:0;font-weight:600}
   .bff-badge.ok{background:none}
   .bff-st .v,.bff-st .s,.bff-gauge .lg{font-variant-numeric:tabular-nums}
@@ -973,53 +1196,10 @@ function bffInjectStyle() {
   .bff-cmp .ar{font-size:22px;color:var(--mute2);line-height:1;padding-bottom:6px}
   .bff-cmp .after .v{color:var(--ok)}
 
-  /* 조정안 + 대화 */
-  /* [왼쪽] [경계 12px] [Agent 칸] — 칸 폭 기본 = 작업 폭의 36%(340~520px), 끌면 --bff-aw */
-  .bff-row{--bff-h:clamp(420px,calc(100vh - 220px),600px);display:grid;grid-template-columns:minmax(0,1fr) 12px clamp(320px,var(--bff-aw,clamp(340px,36%,520px)),min(55%,calc(100% - 492px)));align-items:start}
-  .bff-row.folded{grid-template-columns:minmax(0,1fr) 56px;column-gap:12px}
-  .bff-main{min-width:0}
-  .bff-row.list .bff-work{height:var(--bff-h);display:flex;overflow:hidden}
-  .bff-aside{height:var(--bff-h);display:flex;overflow:hidden}
-  .bff-row.detail .bff-aside{position:sticky;top:16px;height:min(calc(100vh - 32px),820px)}
-  .bff-aside .bff-chat{flex:1;border-radius:16px}
-  .bff-split{align-self:stretch;cursor:col-resize;display:flex;justify-content:center;outline:0}
-  .bff-row.detail .bff-split{position:sticky;top:16px;height:min(calc(100vh - 32px),820px)}
-  .bff-split i{width:4px;height:44px;margin-top:calc(var(--bff-h) / 2 - 22px);border-radius:4px;background:#d6d9df;transition:background .15s}
-  .bff-row.detail .bff-split i{margin-top:120px}
-  .bff-split:hover i,.bff-split.drag i,.bff-split:focus-visible i{background:var(--blue)}
-  .bff-rail{position:sticky;top:16px;height:var(--bff-h);width:56px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 0;border:0;cursor:pointer;
-    background:#fff;border-radius:16px;box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(16,24,40,.06);color:var(--ink2)}
-  .bff-row.detail .bff-rail{height:240px}
-  .bff-rail:hover{box-shadow:0 0 0 1.5px var(--blue)}
-  .bff-rail .av{width:30px;height:30px;border-radius:8px;background:var(--ink);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
-  .bff-rail .t{writing-mode:vertical-rl;font-size:13.5px;font-weight:700;letter-spacing:1px}
-  .bff-rail .o{font-size:16px;color:var(--mute)}
-  .bff-list{flex:1;overflow-y:auto;padding:0 22px 18px;min-height:0}
-  .bff-list::-webkit-scrollbar,.bff-chat .msgs::-webkit-scrollbar{width:8px}
-  .bff-list::-webkit-scrollbar-thumb,.bff-chat .msgs::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:8px}
-  .bff-lh{position:sticky;top:0;background:#fff;z-index:3;display:flex;align-items:center;gap:10px;padding:14px 0 12px;border-bottom:1px solid var(--line2)}
-  .bff-lh>b{font-size:15px}
-  .bff-fbtn{position:relative}
-  .bff-fmenu{position:absolute;top:36px;left:0;width:220px;background:#fff;border-radius:12px;box-shadow:0 0 0 1px #e5e7eb,0 12px 28px rgba(16,24,40,.16);padding:6px;z-index:10}
-  .bff-fmenu .it{display:flex;align-items:center;gap:6px;width:100%;padding:9px 11px;border:0;background:none;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--ink2);cursor:pointer;text-align:left}
-  .bff-fmenu .it:hover,.bff-fmenu .it.hov{background:#f3f4f6}
-  .bff-fmenu .it em{font-style:normal;font-size:11.5px;color:var(--blue);font-weight:700}
-  .bff-fmenu .it span{margin-left:auto;color:var(--mute2)}
-  .bff-fmenu .it.clr{color:var(--blue);border-top:1px solid var(--line2);border-radius:0 0 8px 8px;margin-top:4px}
-  .bff-fsub{position:absolute;top:0;left:226px;width:220px;background:#fff;border-radius:12px;box-shadow:0 0 0 1px #e5e7eb,0 12px 28px rgba(16,24,40,.16);padding:8px}
-  .bff-fsub .ck{display:flex;align-items:center;gap:9px;padding:7px 8px;font-size:13.5px;color:var(--ink2);cursor:pointer;border-radius:6px}
-  .bff-fsub .ck:hover{background:#f6f7f9}
-  .bff-fsub .ck input{width:16px;height:16px;margin:0;accent-color:var(--blue);cursor:pointer}
-  .bff-fsub .ft{display:flex;gap:6px;justify-content:flex-end;border-top:1px solid var(--line2);margin-top:6px;padding-top:8px}
-  .bff-pc{border-radius:14px;border:1px solid var(--line);padding:18px 20px;margin-top:14px;position:relative;background:#fff}
-  .bff-pc.on{border-color:var(--ok-line);background:#fbfdfc}
-  .bff-pc .r1{display:flex;align-items:center;gap:8px}
   .bff-ai{font-size:12.5px;font-weight:600;color:var(--mute)}
   .bff-ai:before{content:'·';margin-right:8px;color:var(--mute2)}
   .bff-src{font-size:12.5px;font-weight:600;color:var(--mute)}
   .bff-src:before{content:'·';margin-right:8px;color:var(--mute2)}
-  .bff-pc .dt:before{content:'·';margin-right:8px;color:var(--mute2)}
-  .bff-pc .dt{font-size:12.5px;color:var(--mute)}
   .bff-amt{margin-left:auto;font-size:18px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
   .bff-amt small{font-size:13px;color:var(--mute2);margin-left:2px;font-weight:600}
   /* 금액은 부호(+ −)로만 구분 — 색은 반영(파랑) · 제안(호박) · CP 초과(빨강)에만 씀 */
@@ -1030,8 +1210,6 @@ function bffInjectStyle() {
   /* 이 화면에서는 맨 위 화면 탭(app-tabbar)이 스크롤을 따라오지 않게 — 공용 파일은 그대로 */
   body:has(#s-budget.active .bff) .app-tabbar{position:static !important}
   .bff-amt.hint{font-size:13px;color:var(--prop);background:var(--prop-bg);border-radius:6px;padding:3px 8px;letter-spacing:0}
-  .bff-pc .tt{margin-top:7px;font-size:15.5px;font-weight:700;letter-spacing:-.2px;line-height:1.45}
-  .bff-pc .why{margin-top:4px;font-size:13px;color:var(--mute);line-height:1.5}
   .bff-where{margin-top:14px;border-top:1px solid var(--line2);padding:4px 0 0}
   .bff-where .wh{display:flex;align-items:center;gap:4px;padding:10px 0 4px;font-size:12.5px;color:var(--mute)}
   .bff-where .wh b{color:var(--ink);font-weight:700;margin:0 2px 0 6px}
@@ -1048,7 +1226,6 @@ function bffInjectStyle() {
   .bff-opt .t{flex:1;font-size:13.5px;color:var(--ink);line-height:1.45}
   .bff-opt .t em{display:block;font-style:normal;color:var(--mute);font-size:12.5px;margin-top:2px}
   .bff-opt .a{font-weight:700;white-space:nowrap}
-  .bff-pc .act{display:flex;align-items:center;gap:8px;margin-top:12px}
   .bff-done{font-size:12.5px;font-weight:700;color:var(--ok);background:var(--ok-bg);border-radius:7px;padding:5px 9px}
   .bff-whybox{margin-top:10px;padding:12px 14px;border-radius:10px;background:#fafafa;border:1px solid var(--line2);font-size:13px;color:var(--ink2);line-height:1.6}
   .bff-whybox p+p,.bff-whybox ul+p{margin-top:6px}
@@ -1106,7 +1283,6 @@ function bffInjectStyle() {
 
 
   /* 바뀌는 곳 — 작은 표 · 달 칸 · 이관 흐름 · 한 줄 */
-  .bff-work{container-type:inline-size}
   .bff-mt{width:100%;border-collapse:collapse;margin:4px 0 2px;font-size:13px;table-layout:auto}
   .bff-mt th{font-size:12px;font-weight:600;color:var(--mute);text-align:left;padding:6px 10px;background:#f6f7f9;white-space:nowrap}
   #s-budget .bff .bff-mt td,#s-budget .bff .bff-mt th{font-size:13px !important;line-height:1.45 !important;height:auto !important}
@@ -1149,8 +1325,6 @@ function bffInjectStyle() {
 
   /* 계정 색 점 */
   .bff-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;margin-right:7px;vertical-align:0}
-  .bff-acc .n .bff-dot{margin-right:0}
-  .bff-pc .an{display:inline-flex;align-items:center;font-size:13.5px;font-weight:700;color:var(--ink)}
   .bff-dh b{display:inline-flex;align-items:center}
 
   /* 계정 상세 안 세부 탭 — 회색 바탕 띠 안에서 고른 탭만 흰 칸 + 굵은 글씨(뚜렷하게) · 번호 숨김 · 한 줄 */
@@ -1173,16 +1347,7 @@ function bffInjectStyle() {
   .bff-save.off{color:var(--mute2);border-color:#e2e5ea;cursor:default}
   .bff-save.off:hover{background:#fff}
   #s-budget .bff .bff-dbody .bie-savebar{display:none !important}
-  .bff-dock{position:sticky;bottom:14px;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 22px;border-radius:14px;background:#fff;
-    box-shadow:0 0 0 1px var(--line),0 10px 28px rgba(16,24,40,.16);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .18s ease,transform .18s ease}
-  .bff-dock.show{opacity:1;transform:none;pointer-events:auto}
-  .bff-dock .k{font-size:13px;color:var(--mute);font-weight:600}
-  .bff-dock .v{font-size:18px;font-weight:800;letter-spacing:-.3px;margin-right:18px;color:var(--ink)}
-  .bff-dock .v.ok{color:var(--ok)}
-  .bff-dock .v.bad{color:var(--bad)}
-  .bff-dock .v small{font-size:12.5px;color:var(--mute2);margin-left:2px;font-weight:600}
-  @media (prefers-reduced-motion: reduce){ .bff-dock{transition:none} }
-  html:has(#s-budget.active .bff){scrollbar-gutter:stable}
+  html:has(#s-budget.active .bff){scrollbar-gutter:stable;overflow-anchor:none}
 
   /* 계정 상세 */
   .bff-detail{padding:0 0 10px;overflow:visible}
@@ -1191,19 +1356,6 @@ function bffInjectStyle() {
   .bff-dh .num{font-size:14px;font-weight:600;color:var(--mute)}
   .bff-dh .num em{font-style:normal;color:var(--ink);font-weight:700}
   .bff-dh .num i{font-style:normal;font-weight:700;font-size:12.5px;margin-left:4px;color:var(--ok) !important}
-  .bff-bands{margin:14px 24px 2px;border-radius:12px;background:#f8f9fb;padding:0 16px}
-  .bff-bands.open{background:#fff;box-shadow:0 0 0 1px var(--line)}
-  .bff-bands .bh{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:11px 0;cursor:pointer;font-family:inherit;text-align:left}
-  .bff-bands .bh b{font-size:13.5px;color:var(--ink)}
-  .bff-bands .bh .hint{font-size:12.5px;color:var(--mute);margin-left:6px}
-  .bff-bands .bh u{text-decoration:none;font-size:13px;font-weight:700;color:var(--blue)}
-  #s-budget .bff .bff-bands .bh .bff-rtag{margin:0}
-  .bff-band{padding:6px 0;border-top:1px solid var(--line2);font-size:13.5px;color:var(--ink2)}
-  .bff-band>.r{display:flex;align-items:center;gap:10px;min-height:36px}
-  .bff-band .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .bff-band .a{color:var(--ink);white-space:nowrap}
-  #s-budget .bff .bff-band .bff-rtag{margin:0}
-  .bff-band .ask{font-size:13px;font-weight:700;color:var(--ink)}
   #s-budget .bff .bff-dbody{margin:6px 8px 0;border:0 !important;box-shadow:none !important;background:transparent !important;
     height:auto !important;max-height:none !important;min-height:0 !important;overflow:visible !important;display:block !important}
   #s-budget .bff .bff-dbody>.agga-col-body.detail{padding:0 14px 8px;overflow:visible !important;max-height:none !important;height:auto !important}
@@ -1226,6 +1378,227 @@ function bffInjectStyle() {
   /* 이 화면에서는 예전 AI 패널 버튼을 숨김(대화는 화면 안에 있음) */
   body:has(#s-budget.active .bff) #dde-ai-btn,body:has(#s-budget.active .bff) #dde-ai{display:none !important}
   body:has(#s-budget.active .bff).dde-ai-dock{padding-right:0 !important}
+
+  /* ── [12/16] 레나님 MAIN SHOW 바탕 ── */
+  #s-budget .bff{--acc:#2f5bea;--acc-ink:#1f3fbf;--acc-bg:#eef2ff;--sel:#64748b;   /* [12/16] 고른 탭 · 예산내역 테두리 선 = 위 CP 사용 막대의 「지금 수립」 색(계정색은 색이 너무 많아 보여 안 씀) */--top:56px;--page:#ffffff}
+  .bff-hero .bff-h1{flex-wrap:wrap;row-gap:10px}
+  .bff-hero .bff-h1 h1{font-size:26px;letter-spacing:-.5px;flex:0 1 auto;min-width:180px}
+  .bff-detail.narrow.pp-on .bff-dgrid{grid-template-columns:minmax(0,1fr)}
+  .bff-detail.narrow .bff-dside{position:static;order:-1}
+  .bff-detail.narrow .bff-dside .bff-pp{max-height:420px}
+  .bff-tab{container-type:inline-size}
+  @container (max-width:200px){
+    .bff-tab .m{font-size:16px !important}
+    .bff-tab .m small{display:none}
+    .bff-tab .n{flex-wrap:wrap;row-gap:2px}
+  }
+  @container (max-width:150px){
+    .bff-tab .m{font-size:14px !important;letter-spacing:-.3px}
+    .bff-tab .bff-badge{padding:1px 5px;font-size:11.5px}
+  }
+  @container (max-width:118px){
+    .bff-tab .m{font-size:12.5px !important;letter-spacing:-.4px}
+    .bff-tab .n{font-size:12.5px !important}
+  }
+  .bff-go{background:var(--acc,#2f5bea)}
+  .bff-go:hover{background:#2449c7}
+  .bff-pri.sm{height:30px;padding:0 12px;font-size:12.5px;border-radius:7px}
+  .bff-btn[disabled]{color:#9aa1ad;background:#f3f4f6;border-color:#e5e7eb;box-shadow:none;cursor:not-allowed}
+  .bff-btn .ic,.bff-btn svg{display:inline-flex;flex:none}
+  .bff-btn .ic{color:var(--acc,#2f5bea)}
+  .bff-cnt2{font-style:normal;min-width:20px;height:20px;border-radius:10px;background:var(--acc,#2f5bea);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;line-height:1}
+
+  /* 계정 카드(탭 모양) — 고른 카드가 아래 예산내역 칸과 이어짐 */
+  .bff-zone{display:flex;flex-direction:column}
+  .bff-tabs{position:sticky;top:var(--top);z-index:40;display:flex;align-items:flex-end;gap:12px;background:var(--page)}
+  .bff-tabs::before{content:"";position:absolute;left:-24px;right:-24px;bottom:100%;height:var(--top);background:var(--page);display:none}
+  .bff-tabrow{flex:1;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:end}
+  .bff-tab{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;text-align:left;cursor:pointer;
+    padding:12px 18px 12px;border:1px solid #dde1e8;border-bottom:0;border-radius:14px 14px 0 0;background:#f3f4f7;color:var(--ink2)}
+  .bff-tab:hover{background:#eceef3}
+  .bff-tab .n{display:flex;align-items:center;gap:6px;font-size:14px;min-width:0;white-space:nowrap}
+  .bff-tab .n b{font-weight:700;color:var(--ink)}
+  .bff-tab .n .bff-dot{margin-right:0}
+  .bff-tab .m{font-size:20px;font-weight:800;letter-spacing:-.4px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bff-tab .m small{font-size:13px;font-weight:600;color:var(--mute2);margin-left:3px}
+  .bff-tab .d{min-height:18px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  #s-budget .bff .bff-tab .d em{font-style:normal;color:var(--ok) !important}
+  .bff-badge{margin-left:4px;font-size:12px;font-weight:700;color:var(--prop);background:var(--prop-bg);border-radius:99px;padding:2px 8px;white-space:nowrap}
+  .bff-badge.ok{color:var(--ok);background:var(--ok-bg)}
+  .bff-tab.sel{background:#fff;border:2px solid var(--sel);border-bottom:0;padding:16px 17px 14px;margin-bottom:-2px;z-index:2}
+  .bff-tab.sel .m{color:var(--acc-ink)}
+  .bff-tabs.home .bff-tab{border-bottom:1px solid #dde1e8;border-radius:14px;margin-bottom:12px;background:#fff}
+  .bff-tabs.home .bff-tab:hover{background:#f8f9fb}
+  .bff-tabact{display:none;align-items:center;gap:8px;padding-bottom:6px}
+  .bff-tabact .bff-save{margin-right:0}
+  /* 스크롤하면 작게 줄어 위에 붙음 + 오른쪽 끝에 [저장] [기안 올리기] */
+  .bff-tabs.stuck{padding:8px 0 10px;border-bottom:1px solid var(--line);box-shadow:0 8px 14px -12px rgba(16,24,40,.35);align-items:center}
+  .bff-tabs.stuck::before{display:block}
+  .bff-tabs.stuck .bff-tabrow{align-items:center}
+  .bff-tabs.stuck .bff-tab,.bff-tabs.stuck .bff-tab.sel{gap:1px;padding:6px 12px;margin:0;border:1px solid #dde1e8;border-radius:10px;background:#fff}
+  .bff-tabs.stuck .bff-tab.sel{border:2px solid var(--sel);padding:5px 11px}
+  .bff-tabs.stuck .bff-tab .n{font-size:13px}
+  .bff-tabs.stuck .bff-tab .m{font-size:15px}
+  .bff-tabs.stuck .bff-tab .m small{display:none}
+  .bff-tabs.stuck .bff-tab .d{display:none}
+  .bff-tabs.stuck .bff-badge{padding:1px 6px}
+  .bff-tabs.stuck .bff-tabact{display:flex;padding-bottom:0}
+
+  /* 계정 예산내역 칸 */
+  #s-budget .bff .bff-detail{position:relative;z-index:1;border-radius:16px !important;box-shadow:0 0 0 2px var(--sel),0 1px 3px rgba(16,24,40,.06) !important;padding:0 0 4px}
+  .bff-dh{border-bottom:0;padding:18px 22px 12px;gap:12px;align-items:center}
+  .bff-dh .tt{display:flex;flex-direction:column;gap:3px;min-width:0}
+  #s-budget .bff .bff-dh .tt b{font-size:20px;font-weight:800;color:var(--acc-ink);letter-spacing:-.3px}
+  .bff-back{height:34px;padding:0 12px;border:1px solid #d9dce2;border-radius:8px;background:#fff;font-weight:700;font-size:13px;color:var(--ink2);cursor:pointer;white-space:nowrap;flex:none}
+  .bff-back:hover{background:#f6f7f9}
+  .bff-dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:0 16px 14px;align-items:start}
+  .bff-detail.pp-on .bff-dgrid{grid-template-columns:minmax(0,1fr) clamp(380px,32%,440px)}
+  .bff-dmain{min-width:0}
+  #s-budget .bff .bff-dbody{margin:0 !important}
+  #s-budget .bff .bff-dbody>.agga-col-body.detail{padding:0 0 8px !important}
+  .bff-dside{position:sticky;top:calc(var(--top) + var(--bff-tabs-h,60px) + 12px);min-width:0}
+  .bff-dside .bff-pp{max-height:calc(100vh - var(--top) - var(--bff-tabs-h,60px) - 28px)}
+  .bff-detail .bff-warn{margin:0 22px 12px}
+
+  /* 예산 조정안 칸 */
+  .bff-pp{display:flex;flex-direction:column;min-height:0;border:1px solid #dfe3ea;border-radius:14px;background:#fff;overflow:hidden}
+  .bff-pph{display:flex;align-items:center;gap:8px;padding:14px 14px 8px 16px}
+  .bff-pph .ic{color:var(--acc);display:inline-flex}
+  #s-budget .bff .bff-pph b{font-size:16px;font-weight:800;color:var(--acc-ink)}
+  .bff-ppbar{display:flex;flex-direction:column;gap:10px;padding:2px 16px 12px;border-bottom:1px solid var(--line2)}
+  .bff-ppbar .sws{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+  .bff-pph .bff-cnt2{margin-left:-2px}
+  .bff-ppbar .cnt{margin-left:auto;font-size:12.5px;color:var(--mute);white-space:nowrap}
+  .bff-ppbar .cnt b{color:var(--ink);font-weight:700}
+  .bff-ppbar .acts{display:flex;gap:6px;justify-content:flex-end}
+  .bff-pp.home{border:0;border-radius:16px}
+  .bff-pp.home .bff-pph{padding:20px 24px 6px}
+  .bff-pp.home .bff-ppbar{flex-direction:row-reverse;align-items:center;padding:4px 24px 14px}
+  .bff-pp.home .bff-ppbar .sws{flex:1}
+  .bff-pp.home .bff-ppbar .cnt{margin-left:12px}
+  .bff-pp.home .bff-ppl{padding:14px 24px 22px;overflow:visible}
+  .bff-sw{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:2px 0;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}
+  .bff-sw i{position:relative;width:36px;height:20px;border-radius:10px;background:#c9d0da;transition:background .15s;flex:none}
+  .bff-sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+  .bff-sw.on i{background:var(--acc)}
+  .bff-sw.on i::after{left:18px}
+  .bff-ppl{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .bff-ppl::-webkit-scrollbar{width:8px}
+  .bff-ppl::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:8px}
+  .bff-pc2{container-type:inline-size;border:1px solid #e2e5eb;border-radius:12px;padding:12px 14px 8px;background:#fff}
+  .bff-pc2.ok{border-color:var(--ok-line);background:#f7fbf9}
+  .bff-pc2 .r1{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-height:30px;white-space:nowrap}
+  .bff-pc2 .r1 .rt{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+  .bff-pc2 .an{display:inline-flex;align-items:center;font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap;min-width:0;overflow:hidden}
+  .bff-pc2 .an.link{border:0;background:none;padding:0;cursor:pointer;font-family:inherit}
+  .bff-pc2 .an.link u{text-decoration:none;color:var(--acc);font-size:12.5px;font-weight:700;margin-left:6px}
+  .bff-pc2 .an.link:hover u{text-decoration:underline}
+  .bff-tg{font-size:11.5px;font-weight:700;border-radius:99px;padding:1px 8px;border:1px solid #cfc8f6;color:#5443c9;background:#f5f3ff;white-space:nowrap}
+  .bff-tg.sim,.bff-tg.manual{border-color:#d9dce2;color:var(--ink2);background:#f6f7f9}
+  #s-budget .bff .bff-rtag{margin:0}
+  .bff-pc2 .amt{font-size:15px;font-weight:800;white-space:nowrap;margin-right:4px;font-variant-numeric:tabular-nums}
+  .bff-pc2 .amt.hint{font-size:12.5px;font-weight:700;color:var(--prop);background:var(--prop-bg);border-radius:6px;padding:2px 8px}
+  #s-budget .bff .bff-pc2 .amt.up,#s-budget .bff .bff-pc2 .mv b.up{color:var(--up) !important}
+  #s-budget .bff .bff-pc2 .amt.down,#s-budget .bff .bff-pc2 .mv b.down{color:var(--down) !important}
+  .bff-pc2 .tt{margin-top:6px;font-size:14px;font-weight:600;color:var(--ink);line-height:1.5}
+  .bff-pc2 .mv{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px;font-size:13px;color:var(--mute)}
+  .bff-pc2 .mv b{font-weight:700}
+  .bff-pc2 .mv i{font-style:normal;color:var(--mute2)}
+  .bff-pc2 .why{margin-top:4px;font-size:12.5px;color:var(--mute);line-height:1.55}
+  .bff-pc2 .why .src{display:inline-block;font-size:11.5px;font-weight:700;color:var(--ink2);border:1px solid #d9dce2;background:#fff;border-radius:4px;padding:0 5px;margin-right:6px;line-height:18px}
+  .bff-pc2 .r3{display:flex;align-items:center;gap:6px;margin-top:4px;min-height:30px}
+  .bff-pc2 .ask{font-size:13px;font-weight:700;color:var(--ink)}
+  .bff-more{border:0;background:none;padding:4px 0;font-family:inherit;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer}
+  .bff-more:hover{color:var(--ink);text-decoration:underline}
+  .bff-pc2 .bff-whybox{margin:4px 0 6px}
+  .bff-pc2 .bff-opts{margin-top:8px}
+  .bff-pc2 .bff-opt{padding:8px 12px}
+  .bff-pc2 .bff-opt .pk{flex:none;height:28px;display:inline-flex;align-items:center;padding:0 12px;border-radius:7px;border:1px solid #dfe2e8;background:#fff;font-size:13px;font-weight:600;color:var(--ink2)}
+  @container (max-width:520px){ .bff-pc2 .bff-mt .o{display:none} }
+  .bff-homecard{padding:0}
+
+  /* AI 에이전트 — 오른쪽에 붙는 칸 · 떠 있는 창(body 에 있음) */
+  #bff-ai-btn{position:fixed;top:12px;right:120px;z-index:1200;height:34px;padding:0 14px 0 6px;border-radius:17px;border:1px solid #c9d3f5;background:#fff;color:#1f3fbf;
+    font-family:Pretendard,'Malgun Gothic',sans-serif;font-size:13.5px;font-weight:700;display:none;align-items:center;gap:8px;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.06);white-space:nowrap}
+  body:has(#s-budget.active .bff) #bff-ai-btn{display:inline-flex}
+  #bff-ai-btn:hover{background:#eef2ff}
+  #bff-ai-btn .ic{width:24px;height:24px;border-radius:12px;background:#111827;color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+  #bff-ai-btn.on{background:#2f5bea;border-color:#2f5bea;color:#fff}
+  #bff-ai-btn.on .ic{background:#fff;color:#2f5bea}
+  #bff-ai-btn:focus-visible,#bff-ai button:focus-visible{outline:2px solid #2f5bea;outline-offset:2px}
+  #bff-ai{--ink:#111827;--ink2:#374151;--mute:#5f6673;--mute2:#8b929e;--line:#e7e9ee;--line2:#f0f1f4;--blue:#2563eb;--ok:#2f7a5a;--ok-bg:#eef5f1;
+    position:fixed;top:52px;right:0;bottom:0;width:var(--bff-ai-w,420px);z-index:1100;display:none;flex-direction:column;background:#fff;border-left:1px solid #dfe3ea;
+    font-family:Pretendard,'Malgun Gothic',sans-serif;font-size:14px;color:#111827;box-shadow:-6px 0 18px rgba(15,23,42,.06)}
+  body:has(#s-budget.active .bff) #bff-ai.open{display:flex}
+  #bff-ai *{box-sizing:border-box}
+  #bff-ai.win{right:auto;bottom:auto;border:1px solid #c5ccd6;border-radius:14px;box-shadow:0 18px 48px rgba(15,23,42,.24);z-index:1150;overflow:hidden}
+  body.bff-ai-dock:has(#s-budget.active .bff) .main .content{margin-right:calc(var(--bff-ai-w,420px) + 8px) !important}
+  body.bff-ai-moving{user-select:none}
+  #bff-ai .bff-ai-head{display:flex;align-items:center;gap:6px;padding:10px 12px 10px 18px;border-bottom:1px solid #eceef2;touch-action:none;flex:none}
+  #bff-ai.win .bff-ai-head{cursor:move;background:#f6f8fb}
+  #bff-ai .bff-ai-head>b{font-size:15.5px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #bff-ai .bff-ai-head>button,#bff-ai .bff-ai-head>.bff-histwrap{flex:none}
+  #bff-ai .bff-ai-head .bff-btn.sm{padding:0 10px}
+  #bff-ai .bff-ai-body{flex:1;min-height:0;display:flex}
+  #bff-ai .bff-chat{flex:1;border-radius:0}
+  #bff-ai .bff-chat .msgs{padding-top:16px}
+  #bff-ai .bff-simbar{padding:10px 20px 0}
+  #bff-ai .bff-ai-split{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:col-resize;display:flex;align-items:center;justify-content:center}
+  #bff-ai .bff-ai-split i{width:4px;height:44px;border-radius:4px;background:#d6d9df}
+  #bff-ai .bff-ai-split:hover i{background:#2f5bea}
+  #bff-ai.win .bff-ai-split{display:none}
+  #bff-ai .bff-ai-grip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,#b9c1cc 50%,#b9c1cc 60%,transparent 60%,transparent 70%,#b9c1cc 70%,#b9c1cc 80%,transparent 80%)}
+  #bff-ai:not(.win) .bff-ai-grip{display:none}
+  #bff-ai .bff-chat .agcpg{max-width:100%;margin-top:8px}
+  #bff-ai .bff-chat .agcpg-row{grid-template-columns:22px minmax(0,1fr) auto;row-gap:2px}
+  #bff-ai .bff-chat .agcpg-row span{grid-column:2 / 4}
+  #bff-ai .bff-chat .agcpg-row b{grid-column:2;text-align:left;white-space:nowrap}
+  #bff-ai .bff-chat .agcpg-row em{grid-column:3;min-width:0;white-space:nowrap}
+
+  /* [12/16 오후] 고른 카드 ↔ 예산내역 이어짐 다시 — 폴더 탭 모양
+     고른 카드만 아래 칸에 붙고(같은 테두리 · 같은 흰 바탕), 아래 두 모서리가 둥글게 바깥으로 벌어지며 칸 위 테두리로 이어짐.
+     나머지 카드는 선 위에 살짝 떠 있는 회색 카드(선에 닿지 않음) */
+  .bff-tabrow{gap:10px}
+  .bff-tab{border:0;border-radius:12px;margin-bottom:8px;padding:11px 16px;background:#eef0f4}
+  .bff-tab:hover{background:#e5e8ee}
+  .bff-tab.sel{border:2px solid var(--sel);border-bottom:0;border-radius:14px 14px 0 0;margin-bottom:-2px;padding:15px 16px 18px;background:#fff;z-index:3}
+  .bff-tab.sel:hover{background:#fff}
+  .bff-tab.sel::before,.bff-tab.sel::after{content:"";position:absolute;bottom:0;width:12px;height:12px;pointer-events:none}
+  /* 곡선 조각: 오른쪽(왼쪽) 끝 2px 가 카드 벽, 아래 2px 가 칸 위 테두리와 정확히 겹치게 — 12px 칸, 링 반지름 10~12px */
+  .bff-tab.sel::before{left:-12px;background:radial-gradient(circle at 0 0,transparent 9.6px,var(--sel) 10.2px,var(--sel) 11.6px,#fff 12.2px)}
+  .bff-tab.sel::after{right:-12px;background:radial-gradient(circle at 100% 0,transparent 9.6px,var(--sel) 10.2px,var(--sel) 11.6px,#fff 12.2px)}
+  .sel-first .bff-tab.sel::before,.sel-last .bff-tab.sel::after{display:none}
+  #s-budget .bff .bff-detail{border:2px solid var(--sel) !important;box-shadow:0 1px 3px rgba(16,24,40,.06) !important}
+  #s-budget .bff .sel-first .bff-detail{border-top-left-radius:0 !important}
+  #s-budget .bff .sel-last .bff-detail{border-top-right-radius:0 !important}
+  .bff-tabs.home .bff-tab{border:1px solid #dde1e8;background:#fff}
+  .bff-tabs.stuck .bff-tab::before,.bff-tabs.stuck .bff-tab::after{display:none}
+  .bff-tabs.stuck .bff-tab{background:#f3f4f7;border:1px solid transparent}
+  .bff-tabs.stuck .bff-tab.sel{background:#fff}
+  /* [12/16 UX 검토] */
+  .bff-pri[disabled]{background:#e5e7eb;color:#6b7280;cursor:not-allowed}   /* 흐린 파랑 + 흰 글자는 고장 · 로딩처럼 보였음 → 회색 바탕 + 읽히는 글자 */
+  .bff-draft-hint{margin:6px 0 0;text-align:right;font-size:13px;color:var(--mute)}
+  .bff-tabrow{align-items:stretch}            /* 좁을 때 이름이 긴 탭(A/S Cost)만 두 줄이 되어 키가 들쭉날쭉 → 같은 높이 */
+  .bff-tabs.stuck .bff-tabrow{align-items:center}
+  /* [12/16] 계정 상세의 팝업(구매계획 등록 · 수정 · 월별 계획 등)은 예산내역 칸 안에서 그려짐 → 칸에 z-index 를 주면 팝업이 칸 안에 갇혀
+     위에 붙는 계정 탭 줄(z40) 아래로 깔리고 제목이 가려졌음. 칸은 겹침 순서를 만들지 않게(탭은 원래 탭 줄 안에서 위) */
+  #s-budget .bff .bff-detail{z-index:auto !important}
+  /* [12/16] 계정 상세 팝업을 F안 버튼 · 입력칸 모양으로 — 원래는 빨간 [저장]이 바닥 줄 전체 폭(옆 [닫음]은 ✕ 와 겹쳐 숨김 → 혼자 늘어남),
+     [조회] · 고른 분기는 검정. 팝업 코드는 공유 파일이라 F안 안에서만 덮음 */
+  #s-budget .bff .agv-pop{border-radius:12px;border-color:var(--line);font-family:inherit}
+  #s-budget .bff .agv-pop-head strong{font-size:17px;font-weight:700;color:var(--ink)}
+  #s-budget .bff .agv-pop-head span{font-size:13px;color:var(--mute);line-height:1.55}
+  #s-budget .bff .agv-pop-foot{justify-content:flex-end;background:#fff;padding:12px 18px}
+  #s-budget .bff .agv-pop-foot > button{flex:0 0 auto;width:auto;min-width:88px;height:38px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:700}
+  #s-budget .bff .agv-pop-foot > .agv-ok,#s-budget .bff .agv-pop-foot > .agv-submit{order:2;border:0;background:var(--blue);color:#fff}
+  #s-budget .bff .agv-pop-foot > .agv-ok:hover,#s-budget .bff .agv-pop-foot > .agv-submit:hover{background:#1d4ed8}
+  #s-budget .bff .agv-pop-foot > .agv-cancel{border:1px solid #d1d5db;background:#fff;color:var(--ink2)}
+  #s-budget .bff .agv-pop-foot > button:disabled{background:#e5e7eb;color:#6b7280;border-color:#e5e7eb;cursor:not-allowed}
+  #s-budget .bff .agv-pop-body input:not([type=checkbox]):not([type=radio]),#s-budget .bff .agv-pop-body select{border-radius:8px;border-color:#d1d5db}
+  #s-budget .bff .agv-pop-body input:focus,#s-budget .bff .agv-pop-body select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+  #s-budget .bff .agvp-btn{border:1px solid #d1d5db;background:#fff;color:var(--ink2);font-weight:700}
+  #s-budget .bff .agvp-btn:hover{background:#f3f4f6}
+  #s-budget .bff .agos-q.on{background:#eff4ff;border-color:var(--blue);color:#1d4ed8}
   `;
   document.head.appendChild(st);
 }
