@@ -19,6 +19,7 @@ screen:
     - public/js/budget-status-4.js     # 스테퍼/스테이지·버전 스냅샷·결재(requestExecBudgetApprovalFinal·renderExecBudgetApprovalSummaryFinal)
     - public/js/budget-status-5.js     # openBudgetProjectScreen override(adjust → budgetSetupStage='edit')
     - public/js/budget-area-labor|outsource|material|expense|as.js  # 계정별 편집기 최종 구현(별도 문서)
+    - public/js/budget-design-f.js     # [2026.12.16 F안 · feature/nj-budget-ui] 레나님 MAIN SHOW 디자인 바탕 — 위 요약 + 계정 카드(위에 붙음) + 예산내역 · 예산 조정안 칸 + AI 에이전트(붙임/띄움)
     - public/js/app.js                 # SCREEN_ROUTES['s-budget'](계정 슬러그 한 뎁스 더)
   purpose: >
     프로젝트 실행예산을 편집·수립·이관한다. 두 축: (1) 5대 계정 타일에서 계정 선택 → 계정별 편집기,
@@ -77,6 +78,7 @@ elements:
   - id: row-project-open
     label: 프로젝트 목록 행 클릭
     type: row(clickable)
+    crud: R
     area: 프로젝트 목록
     event: onclick
     front:
@@ -89,6 +91,7 @@ elements:
   - id: tile-account-select
     label: 계정 타일 선택 (인건비·외주비·재료비·경비·A/S비)
     type: button(tile)
+    crud: R
     area: 계정별 작성 스테이지
     event: onclick
     front:
@@ -101,6 +104,7 @@ elements:
   - id: stepper-goto-stage
     label: 3단계 스테퍼 (1 이력 · 2 계정별 작성 · 3 결재)
     type: button(stepper)
+    crud: N
     area: 상세 상단
     event: onclick
     front:
@@ -111,6 +115,7 @@ elements:
   - id: btn-transfer-edit
     label: 예산 이관 수정
     type: button(toggle)
+    crud: U
     area: 예산 집행 현황(이관) 테이블
     event: onclick
     front:
@@ -122,6 +127,7 @@ elements:
   - id: btn-transfer-save
     label: 예산 이관 저장
     type: button
+    crud: U
     area: 예산 집행 현황(이관) 테이블 (편집 모드)
     event: onclick
     front:
@@ -144,6 +150,7 @@ elements:
   - id: btn-temp-save
     label: 임시저장 / 결재 상신 →
     type: button
+    crud: U
     area: 계정별 작성 스테이지 상단
     event: onclick
     front:
@@ -153,6 +160,7 @@ elements:
   - id: btn-approval-request
     label: 결재요청
     type: button
+    crud: C
     area: 결재 스테이지
     event: onclick
     front:
@@ -163,6 +171,7 @@ elements:
   - id: btn-cost-guide
     label: AI PMO Cost 재산정 안내
     type: button
+    crud: N
     area: 이관 테이블
     event: onclick
     front: { handler: "showBudgetCostGuide", file: "budget-status-3.js:2275" }
@@ -534,6 +543,517 @@ elements:
       state_writes: []
     backend: null
     result: "엑셀 파일 다운로드"
+
+  # ── [2026.12.16] 화면 개편 F안(feature/nj-budget-ui, budget-design-f.js) — 레나님 「MAIN SHOW 예산」 디자인 바탕 + 남주 요청 8가지 ──
+  #   위 요약 카드 → 계정 카드(탭 모양, 고른 카드가 아래 예산내역과 이어짐) → 계정 예산내역(왼쪽 표 + 오른쪽 예산 조정안 칸).
+  #   계정을 안 고르면([‹ 전체 조정안]) 조정안 목록이 전체 폭. AI 에이전트는 상단 버튼으로 오른쪽에 붙는 칸 ↔ 떠 있는 창.
+  #   12/14 의 [전체 보기] 팝업 · 「이 계정 조정안」 띠 · 화면 안 Agent 칸(접기 · 폭 조절) · 아래 고정 줄은 없앰. 직책자(결재자) 화면은 그대로.
+  - id: btn-bff-draft
+    label: "기안 올리기 N건 →"
+    type: button
+    crud: C
+    area: "위 요약 카드 제목 줄 오른쪽 끝 · 스크롤해서 계정 카드 줄이 위에 붙으면 그 줄 오른쪽 끝(한 곳에만 보임)"
+    event: onclick
+    front:
+      handler: "agentSimDraftFinal()"
+      file: "budget-design-f.js:bffActBtns → budget-agent-console.js:agentSimDraftFinal"
+      logic: "반영한 조정안을 결재선 지정 팝업으로 올린다(원래 함수 그대로). 반영한 것이 없으면 비활성. 과거 확정 버전을 볼 때는 숨김"
+      validation: null
+    result: "결재선 지정 팝업"
+
+  - id: btn-bff-save
+    label: "저장 (N건)"
+    type: button
+    crud: U
+    area: "[기안 올리기] 왼쪽 — 위 요약 카드 · 위에 붙은 계정 카드 줄"
+    event: onclick
+    front:
+      handler: "bffSave()"
+      file: "budget-design-f.js:bffSave · bffUnsaved · bffSaveBtn"
+      logic: "계정 예산내역 표에서 고친 줄(BIE_DRAFTS · BIE_DELS) 건수를 버튼에 표시, 없으면 흐린 버튼. 누르면 보고 있는 표의 고친 줄을 저장(budget-inline-edit.js:bieSaveAll). 보는 표에 저장할 게 없으면 저장 안 한 줄이 있는 계정 · 탭으로 옮기고 안내. 표 안 원래 [저장] 줄은 숨김. [12/16] 표 위 [저장]이 원래 없는 세부 탭(외주비 전문직수수료 · 외주출장비 · 공사MA · 이관외주비 · 기타외주비)도 지금 보는 탭에 고친 줄이 있으면 바로 저장(예전엔 「한 번 더 눌러 주세요」만 되풀이)"
+      validation: null
+    result: "저장"
+
+  - id: btn-bff-ver
+    label: "실행예산 vX.X 작성중 ▾"
+    type: button
+    crud: R
+    area: "위 요약 카드 — 프로젝트 이름 옆"
+    event: onclick
+    front:
+      handler: "agentVerPopToggleFinal()"
+      file: "budget-design-f.js:bffHero → budget-agent-console.js:agentVerPopToggleFinal"
+      logic: "실행예산 버전 목록을 펼쳐 다른 버전을 고른다(원래 버전 선택 부품)"
+      validation: null
+    result: "버전 목록 펼침"
+
+  - id: btn-bff-hist
+    label: "이력 조회"
+    type: button
+    crud: R
+    area: "위 요약 카드 — 제목 줄 오른쪽([저장] 왼쪽)"
+    event: onclick
+    front:
+      handler: "agentHistOpenFinal('approval')"
+      file: "budget-design-f.js:bffHero → budget-agent-console.js:agentHistOpenFinal"
+      logic: "결재 · 변경 이력 팝업을 연다"
+      validation: null
+    result: "이력 팝업"
+
+  - id: btn-bff-cp
+    label: "CP 총액 (승인) 계정별 ▾"
+    type: button
+    crud: R
+    area: "위 요약 — 첫째 숫자 칸 전체"
+    event: onclick
+    front:
+      handler: "openCpTotalPopupFinal()"
+      file: "budget-design-f.js:bffHero → budget-status-4.js:openCpTotalPopupFinal"
+      logic: "계정별 CP 한도 · 수립 예산 · 한도 대비 팝업을 연다"
+      validation: null
+    result: "CP총액 팝업"
+
+  - id: kpi-bff-stats
+    label: "CP 총액 · 남은 CP · 수립 예산 (확정) → 반영 후 · CP 사용 막대"
+    type: text
+    crud: R
+    area: "위 요약 카드 — 숫자 칸 · 막대"
+    event: "-"
+    front:
+      handler: "-"
+      file: "budget-design-f.js:bffHero · bffByAcct"
+      logic: "① CP 총액(roll.cp), 아래 「남은 CP X원」(넘으면 「CP 초과」) ② 수립 예산 (확정)(결재 끝난 roll.plan)을 크게, [반영]한 게 있으면 오른쪽에 「→ 반영 후 ±증감 X원」 ③ 막대 = 지금 수립 · 반영으로 늘어남(초록) · 남은 조정안(빗금) · 남은 CP, 아래 범례에 「반영 ±X원」 금액. 12/14 의 「제안 N건 · 전체 보기」는 뺌(12/16 — 조정안 칸의 [전체 보기]로 대신)"
+      validation: null
+    result: "표시만"
+
+  - id: txt-bff-flow
+    label: "기안 · 결재 진행 (DR-… 반려 · 결재 대기 N건 · 승인 N건)"
+    type: text
+    crud: R
+    area: "위 요약 카드 — 제목 줄 [이력 조회] 왼쪽"
+    event: "-"
+    front:
+      handler: "-"
+      file: "budget-design-f.js:bffFlowHtml → agentDraftsFinal · agentDraftNetFinal"
+      logic: "기안이 있을 때만 보임. 반려는 기안번호마다 [재기안]"
+      validation: null
+    result: "표시만"
+
+  - id: btn-bff-redraft
+    label: "재기안"
+    type: button
+    crud: C
+    area: "위 요약 카드 — 「DR-… 반려」 오른쪽"
+    event: onclick
+    front:
+      handler: "agentDraftRedraftFinal('<기안 id>')"
+      file: "budget-design-f.js:bffFlowHtml → budget-agent-console.js:agentDraftRedraftFinal"
+      logic: "반려된 기안의 조정안을 다시 반영 상태로 돌려 다시 올릴 수 있게 한다(원래 함수 그대로)"
+      validation: null
+    result: "재기안 준비"
+
+  - id: btn-bff-acct
+    label: "계정 카드 5개 (인건비 · 외주비 · 재료비 · 경비 · A/S Cost)"
+    type: button
+    crud: R
+    area: "위 요약 카드 아래 — 탭 모양 카드 줄"
+    event: onclick
+    front:
+      handler: "bffOpenAcct('<계정>')"
+      file: "budget-design-f.js:bffTabs · bffOpenAcct"
+      logic: "누른 계정의 예산내역을 바로 아래에 연다. 카드 = 계정 색 점 · 이름 · 「제안 N건」(모두 반영했으면 「반영함」) / 반영 후 금액(원) / 반영한 게 있으면 초록 「반영 ±X원」. 폴더 탭 모양 — 고른 카드만 아래 예산내역 칸에 붙고(같은 흰 바탕 · 테두리 선은 위 CP 사용 막대의 「지금 수립」 색 #64748b) 아래 두 모서리가 둥글게 벌어지며 칸 위 테두리로 이어짐, 맨 왼쪽 · 오른쪽이면 칸 모서리를 각지게(bffSelEdge). 나머지는 선 위에 떠 있는 옅은 회색. [‹ 전체 조정안] 화면에서는 이어지지 않는 낱장 카드"
+      validation: null
+    result: "계정 예산내역"
+
+  - id: sticky-bff-tabs
+    label: "위에 붙는 계정 카드 줄 (작게 + [저장] [기안 올리기])"
+    type: sticky-bar
+    crud: N
+    area: "스크롤해서 위 요약 카드가 화면 위로 나가면 화면 위(상단 바 아래)"
+    event: scroll
+    front:
+      handler: "bffStickWatch · window.__bffStickTick"
+      file: "budget-design-f.js:bffStickWatch · bffTabs"
+      logic: "카드 줄이 위에 닿는 순간 작게(이름 · 제안 N건 / 금액 두 줄) 줄어 위에 붙고, 오른쪽 끝에 [저장] [기안 올리기]가 함께 붙는다. 스크롤 중에도 카드를 눌러 계정을 바로 바꿀 수 있다. 12/14 의 아래 고정 줄은 없앰(위 · 아래 두 군데에 나뉘지 않게 한 곳에만). 줄어든 높이만큼 아래 여백을 채워 화면 높이가 바뀌지 않게(스크롤 튐 방지)"
+      validation: null
+    result: "계정 카드 줄 위에 붙음"
+
+  - id: btn-bff-back
+    label: "‹ 전체 조정안"
+    type: button
+    crud: R
+    area: "계정 예산내역 칸 머리 왼쪽"
+    event: onclick
+    front:
+      handler: "bffHome()"
+      file: "budget-design-f.js:bffHome"
+      logic: "계정을 고르지 않은 화면으로 — 계정 카드는 낱장, 아래에 예산 조정안 목록이 전체 폭(모든 계정). 카드를 누르면 다시 그 계정 예산내역"
+      validation: null
+    result: "조정안 목록 전체 폭"
+
+  - id: txt-bff-detail-title
+    label: "<계정> 예산내역 · 실적 X · CP 승인액 X"
+    type: text
+    crud: R
+    area: "계정 예산내역 칸 머리"
+    event: "-"
+    front:
+      handler: "-"
+      file: "budget-design-f.js:bffDetail"
+      logic: "제목 옆 금액(「X원 · 반영 후 X원」)은 위 카드와 같은 정보라 넣지 않음(12/16 요청 5). 아래 줄에 실적 · CP 승인액"
+      validation: null
+    result: "표시만"
+
+  - id: btn-bff-monthly
+    label: "월별 계획/실적 조회"
+    type: button
+    crud: R
+    area: "계정 예산내역 칸 머리 오른쪽"
+    event: onclick
+    front:
+      handler: "agentAcctMonthlySetFinal('<계정>')"
+      file: "budget-design-f.js:bffDetail → budget-agent-console.js:agentAcctMonthlySetFinal"
+      logic: "그 계정의 월별 계획/실적 팝업(budget-monthly-view.js)을 연다"
+      validation: null
+    result: "월별 팝업"
+
+  - id: btn-bff-pp-fold
+    label: "접기 (예산 조정안 칸)"
+    type: button
+    crud: N
+    area: "예산 조정안 칸 머리 오른쪽"
+    event: onclick
+    front:
+      handler: "bffPpFold(true)"
+      file: "budget-design-f.js:bffPpFold"
+      logic: "오른쪽 예산 조정안 칸을 접어 표를 넓게 본다. 접힘은 기억(localStorage bff-agent.ppFold)"
+      validation: null
+    result: "조정안 칸 접힘"
+
+  - id: btn-bff-pp-open
+    label: "예산 조정안 N"
+    type: button
+    crud: N
+    area: "조정안 칸을 접었을 때 — 계정 예산내역 머리 [월별 계획/실적 조회] 오른쪽"
+    event: onclick
+    front:
+      handler: "bffPpFold(false)"
+      file: "budget-design-f.js:bffPpFold · bffWaitCount"
+      logic: "접은 조정안 칸을 다시 편다. N = 아직 반영하지 않은 조정안 수(택1은 한 건). 펼친 칸 머리의 숫자도 [12/16 검토]부터는 지금 칸 목록의 검토 대기 수(인건비만 보면 인건비 건수)"
+      validation: null
+    result: "조정안 칸 펼침"
+
+  - id: btn-bff-pick-all
+    label: "(계정 이름) 전부 반영"
+    type: button
+    crud: U
+    area: "예산 조정안 칸 머리 아래 오른쪽"
+    event: onclick
+    front:
+      handler: "bffPickScope(true)"
+      file: "budget-design-f.js:bffPickScope · bffPanelItems"
+      logic: "[12/16 검토] 지금 칸에 보이는 조정안만 반영(택1은 1안). 계정 예산내역에서는 그 계정 것만이라 이름 앞에 계정 이름(「인건비 전부 반영」), [‹ 전체 조정안] · [전체 보기]에서는 「전부 반영」 = 모든 계정. 예전엔 인건비만 보는데 12건 전부가 반영됐음. 반영할 게 없으면 비활성"
+      validation: null
+    result: "보이는 조정안 모두 반영함"
+
+  - id: btn-bff-pick-clear
+    label: "(계정 이름) 전부 해제"
+    type: button
+    crud: U
+    area: "[전부 반영] 오른쪽"
+    event: onclick
+    front:
+      handler: "bffPickScope(false)"
+      file: "budget-design-f.js:bffPickScope"
+      logic: "지금 칸에 보이는 조정안 중 반영한 것을 모두 풀어 다시 제안으로(범위는 [전부 반영]과 같음). 반영한 게 없으면 비활성"
+      validation: null
+    result: "보이는 조정안 모두 제안"
+
+  - id: txt-bff-draft-hint
+    label: "조정안을 [반영]하면 [기안 올리기]를 누를 수 있습니다."
+    type: text
+    crud: N
+    area: "위 요약 카드 — [기안 올리기] 바로 아래 오른쪽"
+    event: "-"
+    front:
+      handler: "-"
+      file: "budget-design-f.js:bffHero · bffSelN"
+      logic: "[12/16 검토] 반영한 조정안이 0건이라 [기안 올리기]가 비활성일 때만 보이는 안내 한 줄(툴팁 대신 화면에 바로). 비활성 버튼은 회색 바탕 + 회색 글자"
+      validation: null
+    result: "-"
+
+  - id: tgl-bff-pp-all
+    label: "전체 보기 (켜기/끄기)"
+    type: toggle
+    crud: R
+    area: "예산 조정안 칸 — 버튼 줄 아래 왼쪽(계정 예산내역에서만)"
+    event: onclick
+    front:
+      handler: "bffPpSet('all')"
+      file: "budget-design-f.js:bffPpSet · bffPanelItems"
+      logic: "끄면 고른 계정에 걸린 조정안만, 켜면 모든 계정 조정안. 다른 계정 카드는 계정 이름 옆 [예산내역 보기]로 그 계정으로 옮김"
+      validation: null
+    result: "목록 바뀜"
+
+  - id: tgl-bff-pp-done
+    label: "반영한 것만 보기 (켜기/끄기)"
+    type: toggle
+    crud: R
+    area: "[전체 보기] 오른쪽 · 전체 조정안 화면에서는 왼쪽 첫째"
+    event: onclick
+    front:
+      handler: "bffPpSet('done')"
+      file: "budget-design-f.js:bffPpSet"
+      logic: "켜면 반영한 조정안만 보인다"
+      validation: null
+    result: "목록 바뀜"
+
+  - id: txt-bff-pp-count
+    label: "검토 대기 N · 반영 N"
+    type: text
+    crud: R
+    area: "예산 조정안 칸 — 켜기/끄기 줄 오른쪽"
+    event: "-"
+    front:
+      handler: "-"
+      file: "budget-design-f.js:bffPanel"
+      logic: "지금 칸에 보이는 범위(계정 · 전체)의 반영 전 · 반영한 조정안 수"
+      validation: null
+    result: "표시만"
+
+  - id: btn-bff-reflect
+    label: "반영"
+    type: button
+    crud: U
+    area: "조정안 카드 첫 줄 오른쪽 끝(금액 오른쪽)"
+    event: onclick
+    front:
+      handler: "bffPickRow('<id>', true)"
+      file: "budget-design-f.js:bffPickRow · bffFlashRow · bffSeekTab → budget-agent-console.js:agentAiPickFinal"
+      logic: "반영하면 그 계정 예산내역 표에 줄이 들어가고(인건비는 새 인력 줄에 「반영 · 신규 +MM +금액」, 원래 표 그대로), 그 줄이 있는 세부 탭으로 옮겨 화면 밖이면 스크롤 · 잠깐 노랗게 깜빡인 뒤 옅은 초록 줄. 다른 계정 조정안이거나 전체 조정안 화면이면 그 계정 예산내역으로 먼저 옮김. 위 카드 금액 · 막대 · 「반영 ±X원」이 함께 바뀜"
+      validation: null
+    result: "반영함 · 결재 전"
+
+  - id: btn-bff-undo
+    label: "되돌리기"
+    type: button
+    crud: U
+    area: "반영한 조정안 카드 첫 줄 오른쪽 끝"
+    event: onclick
+    front:
+      handler: "bffPickRow('<id>', false)"
+      file: "budget-design-f.js:bffPickRow → budget-agent-console.js:agentAiPickFinal"
+      logic: "반영을 풀어 다시 제안으로. 표에서 그 줄이 빠진다. 반영한 카드는 옅은 초록 바탕 + 아래 줄 「반영함 · 결재 전」"
+      validation: null
+    result: "제안"
+
+  - id: btn-bff-pick-option
+    label: "1안 / 2안 — 선택 (택1)"
+    type: button
+    crud: U
+    area: "택1 조정안 카드 안(금액 자리에 「방법 고르기」)"
+    event: onclick
+    front:
+      handler: "bffPickRow('<id>', true)"
+      file: "budget-design-f.js:bffPropCard · bffPickRow → budget-agent-console.js:agentAiPickFinal"
+      logic: "같은 부족을 메우는 두 방법 중 하나를 골라 반영(다른 안은 자동으로 풀림). 고른 뒤엔 「n안 · 제목」 + [되돌리기]"
+      validation: null
+    result: "고른 안 반영"
+
+  - id: btn-bff-dismiss
+    label: "삭제"
+    type: button
+    crud: D
+    area: "반영 전 조정안 카드 아래 줄 오른쪽"
+    event: onclick
+    front:
+      handler: "agentGaDeleteAskFinal('<id>')"
+      file: "budget-design-f.js:bffPropCard → budget-agent-console.js:agentGaDeleteAskFinal"
+      logic: "그 자리에서 「삭제할까요? [취소] [삭제]」로 묻는다"
+      validation: null
+    result: "확인 줄"
+
+  - id: btn-bff-dismiss-ok
+    label: "삭제 (확인) / 취소"
+    type: button
+    crud: D
+    area: "조정안 카드 아래 줄 확인"
+    event: onclick
+    front:
+      handler: "agentGaDeleteFinal('<id>') · agentGaDeleteCancelFinal()"
+      file: "budget-design-f.js:bffPropCard → budget-agent-console.js:agentGaDeleteFinal · agentGaDeleteCancelFinal"
+      logic: "조정안을 삭제(원래 삭제 규칙 그대로) / 취소. 계정을 바꾸면 묻던 상태는 풀린다(bffDisarm)"
+      validation: null
+    result: "조정안에서 빠짐"
+
+  - id: btn-bff-why
+    label: "▾ 자세히 / ▴ 접기"
+    type: button
+    crud: R
+    area: "조정안 카드 아래 줄 왼쪽"
+    event: onclick
+    front:
+      handler: "bffWhyToggle('<id>')"
+      file: "budget-design-f.js:bffWhyToggle · bffWhyBox"
+      logic: "카드 아래에 근거를 펼친다 — 판단 이유 · 바뀌는 곳(표) · 근거 목록 · 영향 · 출처. 설명 글 상자 대신 근거를 표로 보여 줌(12/16 요청 1)"
+      validation: null
+    result: "근거 펼침"
+
+  - id: tbl-bff-where
+    label: "근거 표 (바뀌는 곳 — 작은 표 · 달 칸 · 이관 흐름)"
+    type: grid
+    crud: R
+    area: "[▾ 자세히]를 펼친 근거 안"
+    event: "-"
+    front:
+      handler: "-"
+      file: "budget-design-f.js:bffWhereBody · bffMiniTable · BFF_TABLE"
+      logic: "상세 표와 같은 열 이름의 작은 표, 바뀌는 줄만(인건비 인력 · 역할 · 투입기간 · 총MM · 금액 「신규 +X」 / 외주비 업체 · 분기 · 계획 기간 · 계획 금액 「지금 → 바뀐 후」 / 경비 항목 · 월 · 월 계획). 달만 바뀌면 달 칸, 계정 간 이관은 [내주는 계정] ── 금액 ──▶ [받는 계정]. 칸이 좁으면 덜 중요한 열(역할 · 투입기간)은 숨김. 외주비 · 경비 지금 값은 목업 상수(BFF_TABLE)"
+      validation: null
+    result: "표시만"
+
+  - id: btn-bff-card-acct
+    label: "<계정> 예산내역 보기"
+    type: button
+    crud: R
+    area: "다른 계정 조정안 카드(전체 보기 · 전체 조정안 화면) 첫 줄 계정 이름"
+    event: onclick
+    front:
+      handler: "bffOpenAcct('<계정>')"
+      file: "budget-design-f.js:bffPropCard · bffOpenAcct"
+      logic: "그 조정안 계정의 예산내역으로 옮긴다"
+      validation: null
+    result: "계정 예산내역"
+
+  - id: btn-bff-ai-toggle
+    label: "AI 에이전트"
+    type: button
+    crud: N
+    area: "상단 오른쪽(Admin 버튼 왼쪽) — 원가조정 화면에서만"
+    event: onclick
+    front:
+      handler: "bffAiToggle()"
+      file: "budget-design-f.js:bffAiToggle · bffAiEls · bffAiPaint"
+      logic: "AI 에이전트를 열고 닫는다. 닫기 전 모양(오른쪽에 붙임 / 떠 있는 창) · 창 위치 · 크기 · 보던 대화 · 대화 스크롤 위치를 기억했다가(localStorage bff-agent) 다시 열면 그대로. 붙인 칸은 화면 오른쪽 전체 높이를 차지하고 본문이 그만큼 좁아짐(레나님 시안). 다른 메뉴 화면에서는 버튼 · 칸이 감춰지고 돌아오면 기억한 대로"
+      validation: null
+    result: "AI 에이전트 열림/닫힘"
+
+  - id: btn-bff-ai-pop
+    label: "창 띄우기 / 오른쪽에 붙이기"
+    type: button
+    crud: N
+    area: "AI 에이전트 머리 오른쪽([닫기] 왼쪽)"
+    event: onclick
+    front:
+      handler: "bffAiPop()"
+      file: "budget-design-f.js:bffAiPop"
+      logic: "오른쪽에 붙은 칸 ↔ 떠 있는 창(우리 목업 독 패널). 바꿔도 보던 대화 · 스크롤 그대로"
+      validation: null
+    result: "모양 바뀜"
+
+  - id: btn-bff-ai-close
+    label: "닫기"
+    type: button
+    crud: N
+    area: "AI 에이전트 머리 오른쪽 끝"
+    event: onclick
+    front:
+      handler: "bffAiToggle(false)"
+      file: "budget-design-f.js:bffAiToggle"
+      logic: "AI 에이전트를 닫는다(모양 · 위치 · 보던 대화 · 스크롤 기억)"
+      validation: null
+    result: "닫힘"
+
+  - id: drag-bff-ai
+    label: "떠 있는 창 옮기기 · 크기 조절"
+    type: drag
+    crud: N
+    area: "떠 있는 창 머리(옮기기) · 오른쪽 아래 모서리(크기)"
+    event: onpointerdown
+    front:
+      handler: "bffAiDragStart(event) · bffAiGripStart(event)"
+      file: "budget-design-f.js:bffAiDragStart · bffAiGripStart · bffAiRect · bffAiDrag"
+      logic: "머리를 끌면 창이 옮겨지고 모서리를 끌면 크기가 바뀐다(최소 360×380, 화면 밖으로 안 나감). 놓으면 위치 · 크기 기억"
+      validation: "최소 360×380px · 화면 안"
+    result: "창 옮김 · 크기 바뀜"
+
+  - id: split-bff-ai
+    label: "붙인 칸 폭 조절 (왼쪽 경계)"
+    type: splitter
+    crud: N
+    area: "오른쪽에 붙은 AI 에이전트 칸 왼쪽 경계"
+    event: onpointerdown / ondblclick
+    front:
+      handler: "bffAiSplitStart(event) · bffAiSplitReset()"
+      file: "budget-design-f.js:bffAiSplitStart · bffAiSplitReset · bffAiDockW"
+      logic: "끌면 폭이 바뀐다(최소 380px · 최대 680px 또는 창 폭의 45%). 두 번 누르면 기본 420px. 폭은 기억"
+      validation: "최소 380px · 최대 680px/45%"
+    result: "폭 바뀜"
+
+  - id: btn-bff-chat-hist
+    label: "대화 기록"
+    type: button
+    crud: R
+    area: "AI 에이전트 머리([창 띄우기] 왼쪽)"
+    event: onclick
+    front:
+      handler: "bffHistToggle()"
+      file: "budget-design-f.js:bffHistToggle · bffHistHtml"
+      logic: "지난 대화 목록을 연다 — 오늘 · 지난주 · 지난달로 묶고 제목 · 날짜. 바깥을 누르거나 Esc · ✕ 로 닫힘. 목업: 지난 대화는 상수 BFF_CHAT_HIST"
+      validation: null
+    result: "대화 기록 펼침"
+
+  - id: input-bff-hist
+    label: "대화 내용 검색"
+    type: input
+    crud: R
+    area: "대화 기록 위"
+    event: oninput
+    front:
+      handler: "bffHistSearch(this.value)"
+      file: "budget-design-f.js:bffHistSearch"
+      logic: "제목과 대화 내용에 그 글자가 있는 대화만 남긴다. 없으면 「찾는 대화가 없습니다」"
+      validation: null
+    result: "목록 걸러짐"
+
+  - id: btn-bff-hist-item
+    label: "지난 대화 한 건 / 지금 대화로"
+    type: button
+    crud: R
+    area: "대화 기록 목록 · 지난 대화를 볼 때 대화 위 안내 줄"
+    event: onclick
+    front:
+      handler: "bffHistPick('<id>') · bffHistPick('now')"
+      file: "budget-design-f.js:bffHistPick"
+      logic: "고른 지난 대화를 읽기만으로 보여 준다(추천 문구 · 입력창 숨김). 보던 대화는 기억(닫았다 열어도 그대로). [지금 대화로]를 누르면 오늘 대화로"
+      validation: null
+    result: "대화 내용 바뀜"
+
+  - id: input-bff-chat
+    label: "AI 에이전트에게 보낼 말 + 보내기"
+    type: input
+    crud: N
+    area: "AI 에이전트 아래"
+    event: onclick
+    front:
+      handler: "agentChatSendFinal()"
+      file: "budget-design-f.js:bffChat → budget-agent-console.js:agentChatSendFinal"
+      logic: "금액 조정 · 계정 조회 · 기안을 말로 시킨다(원래 대화 명령 그대로). Enter 로도 보냄. 새 답이 오면 맨 아래로, 반영 등으로 화면을 다시 그려도 읽던 위치 · 입력 중인 글자 유지"
+      validation: null
+    result: "대화 추가"
+
+  - id: chip-bff-chat
+    label: "추천 명령 칩 (지금 CP 여유 얼마야? · 전부 반영해줘 · 기안해줘 …)"
+    type: button
+    crud: N
+    area: "대화 입력창 위"
+    event: onclick
+    front:
+      handler: "agentSimAskFinal('<문구>', run)"
+      file: "budget-design-f.js:bffChat → budget-agent-console.js:agentSimAskFinal"
+      logic: "상황별 명령을 바로 보내거나(run=1) 입력창에 채운다(run=0)"
+      validation: null
+    result: "대화 추가"
 
   # ── [2026.11.19] 디자인 E안(feature/nj-e) — Agent와 대화를 오른쪽 AI 패널로(budget-design-e.js) ──
   - id: btn-dde-ai-toggle
@@ -978,6 +1498,20 @@ flows:
 
 # ── 요구사항 후보(FR) ──
 requirements:
+  - { id: FR-BAD-45, text: "[2026.12.16][F안] 원가조정 화면 맨 위 요약 카드에는 CP 총액(아래 남은 CP) · 수립 예산(확정 → 반영 후)과 CP 사용 막대(반영 금액 함께)를 보여야 하며, [저장] · [기안 올리기]가 오른쪽 위에 있어야 한다" }
+  - { id: FR-BAD-46, text: "[2026.12.16][F안] 사용자는 요약 아래 계정 카드(이름 · 제안 N건 · 반영 후 금액 · 반영 ±금액)를 눌러 계정 예산내역을 조회할 수 있어야 하며, 고른 카드는 아래 예산내역 칸과 이어져 보여야 한다" }
+  - { id: FR-BAD-47, text: "[2026.12.16][F안] 스크롤하면 계정 카드 줄이 작게 줄어 화면 위에 붙어야 하고, 그 줄 오른쪽 끝에 [저장] · [기안 올리기]가 함께 보여야 하며(한 곳에만), 스크롤 중에도 계정을 바로 바꿀 수 있어야 한다" }
+  - { id: FR-BAD-48, text: "[2026.12.16][F안] 계정 예산내역 오른쪽에는 예산 조정안 칸([전부 반영] · [전부 해제] · [기안] · 전체 보기 / 반영한 것만 보기 · 검토 대기 · 반영 건수)이 있어야 하며, 접어서 표를 넓게 보고 머리의 [예산 조정안 N]으로 다시 펼 수 있어야 한다" }
+  - { id: FR-BAD-49, text: "[2026.12.16][F안] 사용자는 조정안 카드의 [▾ 자세히]로 근거(판단 이유 · 바뀌는 곳 표 · 근거 목록 · 영향 · 출처)를 표로 조회할 수 있어야 한다" }
+  - { id: FR-BAD-50, text: "[2026.12.16][F안] 조정안을 [반영]하면 예산내역 표에 그 줄이 들어가 「반영 · 신규 +금액」이 보여야 하고, 그 줄로 이동해 잠깐 강조되어야 하며, 위 계정 카드와 막대에도 반영 금액이 함께 보여야 한다" }
+  - { id: FR-BAD-51, text: "[2026.12.16][F안] 사용자는 [‹ 전체 조정안]으로 계정을 고르지 않고 모든 계정의 조정안 목록을 전체 폭으로 조회하고 처리할 수 있어야 한다" }
+  - { id: FR-BAD-52, text: "[2026.12.16][F안] 계정 예산내역 제목 옆에는 위 카드와 같은 금액(지금 · 반영 후)을 다시 보여 주지 않아야 한다" }
+  - { id: FR-BAD-53, text: "[2026.12.16][F안] 사용자는 상단 [AI 에이전트]로 오른쪽에 붙는 칸을 열 수 있어야 하며, [창 띄우기]로 떠 있는 창(끌어 옮기기 · 크기 조절)으로 바꿀 수 있어야 하고, 닫았다 다시 열면 닫기 전 모양 · 위치 · 보던 대화 · 스크롤 그대로 열려야 한다" }
+  - { id: FR-BAD-54, text: "[2026.12.16][F안] AI 에이전트에서 지난 대화를 날짜별(오늘 · 지난주 · 지난달) 목록으로 보고 내용으로 검색해 다시 읽을 수 있어야 한다" }
+  - { id: FR-BAD-55, text: "[2026.12.16][F안] 고른 계정 탭과 아래 예산내역 칸은 같은 테두리 선(CP 사용 막대와 같은 색)으로 이어져 지금 어느 계정을 보고 있는지 알 수 있어야 한다" }
+  - { id: FR-BAD-56, text: "[2026.12.16][F안] 예산 조정안 칸의 [전부 반영] · [전부 해제]는 지금 보고 있는 계정의 조정안에만 적용되어야 하며, 버튼 이름에 그 계정 이름이 보여야 한다" }
+  - { id: FR-BAD-57, text: "[2026.12.16][F안] 계정 예산내역 표에서 [수정]을 누르면 입력칸이 표의 같은 열(항목 · 거래처 · PO번호 · 기간 · 금액) 자리에 그대로 놓여야 하고, 등록 · 수정 팝업은 화면 맨 위에 떠서 가려지지 않아야 한다" }
+  - { id: FR-BAD-58, text: "[2026.12.16][F안] 계정 상세의 등록 · 수정 팝업은 F안 버튼 · 입력칸 모양(오른쪽 파랑 [저장], 흰 바탕 [조회])으로 보여야 하고, 빨간 바닥 막대처럼 화면과 동떨어진 모양이 나오지 않아야 한다" }
   - { id: FR-BAD-01, text: "원가조정은 #/budget-adjust(및 계정별 /labor·/outsource·/material·/expense·/as, ?pj=) 딥링크로 진입할 수 있어야 한다" }
   - { id: FR-BAD-02, text: "진입 시 계정별 작성 스테퍼(이력 → 계정별 작성 → 결재)로 열려야 한다" }
   - { id: FR-BAD-03, text: "사용자는 5대 계정 타일에서 계정을 선택해 계정별 상세 계획을 편집할 수 있어야 한다" }
