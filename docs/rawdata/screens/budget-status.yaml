@@ -54,6 +54,11 @@ states:
     shows: [총액 KPI 바, 전체 현황 그리드(계정 계층 · 종합4열 · 월별 계획/실적)]
     url: "#/budget-status?pj=<key>"
     note: "openBudgetProjectScreen 종료 직후 costMode==='status'이면 showBudgetSummaryGrid() 호출(budget-status-5.js:92)"
+    design: >
+      [2026.12.16] 다시 그림(사용자 지적 '디자인이 별로' — 예산 확정 화면과 같은 톤, budget-status-view.js:bsvSummary · bsvsHead). 정보 · 글자는 그대로.
+      머리 = 상자 없이 제목 '전체 현황' + 설명, 오른쪽 [상세 예산 수립](흰 버튼) · [예산 확정 →](남색). 뒤로가기는 오른쪽 위 [← 목록] 하나.
+      카드 = 흰 바탕 · 옅은 회색 1px 선(하늘색 테두리 · 파란 막대 없앰). 숫자 4칸 한 줄 — 총 계획예산 · 실적 · 잔여예산 · 실행예산 진행률(주황 글자 · 청록 막대 · 떠 있는 % 상자 → 같은 남색 · 같은 크기, 진행률은 큰 숫자 + 아래 막대).
+      표 = 줄 선을 노르스름한 색에서 옅은 회색으로, 진행률 막대 남색, 도구줄 글자 12px → 14px, 아래 설명 13px · 진하게.
   - id: actual_detail_modal
     when: "과거월(actual) 실적 금액 클릭"
     renderer: "showActualDetailModal(account,month,detailName) (budget-status-4.js:180)"
@@ -310,17 +315,218 @@ elements:
       state_writes: []
     backend: null
     result: "{팝업 제목}_{월}_YYYYMMDD.xlsx 다운로드"
+  - id: btn-summary-goto-setup
+    label: "상세 예산 수립 (원가조정에서 들어오면 ← 상세 예산 수립)"
+    type: button
+    crud: N
+    area: "전체 현황 머리줄 오른쪽 · [예산 확정 →] 왼쪽"
+    event: onclick
+    front:
+      handler: "budgetDetailStep='setup';budgetSetupEditAccount=null;renderBudgetPage()"
+      file: "budget-status-2.js:showBudgetSummaryGrid (자리 · 글자는 budget-status-view.js:bsvsHead)"
+      logic: "[2026.12.16] 원가현황은 목록 → 전체 현황으로 들어오는데 머리 왼쪽에 '← 상세 예산 수립'이 있어 뒤로가기가 둘(오른쪽 위 ← 목록)이었음 → 원가현황에서는 화살표를 떼고 오른쪽 버튼 줄로 옮김. 가는 곳은 그대로. 원가조정(상세 예산 수립 → 전체 현황 보기)에서는 실제로 돌아가는 길이라 왼쪽 '← 상세 예산 수립' 그대로"
+    backend: null
+    result: 상세 예산 수립으로 이동
   - id: btn-goto-confirm
-    label: "예산 확정 화면 →"
+    label: "예산 확정 →"
     type: button
     crud: N
     area: "전체 현황 머리줄 .budget-process-actions — 한 곳만 둔다(2026.11.17 프로젝트 수행비용 카드 안의 중복 버튼 제거, budget-status-view.js:renderProjectPlanSummary)"
     event: onclick
     front:
       handler: "budgetDetailStep='confirm' 이동"
-      file: budget-status-3.js
+      file: "budget-status-3.js (글자는 budget-status-view.js가 바꿈)"
+      logic: "[2026.12.15] 버튼 이름에 '화면'이 들어가 어색하다는 지적으로 '예산 확정 화면 →' → '예산 확정 →'. 공유 코드는 안 고치고 그려진 뒤 글자만 바꿈(모든 화면의 같은 버튼)"
     backend: null
     result: 예산 확정 단계로 이동(편집은 원가조정 소관)
+  - id: btn-confirm-back
+    label: "← 전체 현황 (원가조정에서 들어오면 ← 상세 예산 수립)"
+    type: button
+    crud: N
+    area: "예산 확정 화면 · 왼쪽 위"
+    event: onclick
+    front:
+      handler: "bsvcBack()"
+      file: "budget-status-view.js:bsvcBack · renderBudgetConfirmScreen(다시 정의)"
+      logic: "[2026.12.15] 예전 '← 전체 계획 요약'은 원가현황에서 들어와도 상세 예산 수립으로 가서 전체 현황으로 돌아갈 수 없었음 → 들어온 곳으로. costMode='status'면 showBudgetSummaryGrid(전체 현황), 아니면 상세 예산 수립. 상세 예산 수립으로 가는 길은 아래 [계획 다시 보기]로 남김"
+    backend: null
+    result: 들어온 화면으로 돌아감
+  - id: grid-confirm-compare
+    label: "실행예산 · ERP 실적 · 잔여예산 변동 표"
+    type: grid
+    crud: R
+    area: "예산 확정 화면 · 가운데"
+    event: render
+    front:
+      handler: "renderBudgetConfirmScreen(data, actual, quasi)"
+      file: "budget-status-view.js:renderBudgetConfirmScreen · bsvcNum (데이터는 budget-status-3.js:getConfirmCompareRows)"
+      logic: >
+        [2026.12.15] 다시 그림(/ui-ux-pro-max 점검 — 흰 바탕 · 옅은 1px 선 · 색은 상태에만). 글자(제목 '이전 버전 대비 변동 내역 확인' · 설명 · 단계 이름 · 칸 이름)는 예전 그대로.
+        머리 = 제목 왼쪽 + 버전 · 상태 · ERP 상태 꼬리표(주황 큰 상자 없앰). 진행 단계 = 한 줄(계획 요약 확인 → 예산 확정 → ERP 전송/팀장 메일, 완료 ✓ · 지금 남색).
+        메일 수신 · 메일 상태 · 확정일시 · ERP 전송일시 = 회색 띠 한 줄(큰 카드 4개 없앰).
+        표 칸 = 구분 | 실행예산 변경전(A) · 변경후(B) · 증감(B-A) | ERP 실적(누계) | 잔여예산 변경전(A) · 변경후(B) · 증감(B-A). 가로 스크롤 없이 한 화면, 맨 위 합계 줄, 계정 줄 옅은 바탕 · 굵게,
+        증감 + 파랑 / − 빨강, 0원은 0으로 표시(0원과 '–'는 다름). 표 아래 단위 · 색 설명 한 줄.
+    backend: null
+    result: 변동 내역 표시
+  - id: btn-confirm-replan
+    label: "계획 다시 보기"
+    type: button
+    crud: N
+    area: "예산 확정 화면 · 아래 왼쪽"
+    event: onclick
+    front:
+      handler: "budgetDetailStep='setup';renderBudgetPage()"
+      file: "budget-status-view.js:renderBudgetConfirmScreen(다시 정의)"
+      logic: "예전 화면 그대로 상세 예산 수립으로 이동. 원가현황에서 들어와도 상세 예산 수립으로 갈 수 있는 길"
+    backend: null
+    result: 상세 예산 수립으로 이동
+  - id: btn-confirm-budget
+    label: "예산 확정"
+    type: button
+    crud: U
+    area: "예산 확정 화면 · 아래 오른쪽"
+    event: onclick
+    front:
+      handler: "confirmBudgetVersion()"
+      file: "budget-status-3.js:confirmBudgetVersion (버튼은 budget-status-view.js)"
+      logic: "확정 전엔 파란 주요 버튼, 확정 뒤엔 흰 보조 버튼(누를 수 있음)"
+    backend: { note: "실행예산 확정(목업 상태만 바꿈)" }
+    result: 확정완료
+  - id: btn-confirm-erp
+    label: "ERP 전송 및 팀장 메일"
+    type: button
+    crud: N
+    area: "예산 확정 화면 · 아래 오른쪽 끝"
+    event: onclick
+    front:
+      handler: "sendBudgetToErp()"
+      file: "budget-status-3.js:sendBudgetToErp (버튼은 budget-status-view.js)"
+      logic: "[2026.12.15] 늘 보이되 확정 전엔 비활성(회색) + 버튼 옆에 '예산 확정 후 보낼 수 있습니다' 글자(툴팁 아님). 확정 뒤 파란 주요 버튼으로 켜짐"
+    backend: { note: "ERP 승인 예산 전송 I/F · 팀장 메일(목업 상태만 바꿈)" }
+    result: ERP 전송완료 · 메일 발송
+  - id: btn-status-ri-open
+    label: "실투입 생성"
+    type: button
+    crud: R
+    area: "원가현황 > [예산 확정 →] 화면 · 아래 버튼 줄 왼쪽 (오른쪽 주요 버튼과 떨어져)"
+    event: onclick
+    front:
+      handler: "bopRiOpen()"
+      file: "budget-os-po.js:bopRiOpen (버튼은 budget-status-view.js:renderBudgetConfirmScreen)"
+      logic: >
+        [2026.12.15] 12/08 구매·외주·상품 개편 TO-BE — POP의 '실투입 생성 요청'은 없어지고, BMS가 확정된 월별 계획으로 외주 · 상품의 실투입을 계산 · 생성한다.
+        위치: 12/15 사용자 지시로 일단 예산 확정 화면(회의 화면 제안의 후보는 '원가현황에서 프로젝트를 고르면 열리는 전체 현황 화면'). 누르면 PO 목록 팝업(생성 · 생성 취소 라디오, 기본 = 생성).
+        팝업을 열 때 대상 월 = 마감 전 당월(CUR_YM, close-month.js), 라디오 = 생성.
+      validation: null
+      state_writes: [bopRi]
+    backend: null
+    result: 실투입 생성 팝업 열림
+  - id: pop-status-ri
+    label: "실투입 생성 팝업"
+    type: modal
+    crud: N
+    area: "화면 가운데 팝업"
+    event: render
+    front:
+      handler: "bopRiPopHtml() · bopRiRender()"
+      file: "budget-os-po.js:bopRiPopHtml · bopRiTargets · bopRiList · bopRiRowsHtml"
+      logic: >
+        [2026.12.15] 대상 = PO가 있는 실투입대상 외주비 계획 줄 + 상품재료비 품목.
+        실투입 금액 — 외주 = PO 계약 금액 × 그 달 도급 업무 비율(월별 계획, osv3LineMonthAmountV3), 상품 = 그 달 검수 예정 금액(원가조정 > 재료비 상품재료비의 월별 검수 예정 금액 — POP 월별 납품 예정 금액이 기본값, agentMatGoodsSpreadFinal).
+        라디오 [생성]: 그 달 금액이 있고 아직 생성 안 한(또는 생성 취소한) PO만. 칸 = 고르기 · 구분(외주/상품) · 업체 · 내용 · PO번호 · 계약 · 구매 금액 · 그 달 비율(상품은 '검수 예정') · 실투입 금액 · 상태(생성 전 / 생성 취소함).
+        라디오 [생성 취소]: 생성한 PO만. 칸 = … · 실투입 금액 · 전표번호 · 처리 상태(생성 시각).
+        표 아래 '목록 합계 N건 · 금액' 줄. 생성 · 생성 취소를 실행하면 처리한 줄이 목록에서 빠지므로, 표 위에 결과 띠(초록/주황)를 남긴다 — 'N건 실투입을 생성했습니다 · 합계' + 업체 PO → 전표번호 + 어디서 다시 보는지 안내. 대상 월이나 라디오를 바꾸면 결과 띠는 사라진다.
+        안내 2줄 늘 보임. 줄이 없으면 'N년 N월에 실투입을 생성할 수 있는 PO가 없습니다' / '… 생성을 취소할 수 있는 PO가 없습니다'. 팝업만 다시 그리고 전체 현황 표는 그대로.
+      validation: null
+      state_writes: []
+    backend: { note: "목업: 실투입 이력은 PO 줄 · 상품 품목의 ri[월] = [{type:'create'|'cancel', amount, slip, state, at}] (새로고침하면 사라짐). 실제는 BMS 실투입 테이블 + ERP 실투입 · 전표 I/F(신규)" }
+    result: 대상 월 · 처리에 맞는 PO 목록
+  - id: sel-status-ri-month
+    label: "대상 월"
+    type: select
+    crud: R
+    area: "실투입 생성 팝업 · 위 회색 줄 왼쪽"
+    event: onchange
+    front:
+      handler: "bopRiMonth(value)"
+      file: "budget-os-po.js:bopRiMonth · bopRiMonths"
+      logic: "[2026.12.15] PM이 대상 월을 고른다(회의: 'PM이 대상 PO와 월을 선택해 생성'). 고를 수 있는 달 = 마감 전 당월부터 대상 PO에 금액이 있는 달(마감된 달은 실투입이 끝난 달로 봄 — 제 해석). 당월은 '(마감 전 당월)' 표시. 바꾸면 고른 줄을 비움"
+      validation: null
+      state_writes: [bopRi.ym, bopRi.pick]
+    backend: null
+    result: 그 달 PO 목록
+  - id: radio-status-ri-mode
+    label: "생성 · 생성 취소 (건수)"
+    type: radio
+    crud: N
+    area: "실투입 생성 팝업 · 위 회색 줄 · 대상 월 오른쪽"
+    event: onchange
+    front:
+      handler: "bopRiMode('create'|'cancel')"
+      file: "budget-os-po.js:bopRiMode"
+      logic: "[2026.12.15] 기본 = 생성. 생성 = 생성할 수 있는 PO만, 생성 취소 = 취소할 수 있는(생성한) PO만 보여 준다(회의 화면 제안). 라디오 이름은 팝업 [닫음]과 헷갈리지 않게 '취소' 대신 '생성 취소'. 라디오 옆에 그 달 건수. 바꾸면 고른 줄을 비움"
+      validation: null
+      state_writes: [bopRi.mode, bopRi.pick]
+    backend: null
+    result: 목록 전환
+  - id: chk-status-ri-row
+    label: "줄 고르기 · 모두 고르기"
+    type: checkbox
+    crud: N
+    area: "실투입 생성 팝업 · 표 첫 칸 · 머리칸"
+    event: onchange
+    front:
+      handler: "bopRiToggle(key, checked) · bopRiToggleAll(checked)"
+      file: "budget-os-po.js:bopRiToggle · bopRiToggleAll"
+      logic: "[2026.12.15] 고르면 아래 버튼 글자가 '고른 N건 실투입 생성 (합계 원)' / '고른 N건 생성 취소 (합계 원)'으로 바뀐다. 고른 줄이 없어도 버튼은 켜 두고(글자 '고른 PO 실투입 생성'), 누르면 무엇을 고를지 토스트 — 버튼을 미리 꺼 두면 무엇이 빠졌는지 모름(/ui-ux-pro-max)"
+      validation: null
+      state_writes: [bopRi.pick]
+    backend: null
+    result: 고른 건수 · 합계 갱신
+  - id: btn-status-ri-create
+    label: "고른 N건 실투입 생성 (합계 원)"
+    type: button
+    crud: C
+    area: "실투입 생성 팝업 · 아래 오른쪽 (라디오 = 생성)"
+    event: onclick
+    front:
+      handler: "bopRiRun()"
+      file: "budget-os-po.js:bopRiRun · bopRiSlip"
+      logic: >
+        [2026.12.15] 'N년 N월 실투입 N건, 합계 N원을 생성합니다. PO별 금액을 ERP로 보내고 전표 생성을 요청합니다' 확인 뒤 실행.
+        BMS가 PO별 · 월별 실투입 금액을 ERP로 보내고 전표 생성을 요청, 응답의 전표번호(88…) · 처리 상태('전표 생성 완료')를 그 실투입 건에 반영한다(목업은 고정 번호). 그 PO는 [취소] 목록으로 옮겨감.
+      validation: "고른 줄 없음 → '실투입을 생성할 PO를 골라 주세요.' 토스트"
+      state_writes: [osv3VendorsV3.pos.ri, budgetMaterialItems.ri, bopRi.pick]
+    backend: { note: "BMS 실투입 생성 → ERP 실투입 전송 · 전표 생성 요청 I/F(신규), 응답 = 전표번호 · 처리 상태. 이후 POP에 전표 결과 제공(화면 밖)" }
+    result: 실투입 생성 · 전표번호 수신
+  - id: btn-status-ri-cancel
+    label: "고른 N건 생성 취소 (합계 원)"
+    type: button
+    crud: D
+    area: "실투입 생성 팝업 · 아래 오른쪽 (라디오 = 취소, 빨간 테두리)"
+    event: onclick
+    front:
+      handler: "bopRiRun()"
+      file: "budget-os-po.js:bopRiRun"
+      logic: "[2026.12.15] '… 생성을 취소합니다. ERP에 같은 금액의 마이너스 전표(89)를 요청합니다' 확인 뒤 실행. 처리 상태 '취소 전표 생성 완료'. 취소한 PO는 [생성] 목록으로 돌아가 다시 생성(재생성)할 수 있고, '취소한 뒤 다시 생성' 표시. 12/08 결정 — 취소 · 재생성도 BMS에서"
+      validation: "고른 줄 없음 → '생성을 취소할 PO를 골라 주세요.' 토스트"
+      state_writes: [osv3VendorsV3.pos.ri, budgetMaterialItems.ri, bopRi.pick]
+    backend: { note: "ERP 실투입 취소 I/F(신규) — 89 마이너스 전표" }
+    result: 실투입 취소 · 마이너스 전표번호 수신
+  - id: btn-status-ri-close
+    label: "닫음 · ✕"
+    type: button
+    crud: N
+    area: "실투입 생성 팝업 · 아래 [닫음] · 오른쪽 위 ✕ · 바깥 어두운 곳"
+    event: onclick
+    front:
+      handler: "bopRiClose()"
+      file: "budget-os-po.js:bopRiClose"
+      logic: "[2026.12.15] 고른 줄을 비우고 팝업을 닫는다(생성 · 취소 이력은 남음)"
+      validation: null
+      state_writes: [bopRi]
+    backend: null
+    result: 팝업 닫힘
   - id: btn-back-list
     label: "← 목록으로"
     type: button
@@ -369,6 +575,12 @@ flows:
       - "프로젝트 행 클릭 → openBudgetProjectScreen(k) → 총액 KPI 바 + 전체 현황 그리드(showBudgetSummaryGrid)"
       - "종합/월별 KPI로 집행률·잔여 확인 → 과거월 실적 금액(파란 링크) 클릭 → showActualDetailModal"
       - "필요 시 '예산 확정 화면 →' 이동, 또는 '← 목록으로' 복귀"
+  - name: "[2026.12.15] 실투입 생성 · 취소(BMS → ERP)"
+    steps:
+      - "원가현황 → 프로젝트 선택 → [예산 확정 →] → 아래 버튼 줄 왼쪽 [실투입 생성]"
+      - "대상 월 확인(기본 = 마감 전 당월) · 라디오 [생성](기본) → 외주 · 상품 PO 중 생성할 것을 고름 → [고른 N건 실투입 생성] → 확인"
+      - "BMS가 PO별 · 월별 금액을 ERP로 보내고 전표 생성 요청 → 전표번호 · 처리 상태 반영 → 라디오 [취소]에서 확인"
+      - "잘못 만들었으면 [취소] → 고름 → [고른 N건 생성 취소](89 마이너스) → [생성]에서 다시 생성"
 
 # ── 요구사항 후보(FR) ──
 requirements:
@@ -387,3 +599,10 @@ requirements:
   - { id: FR-BST-13, text: "[2026.11.17] 전체 현황 그리드는 계정(인건비 · 외주비 · 재료비 · 경비)마다 하위 계정 행을 접고 펼 수 있어야 하며, 도구줄에서 전체 펴기 · 전체 접기를 할 수 있어야 한다" }
   - { id: FR-BST-15, text: "[2026.11.27] 과거월 실적 금액을 누르면 원가조정 월별 계획/실적의 실적 상세와 같은 모양(달 칸 → 탭 · 엑셀 → 표)으로 보여야 하며, 위 달 칸에서 다른 달을 눌러 팝업을 닫지 않고 그 달 실적으로 옮길 수 있어야 한다" }
   - { id: FR-BST-14, text: "실적 / 계획 월 구분은 회계 마감일 기준이어야 한다 — 마감월까지 실적, 마감 전 당월은 실적과 계획, 이후는 계획. 마감일은 관리자 > 코드 · 단가 관리 > 회계결산일자에서 운영자가 매달 입력한 값을 쓴다 (close-month.js). 진행 중인 달은 칸을 넓히지 않고 한 칸에 위 계획 / 아래 실적(작게)으로 함께 보여야 한다" }
+  - { id: FR-BST-16, text: "[2026.12.15] PM은 원가현황 > 예산 확정 화면에서 대상 월과 PO를 골라 외주 · 상품의 실투입을 생성할 수 있어야 한다(POP 실투입 생성 요청 절차 없음)" }
+  - { id: FR-BST-17, text: "[2026.12.15] 실투입 금액은 확정된 월별 계획으로 계산해야 한다 — 외주 = PO 계약 금액 × 그 달 도급 업무 비율, 상품 = 그 달 검수 예정 금액" }
+  - { id: FR-BST-18, text: "[2026.12.15] 실투입 생성 팝업은 생성 · 취소 라디오(기본 = 생성)로 생성할 수 있는 PO만 또는 취소할 수 있는 PO만 보여 주어야 한다" }
+  - { id: FR-BST-19, text: "[2026.12.15] 생성하면 PO별 · 월별 실투입 금액을 ERP로 보내 전표 생성을 요청하고, 응답의 전표번호 · 처리 상태를 그 실투입 건에 보여 주어야 한다" }
+  - { id: FR-BST-21, text: "[2026.12.16] 원가현황 전체 현황은 뒤로가기를 하나([← 목록])만 두어야 하며, 상세 예산 수립으로 가는 버튼은 화살표 없이 [예산 확정 →] 옆에 두어야 한다" }
+  - { id: FR-BST-22, text: "[2026.12.16] 전체 현황 위쪽 숫자(총 계획예산 · 실적 · 잔여예산 · 실행예산 진행률)는 같은 크기 · 같은 색으로 한 줄에 보여야 하며, 색은 상태 표시에만 써야 한다" }
+  - { id: FR-BST-20, text: "[2026.12.15] 생성한 실투입은 취소(ERP 마이너스 전표 요청)할 수 있어야 하며, 취소한 PO는 다시 생성할 수 있어야 한다" }

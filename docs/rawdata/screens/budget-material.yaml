@@ -63,6 +63,7 @@ elements:
   - id: tab-material-kind
     label: "상세구분 탭 (상품재료비 / 감가상각비 / 이관재료비)"
     type: button(tab x3)
+    crud: N
     area: 재료비 셸 헤드
     event: onclick
     front:
@@ -78,6 +79,7 @@ elements:
   - id: btn-material-item-new
     label: "상품재료비 신규 등록"
     type: button
+    crud: C
     area: 상품재료비 패널
     event: onclick
     front:
@@ -90,6 +92,7 @@ elements:
   - id: toggle-material-quote-yn
     label: "견적선정유무 Y/N 전환"
     type: button(switch)
+    crud: N
     area: 상품재료비 신규 폼
     event: onclick
     front:
@@ -102,6 +105,7 @@ elements:
   - id: select-material-quote
     label: "구매 견적 그룹 선택 (Y 모드)"
     type: button(list-item)
+    crud: R
     area: 견적 그룹 목록
     event: onclick
     front:
@@ -116,6 +120,7 @@ elements:
   - id: btn-material-quote-refresh
     label: "견적 실시간 조회"
     type: button
+    crud: R
     area: 견적 선택기
     event: onclick
     front:
@@ -127,6 +132,7 @@ elements:
   - id: btn-material-inspection-popup
     label: "검수 계획 등록 (팝업 열기)"
     type: button
+    crud: N
     area: 상품재료비 Y 모드 폼
     event: onclick
     front:
@@ -139,6 +145,7 @@ elements:
   - id: btn-save-inspection-plan
     label: "검수 계획 저장 (팝업)"
     type: button
+    crud: U
     area: 검수 계획 팝업
     event: onclick
     front:
@@ -151,6 +158,7 @@ elements:
   - id: btn-material-direct-input
     label: "직접 입력 시작 (N 모드)"
     type: button
+    crud: N
     area: 견적 선택기
     event: onclick
     front:
@@ -162,6 +170,7 @@ elements:
   - id: btn-material-item-select
     label: "상품계획 행 선택"
     type: button(row)
+    crud: R
     area: 상품계획 목록 그리드
     event: onclick
     front:
@@ -173,6 +182,7 @@ elements:
   - id: btn-material-item-edit
     label: "상품계획 수정"
     type: button
+    crud: U
     area: 상품계획 목록 행
     event: onclick
     front:
@@ -186,6 +196,7 @@ elements:
   - id: btn-save-material-item
     label: "상품재료비 등록/수정 저장"
     type: button
+    crud: U
     area: 상품재료비 입력폼
     event: onclick
     front:
@@ -208,6 +219,7 @@ elements:
   - id: btn-depreciation-new
     label: "감가상각비 신규등록"
     type: button
+    crud: C
     area: 감가상각비 패널
     event: onclick
     front:
@@ -219,6 +231,7 @@ elements:
   - id: btn-depreciation-edit
     label: "감가상각 계획 수정"
     type: button
+    crud: U
     area: 감가 계획 리스트 행
     event: onclick
     front:
@@ -230,6 +243,7 @@ elements:
   - id: input-depreciation-form
     label: "감가상각 폼 (계정/시작월/개월수/상각총액/자산명)"
     type: input(select+text)
+    crud: U
     area: 감가상각 입력폼
     event: oninput
     front:
@@ -242,6 +256,7 @@ elements:
   - id: btn-depreciation-adjust-popup
     label: "월별 금액 보정 (팝업)"
     type: button
+    crud: U
     area: 감가상각 폼
     event: onclick
     front:
@@ -254,6 +269,7 @@ elements:
   - id: btn-save-depreciation
     label: "감가상각비 등록/저장"
     type: button
+    crud: U
     area: 감가상각 폼
     event: onclick
     front:
@@ -268,6 +284,7 @@ elements:
   - id: btn-other-material-new
     label: "이관재료비 신규등록 (Receiver 고정)"
     type: button
+    crud: C
     area: 이관재료비 패널
     event: onclick
     front:
@@ -280,6 +297,7 @@ elements:
   - id: btn-other-material-edit
     label: "이관재료비 수정/조회"
     type: button
+    crud: U
     area: 이관 리스트 행
     event: onclick
     front:
@@ -293,6 +311,7 @@ elements:
   - id: btn-save-other-material
     label: "이관재료비 등록/저장"
     type: button
+    crud: U
     area: 이관 입력폼
     event: onclick
     front:
@@ -689,6 +708,111 @@ elements:
     backend: null
     result: 팝업 닫힘
 
+  - id: btn-mat-mg-open
+    label: "월별 검수 예정 수정 · 월별 검수 예정 조회"
+    type: button
+    crud: R
+    area: "Agent 화면 상품재료비 표 · 계획 금액 바로 아래 (모든 줄 · PO 발행 줄 포함)"
+    event: onclick
+    front:
+      handler: "bopMgOpen(id)"
+      file: "budget-os-po.js:bopMgOpen · bopMgDecorate (renderAgentMaterialDetailFinal 감싸기)"
+      logic: >
+        [2026.12.15] 12/08 협의 · 12/15 사용자 확인 — POP 상품 확정 견적의 월별 납품 예정 금액을 BMS 월별 검수 예정 금액으로 쓰고, 외주와 마찬가지로 PM이 월별로 고칠 수 있다(외주 · 상품 모두 월별 수정 필요).
+        수정 권한이 있고 마감 안 된 달이 있으면 '월별 검수 예정 수정', 아니면 '월별 검수 예정 조회'. 줄은 [수정] 버튼 또는 PO번호로 찾는다.
+      validation: null
+      state_writes: [bopMg]
+    backend: null
+    result: 월별 검수 예정 팝업 열림
+  - id: pop-mat-mg
+    label: "월별 검수 예정 금액 팝업"
+    type: modal
+    crud: N
+    area: "화면 가운데 팝업"
+    event: render
+    front:
+      handler: "bopMgPopHtml()"
+      file: "budget-os-po.js:bopMgPopHtml · bopMgFootHtml"
+      logic: >
+        [2026.12.15] 머리 = 품목 · 업체. 회색 칸 = PO번호 · 납품 기간 · 검수 주기 · 계획 금액. 안내 3줄 늘 보임(그 달 검수 예정 금액 = 그 달 상품 실투입 금액 / 합계 = 계획 금액, 마감 달 못 고침 / 저장 = 결재, 구매계획에서 금액 · 납품 기간 · 검수 주기를 바꾸면 다시 검수 주기대로).
+        표 = 월(납품 기간 전체) · 검수 예정 금액 · 참고(마감 / POP 납품 예정 N원 / 예정). 상품은 비율 없이 금액만. 합계 줄 = 계획 금액과 맞음/모자람/많음.
+      validation: null
+      state_writes: []
+    backend: { note: "POP 상품 확정 견적 + 월별 납품 예정 금액 수신 I/F(신규, 목업 r.popPlan)" }
+    result: 월별 검수 예정 표시
+  - id: input-mat-mg-amount
+    label: "검수 예정 금액(원) 입력"
+    type: input
+    crud: U
+    area: "월별 검수 예정 팝업 · 마감 안 된 달 줄"
+    event: oninput
+    front:
+      handler: "bopMgInput(this)"
+      file: "budget-os-po.js:bopMgInput"
+      logic: "[2026.12.15] 천 단위 쉼표를 붙이고 합계 줄을 다시 계산한다(다시 그리지 않아 커서 유지)"
+      validation: null
+      state_writes: [bopMg.rows]
+    backend: null
+    result: 합계 갱신
+  - id: btn-mat-mg-cycle
+    label: "검수 주기대로 나누기"
+    type: button
+    crud: U
+    area: "월별 검수 예정 팝업 · 표 위"
+    event: onclick
+    front:
+      handler: "bopMgCycle()"
+      file: "budget-os-po.js:bopMgCycle"
+      logic: "[2026.12.15] 계획 금액 − 마감된 달 금액을 검수 주기(월별 · 분기별 · 일괄)에 맞는 마감 안 된 달에 똑같이 나눈다. 검수 주기 칸은 없애지 않고 이 기본값을 만드는 데 쓴다(12/15 확인)"
+      validation: "맞는 달이 없으면 '검수 주기에 맞는 마감 안 된 달이 없습니다. 금액을 직접 넣어 주세요.' 토스트"
+      state_writes: [bopMg.rows]
+    backend: null
+    result: 검수 주기 기준 배분
+  - id: btn-mat-mg-pop
+    label: "POP 납품 예정대로"
+    type: button
+    crud: U
+    area: "월별 검수 예정 팝업 · 표 위 (POP 확정 견적의 월별 납품 예정 금액이 있을 때만)"
+    event: onclick
+    front:
+      handler: "bopMgPop()"
+      file: "budget-os-po.js:bopMgPop"
+      logic: "[2026.12.15] 마감 안 된 달을 POP 월별 납품 예정 금액으로 채운다(마감 달은 그대로)"
+      validation: null
+      state_writes: [bopMg.rows]
+    backend: { note: "POP 월별 납품 예정 금액(목업 r.popPlan — 라이선스플러스 PO 4500241031)" }
+    result: POP 납품 예정 기준 배분
+  - id: btn-mat-mg-save
+    label: 저장
+    type: button
+    crud: U
+    area: "월별 검수 예정 팝업 · 아래 (수정 권한 있고 마감 안 된 달이 있을 때)"
+    event: onclick
+    front:
+      handler: "bopMgSave()"
+      file: "budget-os-po.js:bopMgSave · agentMatGoodsSpreadFinal(감싸기)"
+      logic: >
+        [2026.12.15] 합계 = 계획 금액이어야 저장. 바뀐 달이 없으면 '바뀐 내용이 없습니다'. 저장하면 r.mgMonthly(월별 값)와 r.mgKey(계획 금액 · 납품 기간 · 검수 주기)를 남기고,
+        재료비 월별 변동분(agentMatDeltaAddFinal) · 수기 입력 조정안(agentHandRecordFinal '월별 검수 예정 금액 변경 · 품목 PO')을 올린다. 이후 월별 계획 · 실투입 생성(상품 금액)이 이 값을 쓴다.
+      validation: "합계 ≠ 계획 금액 → '월별 합계가 계획 금액(N원)과 N원 다릅니다. 맞춘 뒤 저장해 주세요.' 토스트"
+      state_writes: [budgetMaterialItems.mgMonthly, AGENT_HAND_EDITS_FINAL, bopMg]
+    backend: null
+    result: 예산 조정안에 수기 입력 1건 · 상태 칸 '월별 검수 예정 변경(결재전)'
+  - id: btn-mat-mg-close
+    label: "닫음 · ✕"
+    type: button
+    crud: N
+    area: "월별 검수 예정 팝업 · 아래 [닫음] · 오른쪽 위 ✕ · 바깥 어두운 곳"
+    event: onclick
+    front:
+      handler: "bopMgClose()"
+      file: "budget-os-po.js:bopMgClose"
+      logic: "[2026.12.15] 고치던 값은 버리고 닫는다"
+      validation: null
+      state_writes: [bopMg]
+    backend: null
+    result: 팝업 닫힘
+
 # ── 백엔드/외부 연동 (현재 목업, SRS 승격 후보) ──
 apis:
   - name: 구매시스템 견적
@@ -787,3 +911,6 @@ requirements:
   - { id: FR-MAT-29, text: "[2026.11.24] 상품재료비 구매계획은 검수 주기(월별 · 분기별 · 일괄)를 입력받고, 월별 계획 금액을 그 주기대로 배분해야 한다" }
   - { id: FR-MAT-30, text: "[2026.11.24] 실제 검수가 계획한 검수 주기와 다른 달에 들어오면 목록에서 표시해, PM이 계획을 실제 검수 주기에 맞게 고치도록 해야 한다" }
   - { id: FR-MAT-31, text: "[2026.11.25] 상품재료비 목록의 실적(검수) 금액을 누르면 그 PO의 재료비 실적조회 팝업이 열려, 구매 금액 · 검수 완료 · 미검수와 함께 월별(계획 대비 검수 · 누적) 또는 건별(AS-IS 재료비 실적조회 칸 그대로 — AP · GR · PO · PR 정보)로 검수 이력을 보고 엑셀로 내려받을 수 있어야 한다" }
+  - { id: FR-MAT-32, text: "[2026.12.15] PM은 상품재료비 줄마다 월별 검수 예정 금액을 달마다 고칠 수 있어야 하며, 합계는 계획 금액과 같아야 하고 마감된 달은 고칠 수 없어야 한다" }
+  - { id: FR-MAT-33, text: "[2026.12.15] POP 상품 확정 견적의 월별 납품 예정 금액을 받으면 월별 검수 예정 금액의 기본값으로 채울 수 있어야 한다(견적이 없으면 검수 주기대로 나눔)" }
+  - { id: FR-MAT-34, text: "[2026.12.15] 월별 검수 예정 금액을 바꾸면 실행예산 변경으로 예산 조정안(결재)에 올라가야 하며, 그 달 상품 실투입 금액은 이 값을 써야 한다" }

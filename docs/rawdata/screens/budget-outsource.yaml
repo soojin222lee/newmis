@@ -60,6 +60,7 @@ elements:
   - id: toggle-outsource-budget-tree
     label: "외주비 예산내역 접기/펼치기 (∨/∧)"
     type: button(toggle)
+    crud: N
     area: 예산내역 표 부모행
     event: onclick
     front:
@@ -74,6 +75,7 @@ elements:
   - id: btn-outsource-excel
     label: 엑셀
     type: button
+    crud: R
     area: 예산내역 표 헤더 액션
     event: onclick
     front:
@@ -88,6 +90,7 @@ elements:
   - id: btn-outsource-actual-detail
     label: 외주비 실적조회
     type: button
+    crud: R
     area: 예산내역 표 헤더 액션
     event: onclick
     front:
@@ -102,6 +105,7 @@ elements:
   - id: tab-outsource-kind
     label: "상세계정 탭 6종(실투입/전문직/출장/공사MA/이관/기타)"
     type: button(tab, 6개)
+    crud: N
     area: 상세계정 구분 탭
     event: onclick
     front:
@@ -116,6 +120,7 @@ elements:
   - id: btn-outsource-new
     label: 신규등록
     type: button
+    crud: C
     area: 헤드라인(모든 탭 공통)
     event: onclick
     front:
@@ -130,6 +135,7 @@ elements:
   - id: btn-ai-explain-pace
     label: "AI 해설 (분기 편중 경고)"
     type: button(toggle)
+    crud: R
     area: 실투입 헤드라인 경고 배너
     event: onclick
     front:
@@ -144,6 +150,7 @@ elements:
   - id: vendor-toggle
     label: "업체 행 외주구매 계획 펼치기/접기 (∨/∧)"
     type: button(toggle)
+    crud: N
     area: 실투입 업체 보드 행
     event: onclick
     front:
@@ -158,6 +165,7 @@ elements:
   - id: vendor-edit
     label: 업체별 예산 수정 (✎)
     type: button
+    crud: U
     area: 업체 보드 행 관리
     event: onclick
     front:
@@ -172,6 +180,7 @@ elements:
   - id: vendor-delete
     label: 업체 삭제 (×)
     type: button
+    crud: D
     area: 업체 보드 행 관리
     event: onclick
     front:
@@ -186,6 +195,7 @@ elements:
   - id: vendor-form-save
     label: 등록/수정 (업체별 예산 폼)
     type: button
+    crud: U
     area: 업체 예산 편집폼
     event: onclick
     front:
@@ -200,6 +210,7 @@ elements:
   - id: vendor-budget-input
     label: 전체기간 예산 입력(콤마+한글금액)
     type: input(numeric)
+    crud: U
     dom_id: osv3-f-budget
     area: 업체 예산 편집폼
     event: oninput
@@ -215,6 +226,7 @@ elements:
   - id: plan-line-add
     label: ＋ 계획 라인 (외주구매 계획)
     type: button
+    crud: C
     area: PO 블록 헤더
     event: onclick
     front:
@@ -229,6 +241,7 @@ elements:
   - id: plan-line-field
     label: "계획 라인 투입기간/금액 입력(초안 라인만)"
     type: [input(date), input(numeric)]
+    crud: U
     area: PO 블록 계획 라인 행
     event: onchange
     front:
@@ -243,6 +256,7 @@ elements:
   - id: plan-line-delete
     label: 계획 라인 삭제 (×)
     type: button
+    crud: D
     area: PO 블록 계획 라인 행 관리
     event: onclick
     front:
@@ -257,6 +271,7 @@ elements:
   - id: po-quote-open
     label: ▦ 견적 (계약된 PO)
     type: button
+    crud: R
     area: PO 블록 계약 라인 행
     event: onclick
     front:
@@ -271,6 +286,7 @@ elements:
   - id: plan-month-amount
     label: 월별 검수계획 금액 입력
     type: input(numeric)
+    crud: U
     area: 월별 검수계획 조정 패널
     event: onchange
     front:
@@ -285,6 +301,7 @@ elements:
   - id: plan-month-mm
     label: 월별 검수계획 MM 입력
     type: input(numeric)
+    crud: U
     area: 월별 검수계획 조정 패널
     event: onchange
     front:
@@ -299,6 +316,7 @@ elements:
   - id: plan-reset-even
     label: 균등분배로 재설정
     type: button
+    crud: U
     area: 월별 검수계획 조정 패널 하단
     event: onclick
     front:
@@ -313,6 +331,7 @@ elements:
   - id: quote-apply
     label: 이 견적대로 검수계획 채우기
     type: button
+    crud: U
     area: 견적 팝업
     event: onclick
     front:
@@ -327,6 +346,7 @@ elements:
   - id: quote-close
     label: 닫기 (견적 팝업)
     type: button
+    crud: N
     area: 견적 팝업
     event: onclick
     front:
@@ -341,6 +361,7 @@ elements:
   - id: shared-detail-panels
     label: "전문직/출장/공사MA/이관/기타 패널(공유코어)"
     type: [panel, form]
+    crud: U
     area: 상세계정 본문(direct 외 5종)
     event: onclick
     front:
@@ -660,7 +681,7 @@ elements:
   # ── [2026.11.24] 구매계획 등록 · 수정 팝업 (업체 선택 포함) ──
   #   업체 행 아래 입력 행(agentOsPoOpenFinal · budget-os-po.js · budget-inline-edit.js)은 업체 행이 없어져 이 표에서 쓰지 않는다.
   - id: grid-agent-os-plan
-    label: "구매계획 목록 — 업체명(업체코드) · 분기 · 월 · 계획 기간 · 계획 금액 · PO번호 · 실적(검수) · 집행예정(미검수) · 상태 · 관리"
+    label: "구매계획 목록 — 업체명(업체코드) · 계획 기간(분기 · 월 포함) · 투입 MM · 인원 · 계획 금액 · PO번호 · 실적(검수) · 집행예정(미검수) · 상태 · 관리"
     type: grid
     crud: R
     area: "실투입대상 외주비 탭 본문"
@@ -671,8 +692,11 @@ elements:
       logic: >
         [2026.11.24] 업체로 묶지 않고 구매계획 1건(= PO 1건)을 한 줄씩, 시작일 순으로 보여 준다. 업체명 옆에 업체코드(POP 거래처 코드, agentVendorCodeFinal),
         아래에 업무명. 분기 · 월은 한 달짜리면 '2026-10', 아니면 '2026 Q4'. 상태 = PO 발행 / 계약 대기 / 수기 입력(결재전).
-        PO 발행 건은 구매시스템 값으로 '조회 전용'. 합계 줄 = 건수(PO 발행 건수) · 계획 · 실적 · 집행예정 합계.
+        PO 발행 건은 구매시스템 값으로 '조회 전용'([2026.12.15] 단 월별 계획(도급 업무 비율)은 계획 금액 아래 버튼으로 고침 — 관리 칸 '조회 전용' 글은 '–'). [2026.12.15] 분기 하나 · 달 하나로 안 떨어지는 계약(예: 2026-09 ~ 2027-02)은 분기 · 월 칸에 'N개월'. 합계 줄 = 건수(PO 발행 건수) · 계획 · 실적 · 집행예정 합계.
         전체기간 예산 · 미계획 금액 칸과 업체 펼침은 없다.
+        [2026.12.16] 인건비 화면처럼 [투입 MM · 인원] 칸을 따로 둠(budget-os-po.js:bopInpColumn) — 위 'N.NMM'(굵게) · 아래 'N MD · N MH'(1MM = 21일 · 1일 = 8시간, 인건비와 같은 목업 환산) · '인원 N명'.
+        칸 수는 그대로: [분기 · 월]을 [계획 기간] 칸 첫 줄로 합치고(분기 · 월 / 시작일 ~ / 종료일) 그 자리에 [투입 MM · 인원]. 업체별 소계 줄 · 합계 줄에도 MM · MD · MH · 인원 합계(입력한 줄만 더함).
+        입력 안 한 값은 '–', 0을 넣으면 0. PO 발행 건 MM은 구매시스템 값. 투입 MM · 인원은 실투입 금액 계산에 쓰지 않음(실투입은 도급 업무 비율).
       validation: null
       state_writes: []
     backend: { note: "PO번호 · 실적 · 집행예정은 구매시스템 I/F(목업 osv3VendorsV3.pos)" }
@@ -695,6 +719,166 @@ elements:
       state_writes: [bopOsSumOn]
     backend: null
     result: 업체별 소계 줄 표시 / 숨김
+
+  - id: btn-os-monthly-plan-edit
+    label: "월별 계획 수정"
+    type: button
+    crud: U
+    area: "실투입대상 외주비 표 · 계획 금액 칸 아래 (마감 안 된 달이 남은 구매계획 줄, 수정 권한 있을 때)"
+    event: onclick
+    front:
+      handler: "bopMpOpen(vendorId, index)"
+      file: "budget-os-po.js:bopMpDecorate · bopMpOpen"
+      logic: >
+        [2026.12.15] 12/08 구매·외주·상품 개편 협의 결정 — 월별 실투입 금액 = 계약(PO) 금액 × 그 달 도급 업무 비율.
+        구매계획 줄마다 계획 금액 바로 아래에 버튼을 둔다(표가 넓어 맨 오른쪽 [관리] 칸은 1440px · 조정안 패널을 편 상태에서 가로로 밀려 안 보여서).
+        PO 발행 줄도 월별 계획은 고칠 수 있다(예전 '조회 전용' 글은 '–'로 바꿈). 누르면 그 줄의 월별 계획 팝업을 연다 — 지금 값(osv3LineMonthAmountV3: 월별 값이 있으면 그 값, 없으면 기간 균등)을 고치는 중인 값으로 복사.
+      validation: null
+      state_writes: [bopMp]
+    backend: null
+    result: 월별 계획(도급 업무 비율) 팝업 열림
+
+  - id: btn-os-monthly-plan-view
+    label: "월별 계획 조회"
+    type: button
+    crud: R
+    area: "실투입대상 외주비 표 · 계획 금액 칸 아래 (모든 달이 마감된 줄, 또는 직책자 · 과거 확정 버전 조회 중)"
+    event: onclick
+    front:
+      handler: "bopMpOpen(vendorId, index)"
+      file: "budget-os-po.js:bopMpDecorate · bopMpPopHtml"
+      logic: "[2026.12.15] 같은 팝업을 열되 입력칸 · [기간 균등 안분] · [저장] 없이 달마다 비율 · 금액 · 상태만 보여 준다"
+      validation: null
+      state_writes: [bopMp]
+    backend: null
+    result: 월별 계획 팝업(열람 전용)
+
+  - id: pop-os-monthly-plan
+    label: "월별 계획 — 도급 업무 비율 팝업"
+    type: modal
+    crud: N
+    area: "화면 가운데 팝업 (바깥 누르면 닫힘)"
+    event: render
+    front:
+      handler: "bopMpPopHtml()"
+      file: "budget-os-po.js:bopMpPopHtml"
+      logic: >
+        [2026.12.15] 머리 = 업체(업체코드) · 업무명. 회색 칸 = PO번호(없으면 '아직 없음(계약 대기)') · 계약 기간 · 계약 금액.
+        안내 3줄(늘 보임, 툴팁 아님): ① 매달 실투입 금액 = 계약 금액 × 그 달 도급 업무 비율, BMS가 이 금액으로 ERP에 실투입을 만든다 ② 비율과 금액 중 편한 쪽을 입력하면 다른 쪽이 따라 바뀐다, 마감된 달은 못 고친다 ③ 도급 업무 비율은 협력사에 공개되지 않는다, 저장하면 실행예산 변경으로 [예산 조정안]에 올라가 결재를 거친다.
+        표 = 월 · 도급 업무 비율(%) · 금액(원) · 상태. 마감된 달(isPastActualMonth — 회계 마감 기준, close-month.js)은 회색 줄 · 글자만, 상태 '마감 · 실투입 완료'(PO 없으면 '마감'). 마감 안 된 달은 입력칸 2개 + 상태 '예정'.
+        아래 합계 줄 = 비율 합 · 금액 합 + 계약 금액과 비교(맞음 초록 · 모자람/많음 빨강 금액).
+      validation: null
+      state_writes: []
+    backend: null
+    result: 월별 계획 표시
+
+  - id: input-os-mp-ratio
+    label: "도급 업무 비율(%) 입력"
+    type: input
+    crud: U
+    area: "월별 계획 팝업 · 마감 안 된 달 줄"
+    event: oninput
+    front:
+      handler: "bopMpInput(this, 'pct')"
+      file: "budget-os-po.js:bopMpInput · bopMpFoot"
+      logic: "[2026.12.15] 비율을 넣으면 그 달 금액 = 계약 금액 × 비율 ÷ 100(원 단위 반올림)으로 옆 금액칸이 바로 바뀌고 합계 줄이 다시 계산된다. 화면을 다시 그리지 않아 입력 중 커서가 유지된다. 소수 둘째 자리까지"
+      validation: null
+      state_writes: [bopMp.rows]
+    backend: null
+    result: 그 달 금액 · 합계 갱신
+
+  - id: input-os-mp-amount
+    label: "금액(원) 입력"
+    type: input
+    crud: U
+    area: "월별 계획 팝업 · 마감 안 된 달 줄"
+    event: oninput
+    front:
+      handler: "bopMpInput(this, 'amt')"
+      file: "budget-os-po.js:bopMpInput · bopMpFoot"
+      logic: "[2026.12.15] 업체가 금액으로 요청하는 경우 · 소수점 비율이 불편한 경우를 위해 금액으로도 입력. 천 단위 쉼표를 붙이고 옆 비율칸 = 금액 ÷ 계약 금액(소수 둘째 자리)으로 바뀐다"
+      validation: null
+      state_writes: [bopMp.rows]
+    backend: null
+    result: 그 달 비율 · 합계 갱신
+
+  - id: btn-os-mp-even
+    label: "기간 균등 안분"
+    type: button
+    crud: U
+    area: "월별 계획 팝업 · 표 위"
+    event: onclick
+    front:
+      handler: "bopMpEven()"
+      file: "budget-os-po.js:bopMpEven · bopMpSpread"
+      logic: "[2026.12.15] 계약 금액 − 마감된 달 금액 합을 마감 안 된 달 수로 똑같이 나눈다(원 단위 내림, 끝 원 단위는 마지막 달). 12/08 결정 — PM이 직접 수립할 때 기본값은 기간 균등 안분"
+      validation: "마감 안 된 달이 없으면 '마감 안 된 달이 없어 바꿀 수 없습니다' 토스트"
+      state_writes: [bopMp.rows]
+    backend: null
+    result: 남은 달 균등 배분
+
+  - id: btn-os-mp-quote
+    label: "전자견적 투입 계획대로"
+    type: button
+    crud: U
+    area: "월별 계획 팝업 · 표 위 (그 PO에 전자견적 월별 투입 계획이 있을 때만)"
+    event: onclick
+    front:
+      handler: "bopMpQuote()"
+      file: "budget-os-po.js:bopMpQuote"
+      logic: "[2026.12.15] 마감 안 된 달을 전자견적(quote.monthly)의 달별 금액으로 채운다. 12/08 결정 — Agent(전자견적) 경로의 기본값은 견적 투입 계획"
+      validation: null
+      state_writes: [bopMp.rows]
+    backend: { note: "전자견적 월별 투입 계획 = POP 확정 전자견적 I/F(신규 요청, 목업 osv3VendorsV3.pos[].quote.monthly)" }
+    result: 견적 기준 배분
+
+  - id: btn-os-mp-save
+    label: 저장
+    type: button
+    crud: U
+    area: "월별 계획 팝업 · 아래 (수정 권한 있고 마감 안 된 달이 있을 때)"
+    event: onclick
+    front:
+      handler: "bopMpSave()"
+      file: "budget-os-po.js:bopMpSave"
+      logic: >
+        [2026.12.15] 월 합계가 계약 금액과 같아야 저장. 차이가 마감 안 된 달 수 이하(비율 반올림으로 생긴 끝 원 단위)면 마지막 달에 더해 맞추고 저장.
+        바뀐 달이 없으면 '바뀐 내용이 없습니다'로 닫음. 저장하면 줄의 월별 값(pos[].plan[월].amount)을 바꾸고, 외주비 전체 월별 금액의 전후 차이를
+        수기 입력 조정안으로 올린다(agentHandRecordFinal — '월별 계획(도급 업무 비율) 변경 · 업체 PO번호 · 월 배분만 변경'). 12/08 결정 — 비율 변경 = 실행예산 변경이라 결재를 거쳐 ERP에 반영.
+      validation: "합계 ≠ 계약 금액(끝 원 단위 넘게 차이) → '월별 합계가 계약 금액(N원)과 N원 다릅니다. 맞춘 뒤 저장해 주세요.' 토스트"
+      state_writes: [osv3VendorsV3.pos.plan, AGENT_PROPOSALS_FINAL, AGENT_HAND_EDITS_FINAL, bopMp]
+    backend: { note: "실행예산 변경 결재 후 BMS가 월별 계획(계약금 × 비율)으로 ERP 실투입 생성 — 생성 · 취소는 원가현황 > 전체 현황 [실투입 생성](budget-status.yaml btn-status-ri-open)" }
+    result: 예산 조정안에 수기 입력 1건 · 표 상태 칸에 '월별 계획 변경(결재전)'
+
+  - id: btn-os-mp-close
+    label: "닫음 · ✕"
+    type: button
+    crud: N
+    area: "월별 계획 팝업 · 아래 [닫음] · 오른쪽 위 ✕ · 바깥 어두운 곳"
+    event: onclick
+    front:
+      handler: "bopMpClose()"
+      file: "budget-os-po.js:bopMpClose"
+      logic: "[2026.12.15] 고치던 값은 버리고 팝업을 닫는다"
+      validation: null
+      state_writes: [bopMp]
+    backend: null
+    result: 팝업 닫힘
+
+  - id: badge-os-mp-changed
+    label: "월별 계획 변경(결재전)"
+    type: badge
+    crud: R
+    area: "실투입대상 외주비 표 · 상태 칸 (PO 발행 줄 아래)"
+    event: render
+    front:
+      handler: "bopMpDecorate"
+      file: "budget-os-po.js:bopMpDecorate"
+      logic: "[2026.12.15] PO 발행 줄의 월별 계획을 저장했고 그 수기 입력 조정안이 아직 결재 전이면(agentHandOpenFinal) 'PO 발행' 아래에 주황 꼬리표. 계약 대기 줄은 원래 '수기 입력(결재전)' 꼬리표가 붙음"
+      validation: null
+      state_writes: []
+    backend: null
+    result: 결재 전 변경 표시
 
   - id: lnk-os-actual-history
     label: "실적(검수) 금액 → 외주비 실적조회"
@@ -849,6 +1033,36 @@ elements:
       state_writes: []
     backend: null
     result: 입력값
+
+  - id: inp-agent-os-plan-heads
+    label: "투입 인원(명)"
+    type: input
+    crud: C
+    area: "구매계획 등록 · 수정 팝업 · 계획 금액 아래 왼쪽"
+    event: input
+    front:
+      handler: "#agos-pl-heads (저장은 agentOsPlanSaveFinal — budget-os-po.js가 감쌈)"
+      file: "budget-os-po.js:renderAgentOsPlanPopFinal(감쌈) · bopInpRead"
+      logic: "[2026.12.16] 12/15 기록('MM 등 인력 세부 칸 추가 안 함')을 사용자 지시로 바꿈. 구매계획(PO) 1줄에 1개. 비워 두면 입력 안 함(null), 0 이상 정수. 수정 팝업은 저장된 값을 채워 보여 줌"
+      validation: "0 이상 정수가 아니면 저장 막고 토스트 '투입 인원은 0 이상의 정수(명)로 입력해 주세요.'"
+      state_writes: ["osv3VendorsV3[].pos[].heads"]
+    backend: null
+    result: 투입 인원 입력값
+
+  - id: inp-agent-os-plan-mm
+    label: "투입 MM"
+    type: input
+    crud: C
+    area: "구매계획 등록 · 수정 팝업 · 계획 금액 아래 오른쪽"
+    event: input
+    front:
+      handler: "#agos-pl-mm (저장은 agentOsPlanSaveFinal — budget-os-po.js가 감쌈)"
+      file: "budget-os-po.js:renderAgentOsPlanPopFinal(감쌈) · bopInpRead"
+      logic: "[2026.12.16] 구매계획(PO) 1줄에 1개. 소수 둘째 자리까지 저장. 금액은 따로 입력하고 MM으로 계산하지 않음. 비워 두면 입력 안 함, 0을 넣으면 0(mmSet 표시로 구분)"
+      validation: "0 이상 숫자가 아니면 저장 막고 토스트 '투입 MM은 0 이상의 숫자로 입력해 주세요. (예: 6.0)'"
+      state_writes: ["osv3VendorsV3[].pos[].mm", "osv3VendorsV3[].pos[].mmSet"]
+    backend: null
+    result: 투입 MM 입력값
 
   - id: btn-agent-os-plan-save
     label: 저장
@@ -1095,3 +1309,12 @@ requirements:
   - { id: RQ-OS-38, text: "[2026.11.24] 업무명은 구매계획마다 따로 저장되어, 한 계획의 업무명을 바꿔도 같은 업체의 다른 계획은 바뀌지 않아야 한다" }
   - { id: RQ-OS-39, text: "[2026.11.25] 실투입대상 외주비 구매계획 목록은 [건별 | 업체별 소계] 보기 전환으로 같은 업체 구매계획을 모아 업체마다 건수 · 계획 금액 · 실적(검수) · 집행예정(미검수) 소계를 보여 줄 수 있어야 하며, [건별]로 돌리면 1건씩 시작일순 목록으로 돌아가야 한다" }
   - { id: RQ-OS-40, text: "[2026.11.25] 실투입대상 외주비 목록의 실적(검수) 금액을 누르면 그 PO의 실적조회 팝업이 열려, 구매 금액 · 검수 완료 · 미검수와 함께 월별(계획 대비 검수 · 누적) 또는 건별(AS-IS 실투입외주비 실적조회 칸 그대로, 실적발생월별 소계)로 검수 이력을 보고 엑셀로 내려받을 수 있어야 한다" }
+  - { id: RQ-OS-41, text: "[2026.12.15] 실투입대상 외주비 구매계획(PO)마다 월별 계획을 도급 업무 비율로 세울 수 있어야 하며, 매달 실투입 금액은 계약 금액 × 그 달 도급 업무 비율이어야 한다" }
+  - { id: RQ-OS-42, text: "[2026.12.15] 월별 계획은 비율(%)로도 금액(원)으로도 입력할 수 있어야 하며, 한쪽을 입력하면 다른 쪽이 바로 계산되어 보여야 한다" }
+  - { id: RQ-OS-43, text: "[2026.12.15] 월별 계획의 기본값은 계약 기간 균등 안분이어야 하고, 전자견적 투입 계획이 있으면 그 계획대로 채울 수 있어야 하며, 회계 마감된 달(실투입 완료)은 고칠 수 없어야 한다" }
+  - { id: RQ-OS-44, text: "[2026.12.15] 월별 계획 합계는 계약 금액과 같아야 저장할 수 있어야 하며, 비율 반올림으로 생긴 끝 원 단위 차이는 마지막 달에 맞춰야 한다" }
+  - { id: RQ-OS-45, text: "[2026.12.15] 월별 계획(도급 업무 비율) 변경은 실행예산 변경으로 예산 조정안에 올라가 결재를 거쳐야 하며, 결재 전에는 목록에 '월별 계획 변경(결재전)'으로 표시되어야 한다" }
+  - { id: RQ-OS-46, text: "[2026.12.15] 도급 업무 비율은 협력사에 공개하지 않는다는 안내를 월별 계획 화면에 늘 보여 주어야 한다" }
+  - { id: RQ-OS-47, text: "[2026.12.16] 구매계획(PO) 1줄마다 투입 인원(명)과 투입 MM을 입력 · 수정할 수 있어야 하며, 목록에 [투입 MM · 인원] 칸으로 MM · MD · MH · 인원이 보여야 한다" }
+  - { id: RQ-OS-49, text: "[2026.12.16] 투입 MM · 인원은 기록용이며 실투입 금액은 지금과 같이 계약 금액 × 도급 업무 비율로 만들어야 한다" }
+  - { id: RQ-OS-48, text: "[2026.12.16] 투입 인원 · 투입 MM을 비워 두면 '입력 안 함(–)'으로, 0을 넣으면 0으로 구분해 보여 주어야 한다" }
