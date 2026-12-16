@@ -681,7 +681,7 @@ elements:
   # ── [2026.11.24] 구매계획 등록 · 수정 팝업 (업체 선택 포함) ──
   #   업체 행 아래 입력 행(agentOsPoOpenFinal · budget-os-po.js · budget-inline-edit.js)은 업체 행이 없어져 이 표에서 쓰지 않는다.
   - id: grid-agent-os-plan
-    label: "구매계획 목록 — 업체명(업체코드) · 분기 · 월 · 계획 기간 · 계획 금액 · PO번호 · 실적(검수) · 집행예정(미검수) · 상태 · 관리"
+    label: "구매계획 목록 — 업체명(업체코드) · 계획 기간(분기 · 월 포함) · 투입 MM · 인원 · 계획 금액 · PO번호 · 실적(검수) · 집행예정(미검수) · 상태 · 관리"
     type: grid
     crud: R
     area: "실투입대상 외주비 탭 본문"
@@ -694,6 +694,9 @@ elements:
         아래에 업무명. 분기 · 월은 한 달짜리면 '2026-10', 아니면 '2026 Q4'. 상태 = PO 발행 / 계약 대기 / 수기 입력(결재전).
         PO 발행 건은 구매시스템 값으로 '조회 전용'([2026.12.15] 단 월별 계획(도급 업무 비율)은 계획 금액 아래 버튼으로 고침 — 관리 칸 '조회 전용' 글은 '–'). [2026.12.15] 분기 하나 · 달 하나로 안 떨어지는 계약(예: 2026-09 ~ 2027-02)은 분기 · 월 칸에 'N개월'. 합계 줄 = 건수(PO 발행 건수) · 계획 · 실적 · 집행예정 합계.
         전체기간 예산 · 미계획 금액 칸과 업체 펼침은 없다.
+        [2026.12.16] 인건비 화면처럼 [투입 MM · 인원] 칸을 따로 둠(budget-os-po.js:bopInpColumn) — 위 'N.NMM'(굵게) · 아래 'N MD · N MH'(1MM = 21일 · 1일 = 8시간, 인건비와 같은 목업 환산) · '인원 N명'.
+        칸 수는 그대로: [분기 · 월]을 [계획 기간] 칸 첫 줄로 합치고(분기 · 월 / 시작일 ~ / 종료일) 그 자리에 [투입 MM · 인원]. 업체별 소계 줄 · 합계 줄에도 MM · MD · MH · 인원 합계(입력한 줄만 더함).
+        입력 안 한 값은 '–', 0을 넣으면 0. PO 발행 건 MM은 구매시스템 값. 투입 MM · 인원은 실투입 금액 계산에 쓰지 않음(실투입은 도급 업무 비율).
       validation: null
       state_writes: []
     backend: { note: "PO번호 · 실적 · 집행예정은 구매시스템 I/F(목업 osv3VendorsV3.pos)" }
@@ -1031,6 +1034,36 @@ elements:
     backend: null
     result: 입력값
 
+  - id: inp-agent-os-plan-heads
+    label: "투입 인원(명)"
+    type: input
+    crud: C
+    area: "구매계획 등록 · 수정 팝업 · 계획 금액 아래 왼쪽"
+    event: input
+    front:
+      handler: "#agos-pl-heads (저장은 agentOsPlanSaveFinal — budget-os-po.js가 감쌈)"
+      file: "budget-os-po.js:renderAgentOsPlanPopFinal(감쌈) · bopInpRead"
+      logic: "[2026.12.16] 12/15 기록('MM 등 인력 세부 칸 추가 안 함')을 사용자 지시로 바꿈. 구매계획(PO) 1줄에 1개. 비워 두면 입력 안 함(null), 0 이상 정수. 수정 팝업은 저장된 값을 채워 보여 줌"
+      validation: "0 이상 정수가 아니면 저장 막고 토스트 '투입 인원은 0 이상의 정수(명)로 입력해 주세요.'"
+      state_writes: ["osv3VendorsV3[].pos[].heads"]
+    backend: null
+    result: 투입 인원 입력값
+
+  - id: inp-agent-os-plan-mm
+    label: "투입 MM"
+    type: input
+    crud: C
+    area: "구매계획 등록 · 수정 팝업 · 계획 금액 아래 오른쪽"
+    event: input
+    front:
+      handler: "#agos-pl-mm (저장은 agentOsPlanSaveFinal — budget-os-po.js가 감쌈)"
+      file: "budget-os-po.js:renderAgentOsPlanPopFinal(감쌈) · bopInpRead"
+      logic: "[2026.12.16] 구매계획(PO) 1줄에 1개. 소수 둘째 자리까지 저장. 금액은 따로 입력하고 MM으로 계산하지 않음. 비워 두면 입력 안 함, 0을 넣으면 0(mmSet 표시로 구분)"
+      validation: "0 이상 숫자가 아니면 저장 막고 토스트 '투입 MM은 0 이상의 숫자로 입력해 주세요. (예: 6.0)'"
+      state_writes: ["osv3VendorsV3[].pos[].mm", "osv3VendorsV3[].pos[].mmSet"]
+    backend: null
+    result: 투입 MM 입력값
+
   - id: btn-agent-os-plan-save
     label: 저장
     type: button
@@ -1282,3 +1315,6 @@ requirements:
   - { id: RQ-OS-44, text: "[2026.12.15] 월별 계획 합계는 계약 금액과 같아야 저장할 수 있어야 하며, 비율 반올림으로 생긴 끝 원 단위 차이는 마지막 달에 맞춰야 한다" }
   - { id: RQ-OS-45, text: "[2026.12.15] 월별 계획(도급 업무 비율) 변경은 실행예산 변경으로 예산 조정안에 올라가 결재를 거쳐야 하며, 결재 전에는 목록에 '월별 계획 변경(결재전)'으로 표시되어야 한다" }
   - { id: RQ-OS-46, text: "[2026.12.15] 도급 업무 비율은 협력사에 공개하지 않는다는 안내를 월별 계획 화면에 늘 보여 주어야 한다" }
+  - { id: RQ-OS-47, text: "[2026.12.16] 구매계획(PO) 1줄마다 투입 인원(명)과 투입 MM을 입력 · 수정할 수 있어야 하며, 목록에 [투입 MM · 인원] 칸으로 MM · MD · MH · 인원이 보여야 한다" }
+  - { id: RQ-OS-49, text: "[2026.12.16] 투입 MM · 인원은 기록용이며 실투입 금액은 지금과 같이 계약 금액 × 도급 업무 비율로 만들어야 한다" }
+  - { id: RQ-OS-48, text: "[2026.12.16] 투입 인원 · 투입 MM을 비워 두면 '입력 안 함(–)'으로, 0을 넣으면 0으로 구분해 보여 주어야 한다" }
