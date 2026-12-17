@@ -137,11 +137,13 @@ function blaApply(html) {
     return tpl.innerHTML;
   } catch (e) { return html; }
 }
-(function () {
-  const before = window.renderAgentLaborDetailFinal;
-  if (typeof before !== 'function') return;
-  window.renderAgentLaborDetailFinal = function () { return blaApply(before.apply(this, arguments)); };
-})();
+// [2026.12.17] 원가조정 실투입인건비에서 [권한 설정] 버튼 뺌(사용자 결정) — 버튼을 끼우던 데코레이터를 끔.
+//   팝업 코드(blaOpen · blaSave …)는 다시 쓸 수 있게 남겨 둠. 되살리려면 아래 주석을 풀면 됨.
+// (function () {
+//   const before = window.renderAgentLaborDetailFinal;
+//   if (typeof before !== 'function') return;
+//   window.renderAgentLaborDetailFinal = function () { return blaApply(before.apply(this, arguments)); };
+// })();
 
 (function blaStyle() {
   if (typeof document === 'undefined' || document.getElementById('bla-style')) return;
