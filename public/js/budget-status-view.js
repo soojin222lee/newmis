@@ -728,3 +728,34 @@ if (typeof renderBudgetPage === 'function') {
   document.head.appendChild(st);
 })();
 
+/* ── [2026.12.17] 편성 전 프로젝트도 고른 메뉴 그대로 ───────────────────────────────────
+   원가조정 원본(budget-agent-console.js openBudgetProjectScreen 데코레이터)이 편성 전 프로젝트(AGENT_PJT_CP_FINAL — 차세대 여신심사 등)를
+   고르면 메뉴와 상관없이 costMode = 'adjust'로 바꿔 원가조정으로 보냈음 → 변경 이력 · 원가현황에서 눌러도 원가조정이 열림(사용자 지적).
+   원가현황은 이미 '아직 편성 전입니다 · [원가 조정에서 편성 →]' 안내가 있어(shell-v2.js) 강제 이동이 필요 없음.
+   → 원가조정 메뉴일 때만 그 처리를 타고, 원가현황 · 변경 이력은 고른 메뉴 그대로 엶(편성 전 데이터 준비 agentEnsureCreditFinal 은 그대로). */
+(function () {
+  if (typeof openBudgetProjectScreenBeforeAgentFinal !== 'function' || typeof window.openBudgetProjectScreen !== 'function') return;
+  const viaAgent = window.openBudgetProjectScreen;
+  const direct = openBudgetProjectScreenBeforeAgentFinal;
+  window.openBudgetProjectScreen = function (projectKey) {
+    const fresh = typeof AGENT_PJT_CP_FINAL !== 'undefined' && AGENT_PJT_CP_FINAL[projectKey];
+    if (fresh && typeof costMode !== 'undefined' && costMode !== 'adjust') {
+      if (typeof agentEnsureCreditFinal === 'function') agentEnsureCreditFinal();
+      return direct.apply(this, arguments);
+    }
+    return viaAgent.apply(this, arguments);
+  };
+  try { openBudgetProjectScreen = window.openBudgetProjectScreen; } catch (e) {}
+})();
+
+// [2026.12.17] 수행원가를 다시 그릴 때마다 지금 탭의 메뉴 · 프로젝트 · 버전 값을 기억(app-tabs.js tabCaptureState)
+//   — 탭을 오가도 각 탭이 자기 메뉴로 돌아오게(원가조정 탭을 보고 변경 이력 탭으로 와서 누르면 원가조정이 열리던 것)
+(function () {
+  if (typeof renderBudgetPage !== 'function') return;
+  const before = renderBudgetPage;
+  renderBudgetPage = function () {
+    const r = before.apply(this, arguments);
+    if (typeof window.tabCaptureState === 'function') { try { window.tabCaptureState(); } catch (e) {} }
+    return r;
+  };
+})();

@@ -165,13 +165,50 @@
     reopening = true;
     try { window.tabReopen(d); } finally { reopening = false; }
   }
+  // [2026.12.17 남주] 탭마다 '지금 어느 메뉴 · 어느 프로젝트인지' 값을 따로 기억 — 전에는 화면 모양(HTML)만 되돌리고
+  //   이 값은 마지막 탭 것을 그대로 써서, 원가조정 탭을 보고 변경 이력 탭으로 돌아와 프로젝트를 누르면 원가조정으로 열렸음.
+  //   다른 화면도 같은 문제가 있으면 window.TAB_STATE_KEYS 에 그 화면의 전역 변수 이름을 더하면 됨(let/const 도 됨).
+  window.TAB_STATE_KEYS = window.TAB_STATE_KEYS || [
+    'costMode', 'currentBudgetProj', 'budgetScreenView', 'budgetDetailStep', 'budgetSetupStage', 'budgetSetupEditAccount',
+    'selectedExecBudgetVersionFinal',
+  ];
+  function readGlobal(k) {
+    try { return (0, eval)('typeof ' + k + ' === "undefined" ? undefined : ' + k); } catch (e) { return undefined; }
+  }
+  function writeGlobal(k, v) {
+    try {
+      if ((0, eval)('typeof ' + k) === 'undefined') return;
+      window.__tabStateValue = v;
+      (0, eval)(k + ' = window.__tabStateValue');
+    } catch (e) {} finally { window.__tabStateValue = undefined; }
+  }
+  function captureState(t) {
+    if (!t) return;
+    var st = {};
+    window.TAB_STATE_KEYS.forEach(function (k) { var v = readGlobal(k); if (v !== undefined) st[k] = v; });
+    t.state = st;
+  }
+  // 화면을 다 그린 뒤 부름 — 지금 탭의 값을 기억(setScreen · 프로젝트 열기 끝, 수행원가는 renderBudgetPage 끝)
+  window.tabCaptureState = function () {
+    if (switching) return;
+    captureState(tabs.find(function (x) { return x.id === activeId; }));
+  };
+  function applyState(t) {
+    if (!t || !t.state) return;
+    Object.keys(t.state).forEach(function (k) { writeGlobal(k, t.state[k]); });
+  }
   // 탭 화면 보이기 — 스냅샷이 있으면 복원, 복원 탭(lazy)이면 다시 연다
   function showTab(t) {
+    if (!t.lazy) applyState(t);          // 화면을 바꾸기 전에 그 탭의 메뉴 · 프로젝트 값부터(주소 · 탭 이름도 이 값으로 정해짐)
     switching = true;
     if (typeof origSetScreen === 'function') origSetScreen(t.screenId);
     switching = false;
     if (t.lazy) reopenTab(t);
-    else restore(t);
+    else {
+      restore(t);
+      // 주소창도 그 탭 화면으로 — 전에는 앞 탭 주소가 남아, 다음 동작 때 그 주소대로 다른 메뉴로 넘어갔음
+      if (typeof updateHashForScreen === 'function') { try { updateHashForScreen(t.screenId); } catch (e) {} }
+    }
   }
 
   function saveActive() {
@@ -179,6 +216,9 @@
     if (!t) return;
     var el = document.getElementById(t.screenId);
     if (el) { t.snap = el.innerHTML; t.scroll = el.scrollTop || 0; }
+    // 값은 '화면을 다 그린 때' 것을 씀(아래 tabCaptureState). 떠나는 순간 값은 이미 다음 화면용으로 바뀌어 있을 수 있음
+    //   — 예: 원가현황 탭에서 [원가 조정] → costMode='adjust'로 바꾼 뒤 새 탭을 열어서, 떠나는 원가현황 탭에 'adjust'가 저장됐음
+    if (!t.state) captureState(t);
   }
   function restore(t) {
     var el = document.getElementById(t.screenId);
@@ -247,6 +287,7 @@
       t.snap = null;
     }
     if (typeof origSetScreen === 'function') origSetScreen(id);
+    if (t) captureState(t);
     render();
   };
 
@@ -363,6 +404,7 @@
             if (info) { t.projNo = info.no || null; t.projName = info.name; }
             else { t.projNo = null; t.projName = null; t.label = labelFor('s-budget'); }
             t.openDesc = desc;
+            captureState(t);
             render();
           }
         }
