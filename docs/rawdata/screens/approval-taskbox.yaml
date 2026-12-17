@@ -1,0 +1,359 @@
+# rawdata: 업무함 · 대결 설정 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# 근거(AS-IS): base-front /base/user/taskbox/TaskboxManagement (+ TodoList.vue),
+#              /base/user/approval/ApprovalDelegationManagement
+# 목업 데이터는 고정값. 오늘 = 2026-12-16(ATB_TODAY) 로 고정.
+
+screens:
+  - id: s-taskbox
+    name: 업무함 (내가 결재할 건 · 진행중 결재 · 완료된 결재)
+    menu_path: 왼쪽 레일 맨 위 [업무함 · 결재 대기 N] · 메뉴 보기 > My Work > 업무함
+    route: "#/taskbox"
+    entry: "showTaskbox() → renderTaskbox()"
+    purpose: 결재담당자가 결재할 건을 모아 보고, 줄을 눌러 그 업무 화면으로 가서 승인 · 반려한다. 대결 중이면 원래 결재자의 건도 함께 본다.
+  - id: s-delegation
+    name: 대결 설정 (결재 위임)
+    menu_path: 왼쪽 레일 사용자 칸 위 [대결 설정] · 업무함 [대결 설정]
+    route: "#/delegation"
+    entry: "showDelegation(from) → renderDelegation()"
+    purpose: 자리를 비우는 기간에 내 결재를 대신할 사람(대결자)을 지정한다. 같은 기간에는 1명만.
+source_files:
+  - public/js/approval-taskbox.js   # 두 화면 렌더 · 핸들러 · 상태 · 목업 데이터 · 전용 스타일(atb-/adl-)
+  - public/index.html               # 스크립트 태그 1줄만 추가(화면 칸 · 라우트 · 메뉴 · 레일 버튼은 이 파일이 스스로 등록)
+
+# ── 화면 상태 ──
+states:
+  - id: taskbox_todo
+    when: "atbTab == 'todo'"
+    shows: [대결 안내 띠(대결 중일 때), 탭 3개, 검색 조건, 결재할 건 표]
+  - id: taskbox_progress
+    when: "atbTab == 'progress'"
+    shows: [진행중 결재 표 + '다음 결재자' 칸]
+  - id: taskbox_done
+    when: "atbTab == 'done'"
+    shows: [완료된 결재 표 + '결재 상태'(승인 · 반려) 칸]
+  - id: taskbox_empty
+    when: "필터 결과 0건"
+    shows: ["결재할 건이 없습니다. / 진행 중인 결재가 없습니다. / 완료된 결재가 없습니다."]
+  - id: acting_delegate
+    when: "atbActingFor(atbViewer).length > 0 (오늘이 대결 기간 안)"
+    effect: "업무함 위 노란 띠 '대결 중: ○○ 팀장의 결재를 대신하고 있습니다', 목록에 그분 건 + '대결 | 이름' 표시"
+  - id: delegation_edit
+    when: "s-delegation 활성"
+    shows: [지금 보는 사람 · 내가 대신 결재하는 중, 내 대결자 표, 버튼 줄]
+  - id: delegation_overlap
+    when: "adlOverlaps() 결과 있음"
+    effect: 겹치는 줄 빨간 바탕, 저장 막힘
+  - id: delegation_deleted_row
+    when: "row.del == true"
+    effect: "줄 회색 + 취소선 + '삭제 예정', 저장할 때 지워짐"
+  - id: popup_member
+    when: "atbPop.kind == 'member'"
+    shows: ["기안자 찾기 / 대결자 지정 팝업"]
+  - id: popup_save
+    when: "atbPop.kind == 'save'"
+    shows: [대결 설정 저장 확인 팝업]
+
+# ── 요소 인벤토리 (버튼 · 입력 · 탭 · 표 칸) ──
+elements:
+  # 업무함 — 머리
+  - id: tb-viewer-switch
+    label: "목업 보기: 이봄 PM / 박정우 직책자"
+    type: button(segmented)
+    area: 업무함 머리 오른쪽
+    crud: N
+    event: onclick
+    front: { handler: "atbSetViewer(key)", file: approval-taskbox.js, logic: "보는 사람 바꾸고 다시 그림. 목업 확인용(실제는 로그인 사용자)" }
+    backend: null
+  - id: tb-btn-delegation
+    label: 대결 설정
+    type: button
+    area: 업무함 머리 오른쪽
+    crud: N
+    event: onclick
+    front: { handler: "showDelegation('taskbox')", file: approval-taskbox.js, logic: "대결 설정 화면으로 이동, 왼쪽 위 [← 업무함] 표시" }
+    backend: null
+  # 업무함 — 탭
+  - id: tb-tab-todo
+    label: "TO-DO (내 승인대기) N건"
+    type: tab
+    crud: N
+    event: onclick
+    front: { handler: "atbSwitchTab('todo')", file: approval-taskbox.js }
+    backend: { asis: "GET tasks/waitingApprovalList · tasks/myTaskCount" }
+  - id: tb-tab-progress
+    label: 진행중 결재 N건
+    type: tab
+    crud: N
+    event: onclick
+    front: { handler: "atbSwitchTab('progress')", file: approval-taskbox.js }
+    backend: { asis: "GET tasks/inProgressApprovalList" }
+  - id: tb-tab-done
+    label: 완료된 결재 N건
+    type: tab
+    crud: N
+    event: onclick
+    front: { handler: "atbSwitchTab('done')", file: approval-taskbox.js }
+    backend: null
+  # 업무함 — 검색 조건
+  - id: tb-q-svc
+    label: 서비스 구분 (전체 · 수행원가 · 프로젝트)
+    type: select
+    crud: R
+    event: onchange
+    front: { handler: "atbSetQ('svc', value)", file: approval-taskbox.js }
+    backend: null
+  - id: tb-q-kind
+    label: 업무 분류 (전체 · 실행예산 변경 · 외주비 월별 계획 변경 · 상품재료비 월별 검수 예정 금액 변경 · W/G 비용승인 · 프로젝트 종료일 변경)
+    type: select
+    crud: R
+    event: onchange
+    front: { handler: "atbSetQ('kind', value)", file: approval-taskbox.js }
+    backend: null
+  - id: tb-q-proj
+    label: 사업/PJT/상품명 (이름 또는 번호)
+    type: input(text)
+    crud: R
+    event: oninput / Enter
+    front: { handler: "atbSetQ('proj', value) · Enter → atbSearch()", file: approval-taskbox.js }
+    backend: null
+  - id: tb-q-drafter
+    label: 기안자 (이름)
+    type: input(text)
+    crud: R
+    event: oninput / Enter
+    front: { handler: "atbSetQ('drafter', value) · Enter → atbSearch()", file: approval-taskbox.js }
+    backend: null
+  - id: tb-btn-drafter-find
+    label: 찾기 (기안자 찾기 팝업 열기)
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "atbOpenMember('drafter')", file: approval-taskbox.js }
+    backend: null
+  - id: tb-q-req-from
+    label: 요청일 시작
+    type: input(date)
+    crud: R
+    event: onchange
+    front: { handler: "atbSetQ('from', value)", file: approval-taskbox.js, validation: "max = 끝 날짜 → 달력에서 끝 날짜 뒤를 못 고름" }
+    backend: null
+  - id: tb-q-req-to
+    label: 요청일 끝
+    type: input(date)
+    crud: R
+    event: onchange
+    front: { handler: "atbSetQ('to', value)", file: approval-taskbox.js, validation: "min = 시작 날짜" }
+    backend: null
+  - id: tb-btn-reset
+    label: 초기화
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "atbResetQ()", file: approval-taskbox.js, logic: "조건 · 걸린 조건 모두 비움" }
+    backend: null
+  - id: tb-btn-search
+    label: 조회
+    type: button
+    crud: R
+    event: onclick
+    front: { handler: "atbSearch()", file: approval-taskbox.js, logic: "입력 조건을 걸고 다시 그림(atbFilter)" }
+    backend: null
+  # 업무함 — 표
+  - id: tb-grid
+    label: 결재 목록 표
+    type: grid
+    crud: R
+    columns: [순번, 서비스 구분, 업무 분류, 사업/PJT/상품명(+번호), 기안자(부서), 요청일, 결재 대상자("대결 | 이름" 꼬리표), "다음 결재자(진행중 탭)", "결재 상태(완료 탭: 승인 · 반려)"]
+    front: { handler: "atbTableHtml()", file: approval-taskbox.js }
+    backend: null
+  - id: tb-grid-row
+    label: 결재 건 줄 (누르면 업무 화면으로 이동)
+    type: grid-row(click)
+    crud: N
+    event: onclick
+    front: { handler: "atbOpenTask(id)", file: approval-taskbox.js, logic: "원가조정 건 → atbSeedSubmitted() 후 직책자 페르소나로 openCostAdjust('budgetMock') / W/G 비용승인 → showProjectOpen() / 종료일 변경 → showProjectStatus()" }
+    backend: null
+  # 레일 · 메뉴
+  - id: rail-btn-taskbox
+    label: "왼쪽 레일 맨 위(로고 아래) [업무함 · 결재 대기 N]"
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "showTaskbox()", file: "approval-taskbox.js:atbRailBoxHtml (v2BrandHtml 데코레이터)", logic: "건수 = atbTasksFor(atbViewer,'todo').length(대결 중인 건 포함). 펼친 레일: 아이콘 + 업무함 · 결재 대기 + 건수(0건 회색, 있으면 빨강). 접은 레일: 다른 레일 아이콘과 같은 크기 아이콘 + 오른쪽 위 빨간 숫자(0건이면 숫자 없음). 목업 보기 전환 시 atbRefreshRail()로 다시 그림" }
+    backend: { note: "AS-IS tasks/myTaskCount 로 건수를 받음" }
+  - id: menu-taskbox
+    label: "메뉴 보기 > My Work > 업무함"
+    type: menu-item
+    crud: N
+    event: onclick
+    front: { handler: "menuNav('showTaskbox') → showTaskbox()", file: "menu-panel.js(항목은 approval-taskbox.js:atbMount 가 추가)" }
+    backend: null
+  - id: rail-btn-delegation
+    label: "왼쪽 레일 사용자 칸 위 [대결 설정]"
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "showDelegation()", file: "approval-taskbox.js:atbMount (v2MeHtml 데코레이터)" }
+    backend: null
+  # 대결 설정
+  - id: dl-btn-back
+    label: ← 업무함
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "showTaskbox()", file: approval-taskbox.js, logic: "업무함에서 들어온 경우에만 보임" }
+    backend: null
+  - id: dl-btn-add
+    label: 대결 추가
+    type: button
+    crud: C
+    event: onclick
+    front: { handler: "adlAdd()", file: approval-taskbox.js, logic: "빈 줄 추가(시작일 = 오늘), 저장해야 반영" }
+    backend: null
+  - id: dl-btn-delete
+    label: 대결 삭제
+    type: button
+    crud: D
+    event: onclick
+    front: { handler: "adlDelete()", file: approval-taskbox.js, logic: "고른 줄이 없으면 토스트. 저장 안 한 새 줄은 바로 빼고, 저장된 줄은 '삭제 예정'(저장 때 지움)" }
+    backend: null
+  - id: dl-btn-cancel
+    label: 취소
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "adlCancel()", file: approval-taskbox.js, logic: "저장 안 한 변경을 버리고 다시 읽음" }
+    backend: null
+  - id: dl-btn-save
+    label: 저장
+    type: button
+    crud: U
+    event: onclick
+    front:
+      handler: "adlSave()"
+      file: approval-taskbox.js
+      validation:
+        - "대결자를 안 고른 줄 → '대결자를 고르지 않은 줄이 있습니다.'"
+        - "시작일 · 종료일 빈칸 → '대결 시작일과 종료일을 모두 넣어 주세요.'"
+        - "시작일 > 종료일 → '시작일이 종료일보다 늦을 수 없습니다.'(달력 min/max로도 막음)"
+        - "기간 겹침 → '같은 기간에 대결자는 1명만 지정할 수 있습니다.' + 빨간 줄"
+      logic: "검사 통과 시 저장 확인 팝업 열기"
+    backend: { asis: "approvalMandates 저장(AS-IS ApprovalDelegationManagement)" }
+  - id: dl-row-check
+    label: 줄 선택 체크박스
+    type: checkbox
+    crud: N
+    event: onchange
+    front: { handler: "adlCheck(id, checked)", file: approval-taskbox.js }
+    backend: null
+  - id: dl-row-find
+    label: 찾기 (대결자 지정 팝업 열기)
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "atbOpenMember('mandate', rowId)", file: approval-taskbox.js }
+    backend: null
+  - id: dl-row-from
+    label: 대결 시작일
+    type: input(date)
+    crud: U
+    event: onchange
+    front: { handler: "adlSet(id, 'from', value)", file: approval-taskbox.js, validation: "max = 종료일" }
+    backend: null
+  - id: dl-row-to
+    label: 대결 종료일
+    type: input(date)
+    crud: U
+    event: onchange
+    front: { handler: "adlSet(id, 'to', value)", file: approval-taskbox.js, validation: "min = 시작일" }
+    backend: null
+  - id: dl-grid
+    label: 내 대결자 표
+    type: grid
+    crud: R
+    columns: [선택, 대결자(이름 · 직책 · 부서), 대결 시작일, 대결 종료일, "상태(예정 · 대결 중 · 지남 · 삭제 예정)"]
+    front: { handler: "renderDelegation()", file: approval-taskbox.js }
+    backend: null
+  # 팝업
+  - id: pop-member-search
+    label: "기안자 찾기 / 대결자 지정 팝업 · 이름 · 사번 · 부서 검색"
+    type: input(text)
+    crud: R
+    event: oninput
+    front: { handler: "atbMemberQ(value)", file: approval-taskbox.js, logic: "대결자 지정에서는 나 자신을 목록에서 뺌" }
+    backend: null
+  - id: pop-member-row
+    label: 구성원 줄 (누르면 고름)
+    type: grid-row(click)
+    crud: N
+    event: onclick
+    front: { handler: "atbPickMember(id)", file: approval-taskbox.js, logic: "기안자 → 검색 조건 칸에 이름 / 대결자 → 그 줄 대결자" }
+    backend: null
+  - id: pop-close
+    label: "✕ / 바깥 누르기 (팝업 닫기)"
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "atbClosePop()", file: approval-taskbox.js }
+    backend: null
+  - id: pop-save-cancel
+    label: 취소 (저장 확인 팝업)
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "atbClosePop()", file: approval-taskbox.js }
+    backend: null
+  - id: pop-save-confirm
+    label: 저장 (저장 확인 팝업)
+    type: button
+    crud: U
+    event: onclick
+    front: { handler: "adlSaveConfirm()", file: approval-taskbox.js, logic: "내 대결 목록을 바꿔 저장, 삭제 예정 줄 제거, 토스트 '대결 설정을 저장했습니다.'" }
+    backend: null
+
+apis:
+  - note: "목업 스텁 — 서버 호출 없음. 아래는 AS-IS 백엔드(base-biz-approval) 참고"
+  - { path: "tasks/waitingApprovalList", method: GET, purpose: "내 승인대기 목록" }
+  - { path: "tasks/inProgressApprovalList", method: GET, purpose: "진행중 결재 목록" }
+  - { path: "tasks/myTaskCount", method: GET, purpose: "탭 건수(대결 건 합산)" }
+  - { path: "approvalMandates/search/findAllByMandateApproverAndNowBetweenStartDateAndEndDate", method: GET, purpose: "지금 내가 대결자인 원래 결재자 찾기" }
+
+data:
+  state_vars:
+    - { name: atbViewer, shape: "'m1' | 'm2'", file: approval-taskbox.js, purpose: 보는 사람(목업 전환) }
+    - { name: atbTab, shape: "'todo' | 'progress' | 'done'", file: approval-taskbox.js, purpose: 업무함 탭 }
+    - { name: atbQ / atbQApplied, shape: "{svc, kind, proj, drafter, from, to}", file: approval-taskbox.js, purpose: 입력 중 조건 / [조회]로 걸린 조건 }
+    - { name: adlRows, shape: "[{id, owner, mandate, from, to, del, chk}]", file: approval-taskbox.js, purpose: 대결 설정 편집 중인 줄 }
+    - { name: atbPop, shape: "{kind:'member'|'save', target, row, q}", file: approval-taskbox.js, purpose: 열린 팝업 }
+  datasets:
+    - { name: ATB_TASKS, file: approval-taskbox.js, note: "결재 건 12개 — owner(결재 대상자) · box(todo/progress/done) · go(이동 화면)" }
+    - { name: ATB_DELEGATIONS, file: approval-taskbox.js, note: "대결 지정 — 김여름 → 박정우(12/15~12/19, 오늘 대결 중) 등" }
+    - { name: ATB_MEMBERS, file: approval-taskbox.js, note: "구성원 10명(이름 · 사번 · 직책 · 부서)" }
+
+flows:
+  - name: 직책자가 업무함에서 결재
+    steps:
+      - "왼쪽 레일 맨 위 [업무함 · 결재 대기 N] (또는 메뉴 보기 > My Work > 업무함)"
+      - "TO-DO 탭에서 '실행예산 변경 · 예산관리시스템 목업용' 줄 누름"
+      - "원가조정 직책자 화면 '결재할 일'에 기안 D001 · D002 → [기안 전체 승인] / [기안 전체 반려]"
+  - name: 대결자가 남의 결재를 대신
+    steps:
+      - "박정우는 오늘(12/16) 김여름 팀장의 대결자"
+      - "업무함 위 노란 띠 + 목록에 김여름 건 '대결 | 김여름'"
+  - name: 대결 지정
+    steps:
+      - "레일 [대결 설정] 또는 업무함 [대결 설정]"
+      - "[대결 추가] → [찾기]로 대결자 고름 → 시작일 · 종료일"
+      - "[저장] → 검사(빈칸 · 기간 겹침) → 확인 팝업 [저장]"
+
+requirements:
+  - { id: FR-ATB-01, text: 결재담당자는 업무함에서 내가 결재할 건 · 진행 중인 결재 · 완료된 결재를 탭으로 나눠 조회할 수 있어야 한다 }
+  - { id: FR-ATB-02, text: 각 탭에는 건수가 표시되어야 하며, 대결 중인 건도 건수에 포함되어야 한다 }
+  - { id: FR-ATB-03, text: 사용자는 서비스 구분 · 업무 분류 · 사업/PJT/상품명 · 기안자 · 요청일로 결재 건을 검색할 수 있어야 한다 }
+  - { id: FR-ATB-04, text: 사용자는 결재 건을 누르면 그 업무 화면으로 이동해 승인 · 반려할 수 있어야 한다 }
+  - { id: FR-ATB-05, text: 대결자로 지정된 기간에는 원래 결재자의 건이 함께 보이고 '대결 | 이름'으로 구분되어야 한다 }
+  - { id: FR-ATB-06, text: 사용자는 대결 설정에서 대결자와 대결 기간을 추가 · 수정 · 삭제할 수 있어야 한다 }
+  - { id: FR-ATB-07, text: 같은 기간에는 대결자를 1명만 지정할 수 있어야 하며, 시작일이 종료일보다 늦을 수 없어야 한다 }
+  - { id: FR-ATB-08, text: 대결 설정은 저장 전에 확인을 받아야 하며, 삭제 예정인 줄이 있으면 함께 알려야 한다 }
+  - { id: FR-ATB-09, text: 사용자는 왼쪽 레일 맨 위 [업무함 · 결재 대기 N]에서 결재할 건수를 늘 보고, 레일 · 메뉴(My Work > 업무함) · 레일 [대결 설정]으로 두 화면에 바로 들어갈 수 있어야 한다 }

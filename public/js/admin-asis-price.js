@@ -172,8 +172,10 @@ function aprXlsx(done) {
 function aprXlsDown(year, rows) {
   aprXlsx(function (ok) {
     if (!ok) { admToast('엑셀 기능을 불러오지 못했습니다(인터넷 연결 확인).'); return; }
-    var aoa = [APR_XCOLS.map(function (c) { return c[1]; }).concat(['인건비(참고 · 자동)'])].concat(rows.map(function (r) { return [r.grade, r.direct, r.indirect, r.ib, r.pay || 0, aprReflect(r)]; }));
-    var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 18 }];
+    // [2026.12.17] 양식에는 올릴 칸만(구분 · 직접비 · 간접비 · IB) — 예전엔 읽지 않는 급여단가 · 인건비 칸도 있어 고쳐도 반영되는 줄 알 수 있었음
+    var aoa = [APR_XCOLS.filter(function (c) { return c[0] !== 'pay'; }).map(function (c) { return c[1]; })].concat(rows.map(function (r) { return [r.grade, r.direct, r.indirect, r.ib]; }));
+    var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+    Object.keys(ws).forEach(function (a) { var c = ws[a]; if (a[0] !== '!' && c && c.t === 'n') c.z = '#,##0'; });   // 금액은 천 단위 쉼표
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '표준노무비');
     XLSX.writeFile(wb, '표준노무비_' + year + '.xlsx');
     admToast(year + '년 단가표를 엑셀로 내려받았습니다. 이 파일을 고쳐 다시 올릴 수 있습니다.');
@@ -193,17 +195,17 @@ function aprXlsRead(file, done) {
         var at = {}; APR_XCOLS.forEach(function (c) { var n = c[1].replace(/\s/g, ''); at[c[0]] = head.findIndex(function (h) { return h === n || h.indexOf(n.replace(/\(.*\)/, '')) === 0; }); });
         ['grade', 'direct', 'indirect', 'ib'].forEach(function (k) { if (at[k] < 0) errs.push('첫 줄에 「' + APR_XCOLS.find(function (c) { return c[0] === k; })[1] + '」 칸이 없습니다.'); });
         if (!errs.length) aoa.slice(1).forEach(function (line, n) {
-          var g = String(line[at.grade] == null ? '' : line[at.grade]).trim().toUpperCase();
+          var g = String(line[at.grade] == null ? '' : line[at.grade]).replace(/[\s\u00a0\u3000]/g, '').toUpperCase();   // 'p 8' → 'P8'
           if (!g && line.every(function (v) { return v == null || String(v).trim() === ''; })) return;
           var num = function (k, req) {
             if (at[k] < 0) return req ? null : 0;
             var v = line[at[k]]; if (v == null || String(v).trim() === '') return req ? null : 0;
-            var x = typeof v === 'number' ? v : aprNum(v); return x == null || isNaN(x) ? NaN : Math.round(x);
+            return aprXNum(v);
           };
           var r = { grade: g, direct: num('direct', 1), indirect: num('indirect', 1), ib: num('ib', 1), _line: n + 2 };
           var bad = [];
           if (!g) bad.push('구분이 비었습니다');
-          ['direct', 'indirect', 'ib'].forEach(function (k) { var lb = APR_XCOLS.find(function (c) { return c[0] === k; })[1]; if (r[k] == null) bad.push(lb + ' 값이 비었습니다'); else if (isNaN(r[k]) || r[k] < 0) bad.push(lb + ' 값이 숫자가 아닙니다'); });
+          ['direct', 'indirect', 'ib'].forEach(function (k) { var lb = APR_XCOLS.find(function (c) { return c[0] === k; })[1]; if (r[k] == null) bad.push(lb + ' 값이 비었습니다'); else if (isNaN(r[k])) bad.push(lb + ' 값이 숫자가 아닙니다(0 이상 정수만 — 소수점 · 마이너스 · 글자 안 됨)'); });
           if (g && rows.some(function (x) { return x.grade === g; })) bad.push('같은 구분이 또 있습니다(위 줄만 씀)');
           r.bad = bad; rows.push(r);
         });
@@ -213,6 +215,14 @@ function aprXlsRead(file, done) {
     };
     fr.readAsArrayBuffer(file);
   });
+}
+// [2026.12.17] 엑셀 금액 읽기 — 지워도 되는 것(공백 · 안 보이는 공백 · 쉼표 · 끝의 '원')만 지우고, 나머지는 추측하지 않음.
+//   예전엔 숫자 아닌 글자를 전부 지워서(aprNum) '7.5' → 75, '-300000' → 300000, '1.2E+07' → 1207 처럼 틀린 값을 받았음
+//   0 이상 정수만. 아니면 NaN → 그 줄은 '숫자가 아닙니다'로 빠짐
+function aprXNum(v) {
+  if (typeof v === 'number') return isFinite(v) && v >= 0 && Math.round(v) === v ? v : NaN;
+  var t = String(v).replace(/[\s\u00a0\u3000,]/g, '').replace(/원$/, '');
+  return /^\d+$/.test(t) ? Number(t) : NaN;
 }
 // 기준 단가표와 맞춰 나눔 — use: 반영할 줄 / skip: 뺀 줄(r.bad 에 까닭) / miss: 파일에 없는 기준 구분(값 그대로)
 // 기준에 없는 구분은 뺌(구분 추가 안 됨)
@@ -250,9 +260,17 @@ function aprUpRender() {
     var o = cur.find(function (x) { return x.grade === r.grade; });
     return ['direct', 'indirect', 'ib'].some(function (k) { return o[k] !== r[k]; }) ? '<span class="adm-pill amber">바뀜</span>' : '<span class="adm-muted">같음</span>';
   };
+  // [2026.12.17] 금액 칸은 바뀌면 '지금 → 새 값'으로, 30% 넘게 바뀌면 주황(0 하나 더 붙은 실수 등이 눈에 띄게)
+  var cell = function (r, k) {
+    var v = r[k]; if (v == null || isNaN(v)) return '<td class="num"><span class="apr-x">?</span></td>';
+    var o = !(r.bad && r.bad.length) && cur.find(function (x) { return x.grade === r.grade; });
+    if (!o || o[k] === v) return '<td class="num">' + aprFmt(v) + '</td>';
+    var big = o[k] ? Math.abs(v - o[k]) / o[k] > 0.3 : v > 0;
+    return '<td class="num' + (big ? ' apr-big' : '') + '"><span class="apr-was">' + aprFmt(o[k]) + ' →</span> <b>' + aprFmt(v) + '</b>' + (big ? '<span class="apr-big-t">' + (o[k] ? (v > o[k] ? '+' : '') + Math.round((v - o[k]) / o[k] * 100) + '%' : '새 값') + '</span>' : '') + '</td>';
+  };
   var body = U.rows.map(function (r) {
-    return '<tr' + (r.bad && r.bad.length ? ' class="apr-skip"' : '') + '><td><span class="adm-tag">' + aprE(r.grade || '-') + '</span></td><td class="num">' + (isNaN(r.direct) || r.direct == null ? '<span class="apr-x">?</span>' : aprFmt(r.direct)) + '</td><td class="num">' + (isNaN(r.indirect) || r.indirect == null ? '<span class="apr-x">?</span>' : aprFmt(r.indirect)) + '</td>'
-      + '<td class="num">' + (isNaN(r.ib) ? '<span class="apr-x">?</span>' : aprFmt(r.ib)) + '</td><td class="num"><b>' + (isNaN(r.direct) || isNaN(r.indirect) ? '-' : aprFmt(aprReflect(r))) + '</b></td><td>' + stat(r) + '</td></tr>';
+    return '<tr' + (r.bad && r.bad.length ? ' class="apr-skip"' : '') + '><td><span class="adm-tag">' + aprE(r.grade || '-') + '</span></td>' + cell(r, 'direct') + cell(r, 'indirect')
+      + cell(r, 'ib') + '<td class="num"><b>' + (isNaN(r.direct) || isNaN(r.indirect) ? '-' : aprFmt(aprReflect(r))) + '</b></td><td>' + stat(r) + '</td></tr>';
   }).join('');
   admModal('<div class="adm-modal wide apr-modal"><div class="adm-modal-head"><b>엑셀 올리기 미리 보기 — ' + y + '년</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="apr-up-top"><span class="adm-muted">' + aprE(U.name) + ' · ' + U.rows.length + '줄</span>'
@@ -507,6 +525,7 @@ function aprHtml() {
     + '.apr-rate{display:flex;align-items:center;gap:6px}.apr-rate input{width:80px}'
     // [2026.12.02] 엑셀 올리기
     + '.apr-file{position:relative;overflow:hidden;cursor:pointer}.apr-file input{position:absolute;inset:0;opacity:0;cursor:pointer}'
+    + '.apr-was{color:#64748b;font-size:12.5px}.apr-big{background:#fff7ed}.apr-big-t{display:block;font-size:12px;font-weight:800;color:#c2410c}'
     + '.apr-x{color:#dc2626;font-weight:800}.apr-gone{color:#b45309;font-size:12.5px;background:#fffbeb}'
     + '.apr-up-top{padding:14px 20px 4px;display:flex;flex-direction:column;gap:8px;font-size:13.5px}.apr-up-err{border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:8px;padding:8px 12px;font-size:13px}.apr-up-err ul{margin:4px 0 0;padding-left:18px}'
     + '.apr-up-warn{border:1px solid #fde68a;background:#fffbeb;color:#92400e;border-radius:8px;padding:8px 12px;font-size:13px}.apr-up-warn ul{margin:4px 0 0;padding-left:18px}.apr-skip td{color:#94a3b8;background:#f8fafc}'
