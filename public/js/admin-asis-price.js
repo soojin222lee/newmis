@@ -36,7 +36,10 @@
 //   연도를 바꾸면 적용기간 기본값(3/1 ~ 다음 해 2월 말, 바로 앞 연도 끝 다음 날)과 전년(바로 앞에 등록된 연도) 단가를 다시 잡음
 var APR_KEY = 'apr-v1';
 var APR_ME = '13016';                       // 목업 로그인 사용자(IP 탭 AIP_ME 와 같은 사람) — 확정단가로 저장한 사람
-var APR_GRADES = ['P10', 'P9', 'P8', 'P7', 'P6', 'P5', 'P4', 'P3', 'P2', 'P1', 'P0'];
+// [2026.12.17] AP 등급(AP9 ~ AP0) 추가 — 현업이 준 단가표가 P레벨표 + AP등급표 두 장이라 한 단가표로 합침(직급명 칸은 두지 않음)
+var APR_GRADES = ['P10', 'P9', 'P8', 'P7', 'P6', 'P5', 'P4', 'P3', 'P2', 'P1', 'P0', 'AP9', 'AP8', 'AP7', 'AP6', 'AP5', 'AP4', 'AP3', 'AP2', 'AP1', 'AP0'];
+// AP 등급 목업 인건비(2026년, 지어낸 값 — 실제 단가는 넣지 않음). 직접비 83% · 간접비 17%
+var APR_AP_UNIT = { AP9: 30000000, AP8: 21000000, AP7: 19000000, AP6: 16000000, AP5: 11500000, AP4: 9200000, AP3: 7400000, AP2: 5900000, AP1: 3500000, AP0: 3800000 };
 var APR_RATE = 7;                           // 인상률 기본값(현업 확인: 7%)
 var APR = { years: [] };                    // [{ year, from, to, confirmed, cdate, cby, rows: [{ grade, direct, indirect, ib, pay }] }]
 var APR_SEL = null;                         // 고른 연도
@@ -55,19 +58,24 @@ function aprToday() { var d = new Date(); return aprDay(d.getFullYear() + '-' + 
 function aprCby(emp) { var n = (typeof aasMemberName === 'function') ? aasMemberName(emp) : ''; return n ? aprE(n) + '(' + aprE(emp) + ')' : aprE(emp); }
 function aprName(emp) { var n = (typeof aasMemberName === 'function') ? aasMemberName(emp) : ''; return aprE(emp || '-') + (n ? ' ' + aprE(n) : ''); }
 
+// 목업 줄 만들기 — P 는 수진 목업 월 표준단가를 2026년 인건비로 보고 직접비 70% · 간접비 30%, AP 는 APR_AP_UNIT 을 83% · 17%. 지난해는 7%씩 거꾸로
+function aprMkRow(g, y, base) {
+  var f = Math.pow(1 + APR_RATE / 100, 2026 - y), ap = g.indexOf('AP') === 0;
+  var u = Math.round(((ap ? APR_AP_UNIT[g] : base[g]) || 4000000) / f / 1000) * 1000, dir = Math.round(u * (ap ? 0.83 : 0.7) / 1000) * 1000;
+  return { grade: g, direct: dir, indirect: u - dir, ib: ap ? 0 : Math.round(dir * 0.05 / 1000) * 1000, pay: Math.round(u * 0.6 / 1000) * 1000 };
+}
 (function aprLoad() {
   var s = null; try { s = JSON.parse(localStorage.getItem(APR_KEY) || 'null'); } catch (e) {}
-  if (s && s.years && s.years.length) { APR = s; return; }
+  if (s && s.years && s.years.length) {
+    APR = s;
+    // [2026.12.17] 예전에 저장된 단가표에 AP 등급 줄이 없으면 목업 값으로 채움
+    APR.years.forEach(function (t) { APR_GRADES.forEach(function (g) { if (!t.rows.some(function (r) { return r.grade === g; })) t.rows.push(aprMkRow(g, t.year, {})); }); });
+    return;
+  }
   // 처음: 수진 목업의 월 표준단가(ADM_DEFAULTS.price.unit)를 2026년 인건비로 보고 직접비 70% · 간접비 30%로 나눔. 지난해는 7%씩 거꾸로
   var base = {};
   ((typeof ADM_DEFAULTS !== 'undefined' && ADM_DEFAULTS.price) || []).forEach(function (r) { base[r.grade] = Number(r.unit) || 0; });
-  var mk = function (y) {
-    var f = Math.pow(1 + APR_RATE / 100, 2026 - y);
-    return APR_GRADES.map(function (g) {
-      var u = Math.round((base[g] || 4000000) / f / 1000) * 1000, dir = Math.round(u * 0.7 / 1000) * 1000;
-      return { grade: g, direct: dir, indirect: u - dir, ib: Math.round(dir * 0.05 / 1000) * 1000, pay: Math.round(u * 0.6 / 1000) * 1000 };
-    });
-  };
+  var mk = function (y) { return APR_GRADES.map(function (g) { return aprMkRow(g, y, base); }); };
   APR.years = [
     { year: 2024, from: '2024-03-01', to: aprFebEnd(2025), confirmed: true, cdate: '2024-02-20', cby: '13016', rows: mk(2024) },
     { year: 2025, from: '2025-03-01', to: aprFebEnd(2026), confirmed: true, cdate: '2025-02-18', cby: '13016', rows: mk(2025) },
@@ -162,7 +170,23 @@ function aprEdSaveDo() {
 // 칸: 구분 · 직접비 · 간접비 · IB(인센티브) — 넷 다 있어야 함(급여단가 · 인건비는 있어도 읽지 않음). 첫 줄 = 칸 이름
 // [2026.12.03] 현업: 막지 말고 맞는 줄만 반영 — 칸이 없거나 파일을 못 읽을 때만 막고, 줄 단위로 안 맞으면 그 줄만 뺌(aprXlsSort)
 var APR_XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
-var APR_XCOLS = [['grade', '구분'], ['direct', '직접비'], ['indirect', '간접비'], ['ib', 'IB(인센티브)'], ['pay', '급여단가']];
+// [2026.12.17] 양식 칸 = 등급 · 인건비(월단가) · 직접비 · 간접비 · IB(인센티브). 앞 4개는 꼭 있어야 하고 IB 는 없어도 됨(없거나 비면 지금 값 그대로)
+//   현업이 준 표의 칸 이름도 그대로 읽음 — 직접비 = 간접비제외 = 사내인건비, 간접비 = 사내간접원가, 등급 = P레벨 · 구분
+//   (AP 표처럼 '구분'(직급명)과 '등급'이 둘 다 있으면 등급을 씀). 칸 이름 줄은 맨 위 5줄 안에서 찾음(위에 '26년' 같은 묶음 줄이 있어도 됨)
+var APR_XCOLS = [
+  ['grade', '등급', ['등급', 'P레벨', '레벨', '구분'], true],
+  ['reflect', '인건비(월단가)', ['인건비(월단가)', '인건비', '월단가'], true],
+  ['direct', '직접비', ['직접비', '간접비제외', '사내인건비'], true],
+  ['indirect', '간접비', ['간접비', '사내간접원가', '간접원가'], true],
+  ['ib', 'IB(인센티브)', ['IB(인센티브)', 'IB', '인센티브'], false],
+];
+function aprXHead(h) { return String(h == null ? '' : h).replace(/[\s\u00a0\u3000]/g, '').toUpperCase(); }
+// 칸 이름 줄에서 칸 위치 찾기 — 이름이 정확히 같은 것만(별칭 순서대로). 못 찾으면 -1
+function aprXFind(head) {
+  var at = {};
+  APR_XCOLS.forEach(function (c) { at[c[0]] = -1; c[2].some(function (n) { var i = head.indexOf(aprXHead(n)); if (i >= 0) at[c[0]] = i; return i >= 0; }); });
+  return at;
+}
 function aprXlsx(done) {
   if (window.XLSX) return done(true);
   var s = document.createElement('script'); s.src = APR_XLSX_URL;
@@ -172,9 +196,8 @@ function aprXlsx(done) {
 function aprXlsDown(year, rows) {
   aprXlsx(function (ok) {
     if (!ok) { admToast('엑셀 기능을 불러오지 못했습니다(인터넷 연결 확인).'); return; }
-    // [2026.12.17] 양식에는 올릴 칸만(구분 · 직접비 · 간접비 · IB) — 예전엔 읽지 않는 급여단가 · 인건비 칸도 있어 고쳐도 반영되는 줄 알 수 있었음
-    var aoa = [APR_XCOLS.filter(function (c) { return c[0] !== 'pay'; }).map(function (c) { return c[1]; })].concat(rows.map(function (r) { return [r.grade, r.direct, r.indirect, r.ib]; }));
-    var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+    var aoa = [APR_XCOLS.map(function (c) { return c[1]; })].concat(rows.map(function (r) { return [r.grade, aprReflect(r), r.direct, r.indirect, r.ib || 0]; }));
+    var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 8 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
     Object.keys(ws).forEach(function (a) { var c = ws[a]; if (a[0] !== '!' && c && c.t === 'n') c.z = '#,##0'; });   // 금액은 천 단위 쉼표
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '표준노무비');
     XLSX.writeFile(wb, '표준노무비_' + year + '.xlsx');
@@ -191,22 +214,36 @@ function aprXlsRead(file, done) {
       try {
         var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
         var aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, blankrows: false, raw: true });
-        var head = (aoa[0] || []).map(function (h) { return String(h == null ? '' : h).replace(/\s/g, ''); });
-        var at = {}; APR_XCOLS.forEach(function (c) { var n = c[1].replace(/\s/g, ''); at[c[0]] = head.findIndex(function (h) { return h === n || h.indexOf(n.replace(/\(.*\)/, '')) === 0; }); });
-        ['grade', 'direct', 'indirect', 'ib'].forEach(function (k) { if (at[k] < 0) errs.push('첫 줄에 「' + APR_XCOLS.find(function (c) { return c[0] === k; })[1] + '」 칸이 없습니다.'); });
-        if (!errs.length) aoa.slice(1).forEach(function (line, n) {
+        // 칸 이름 줄 = 맨 위 5줄 중 꼭 있어야 할 칸이 가장 많이 보이는 줄
+        //   칸 이름이 두 줄에 걸친 표(윗줄 구분 · 등급 · '26년', 아랫줄 인건비 · 사내인건비 …)도 두 줄을 칸마다 합쳐 봄(아랫줄 우선)
+        var hi = 0, best = -1, head = [];
+        aoa.slice(0, 5).forEach(function (line, i) {
+          [1, 2].forEach(function (span) {
+            if (span === 2 && !aoa[i + 1]) return;
+            var h = span === 1 ? (line || []).map(aprXHead) : [];
+            if (span === 2) { var up = (line || []).map(aprXHead), dn = (aoa[i + 1] || []).map(aprXHead); for (var c = 0; c < Math.max(up.length, dn.length); c++) h[c] = dn[c] || up[c] || ''; }
+            var at = aprXFind(h), n = APR_XCOLS.filter(function (x) { return x[3] && at[x[0]] >= 0; }).length;
+            if (n > best) { best = n; hi = i + span - 1; head = h; }
+          });
+        });
+        var at = aprXFind(head);
+        APR_XCOLS.forEach(function (c) { if (c[3] && at[c[0]] < 0) errs.push('칸 이름 줄에 「' + c[1] + '」 칸이 없습니다.'); });
+        if (!errs.length) aoa.slice(hi + 1).forEach(function (line, n) {
           var g = String(line[at.grade] == null ? '' : line[at.grade]).replace(/[\s\u00a0\u3000]/g, '').toUpperCase();   // 'p 8' → 'P8'
           if (!g && line.every(function (v) { return v == null || String(v).trim() === ''; })) return;
-          var num = function (k, req) {
-            if (at[k] < 0) return req ? null : 0;
-            var v = line[at[k]]; if (v == null || String(v).trim() === '') return req ? null : 0;
-            return aprXNum(v);
-          };
-          var r = { grade: g, direct: num('direct', 1), indirect: num('indirect', 1), ib: num('ib', 1), _line: n + 2 };
+          var num = function (k) { if (at[k] < 0) return undefined; var v = line[at[k]]; if (v == null || String(v).trim() === '') return null; return aprXNum(v); };
+          var r = { grade: g, reflect: num('reflect'), direct: num('direct'), indirect: num('indirect'), ib: num('ib'), _line: hi + n + 2 };
           var bad = [];
-          if (!g) bad.push('구분이 비었습니다');
-          ['direct', 'indirect', 'ib'].forEach(function (k) { var lb = APR_XCOLS.find(function (c) { return c[0] === k; })[1]; if (r[k] == null) bad.push(lb + ' 값이 비었습니다'); else if (isNaN(r[k])) bad.push(lb + ' 값이 숫자가 아닙니다(0 이상 정수만 — 소수점 · 마이너스 · 글자 안 됨)'); });
-          if (g && rows.some(function (x) { return x.grade === g; })) bad.push('같은 구분이 또 있습니다(위 줄만 씀)');
+          if (!g) bad.push('등급이 비었습니다');
+          ['reflect', 'direct', 'indirect', 'ib'].forEach(function (k) {
+            var lb = APR_XCOLS.find(function (c) { return c[0] === k; })[1];
+            if (r[k] === undefined || r[k] === null) { if (k !== 'ib') bad.push(lb + ' 값이 비었습니다'); }
+            else if (isNaN(r[k])) bad.push(lb + ' 값이 숫자가 아닙니다(0 이상 정수만 — 소수점 · 마이너스 · 글자 안 됨)');
+          });
+          if (!bad.length && r.reflect !== r.direct + r.indirect) bad.push('인건비(월단가)가 직접비 + 간접비(' + aprFmt(r.direct + r.indirect) + ')와 다릅니다');
+          if (g && rows.some(function (x) { return x.grade === g; })) bad.push('같은 등급이 또 있습니다(위 줄만 씀)');
+          if (r.ib == null) delete r.ib;   // IB 칸이 없거나 비었으면 지금 값 그대로(aprXlsSort 에서 채움)
+          delete r.reflect;
           r.bad = bad; rows.push(r);
         });
         if (!errs.length && !rows.length) errs.push('읽을 줄이 없습니다.');
@@ -228,7 +265,8 @@ function aprXNum(v) {
 // 기준에 없는 구분은 뺌(구분 추가 안 됨)
 function aprXlsSort(rows, base, label) {
   var want = base.map(function (r) { return r.grade; });
-  rows.forEach(function (r) { if (!r.bad.length && want.indexOf(r.grade) < 0) r.bad.push(label + '에 없는 구분 — 구분은 추가할 수 없습니다'); });
+  rows.forEach(function (r) { if (!r.bad.length && want.indexOf(r.grade) < 0) r.bad.push(label + '에 없는 등급 — 등급은 추가할 수 없습니다'); });
+  rows.forEach(function (r) { if (!r.bad.length && r.ib === undefined) { var o = base.find(function (x) { return x.grade === r.grade; }); r.ib = (o && o.ib) || 0; r.ibKeep = true; } });   // IB 없으면 지금 값
   var use = rows.filter(function (r) { return !r.bad.length; });
   return { use: use, skip: rows.filter(function (r) { return r.bad.length; }), miss: want.filter(function (g) { return !use.some(function (r) { return r.grade === g; }); }) };
 }
@@ -262,7 +300,9 @@ function aprUpRender() {
   };
   // [2026.12.17] 금액 칸은 바뀌면 '지금 → 새 값'으로, 30% 넘게 바뀌면 주황(0 하나 더 붙은 실수 등이 눈에 띄게)
   var cell = function (r, k) {
-    var v = r[k]; if (v == null || isNaN(v)) return '<td class="num"><span class="apr-x">?</span></td>';
+    var v = r[k]; if (k === 'ib' && v === undefined) return '<td class="num adm-muted">-</td>';
+    if (k === 'ib' && r.ibKeep) return '<td class="num adm-muted">' + aprFmt(v) + '<span class="apr-was" style="display:block">지금 값 그대로</span></td>';
+    if (v == null || isNaN(v)) return '<td class="num"><span class="apr-x">?</span></td>';
     var o = !(r.bad && r.bad.length) && cur.find(function (x) { return x.grade === r.grade; });
     if (!o || o[k] === v) return '<td class="num">' + aprFmt(v) + '</td>';
     var big = o[k] ? Math.abs(v - o[k]) / o[k] > 0.3 : v > 0;
