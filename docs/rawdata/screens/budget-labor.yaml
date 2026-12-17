@@ -357,7 +357,7 @@ elements:
     front:
       handler: renderAgentLabEditPopFinal(viewData)
       file: "budget-agent-console.js:2150"
-      logic: "월 선택지는 프로젝트 기간 월(viewData.months). 입력 id: aglb-ed-type · aglb-ed-cp · aglb-ed-pid(보낼) · aglb-ed-pname/aglb-ed-porg(받을) (이관만) / aglb-ed-month / aglb-ed-amount / aglb-ed-desc. [2026.11.11] 구분·인력·월·금액을 바꾸면 agentLabTrFormSyncFinal()이 인력 칸을 바꾸고 안내(aglb-ed-hint)를 갱신 — 보낼: 그 사람 그 달 실투입 계획(단가×MM) · 이미 잡은 보낼 이관 · 보낼 수 있는 금액, 받을: 우리 실투입 계획에 같은 인력·같은 달이 있으면 중복 경고"
+      logic: "월 선택지는 프로젝트 기간 월(viewData.months). 입력 id: aglb-ed-type · aglb-ed-cp · aglb-ed-pid(보낼) · aglb-ed-pname/aglb-ed-porg(받을) (이관만) / aglb-ed-month / aglb-ed-amount / aglb-ed-desc. [2026.11.11] 구분·인력·월·금액을 바꾸면 agentLabTrFormSyncFinal()이 인력 칸을 바꾸고 안내(aglb-ed-hint)를 갱신 — 보낼: 그 사람 그 달 실투입 계획(단가×MM) · 이미 잡은 보낼 이관 · 보낼 수 있는 금액, 받을: 우리 실투입 계획에 같은 인력·같은 달이 있으면 중복 경고. [2026.12.17] 상대 프로젝트(aglb-ed-cp)는 '프로젝트 이름 / 코드 검색' — 목록 항목이 '프로젝트 이름 (코드)'라 이름이나 코드 일부로 걸리고, 고르거나 코드를 다 치면 칸 값을 프로젝트 이름으로 바꿈(칸을 벗어날 때 한 프로젝트에만 맞으면 그 프로젝트로). budget-labor-fields.js:blfCpPick, renderAgentLabEditPopFinal 데코레이터"
       validation: null
       state_writes: []
     backend: null
@@ -411,6 +411,7 @@ elements:
         [번호] · [잔여예산] 칸을 더함(budget-labor-fields.js:blfTransferTable). 잔여예산 = 계획 − 실적(집행완료 건은 0원), 합계 줄에도 잔여 합계.
         칸이 늘어 표가 잘리지 않게 발생 예정월은 이관 구분 칸 아래 줄로, 상대 프로젝트 · 내용은 줄바꿈. 그래도 좁으면 표 가로 스크롤.
         칸 위치는 이름으로 찾음(일괄 편집 체크박스 칸이 앞에 끼어도 어긋나지 않게).
+        [2026.12.17] 등록 · 수정 입력 행(bie-row)도 같은 모양으로 맞춤 — 전에는 [번호]만큼 한 칸씩 밀려 보였음. 등록 행은 번호 · 잔여예산 '–', 발생 예정월은 이관 구분 아래 줄.
       validation: null
       state_writes: []
     backend: null
@@ -1137,6 +1138,7 @@ requirements:
   - { id: FR-LAB-32, text: "[2026.11.12] Agent 화면 인건비 상세는 지금 고른 상세계정의 예산내역 표(저장된 내역)를 엑셀(.xlsx)로 다운로드할 수 있어야 한다" }
   - { id: FR-LAB-33, text: "[2026.11.26] 실투입인건비 인력표는 AS-IS 인력자원계획 칸(번호 · 단위업무 · 직급 · Skill Set(Level) · Assign Type · 단가(M/M) · M/M · M/D · M/H)을 함께 보여 줄 수 있어야 한다" }
   - { id: FR-LAB-34, text: "[2026.11.26] 실투입인건비 인력표는 프로젝트 권한자(PM · 사업관리)를 인력별로 구분해 표시할 수 있어야 한다" }
+  - { id: FR-LAB-42, text: "[2026.12.17] 이관인건비 상대 프로젝트는 프로젝트 이름이나 프로젝트 코드로 검색해 고를 수 있어야 한다" }
   - { id: FR-LAB-41, text: "[2026.11.27] 인력표 위 [권한 설정]으로 실투입 인력에게 PM(1명만) · 사업관리자(여러 명) 권한을 지정 · 해제할 수 있어야 하며, PM을 두 명 지정하려 하면 막고 안내해야 하고, TBD 인력에는 권한을 줄 수 없어야 한다" }
   - { id: FR-LAB-40, text: "[2026.11.27] 인력표 위 [인력 투입 일정] 버튼으로 인력별 투입 기간을 팝업 간트로 한눈에 볼 수 있어야 하며, 실적이 발생한 달은 계획인 달과 다른 색으로 보여야 한다" }
   - { id: FR-LAB-38, text: "[2026.11.26] 내부 인력의 월별 투입계획(투입년월 · 성명 · Assign Type · 직위 · 팀명 · M/M · 단가 · 금액)을 투입년월 기간으로 조회하고 엑셀로 내려받을 수 있어야 한다" }

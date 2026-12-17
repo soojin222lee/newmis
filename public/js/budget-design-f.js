@@ -129,8 +129,7 @@ function bffChatSeedText() {          // 첫 인사 — 지금 검토 대기 조
     if (!f.cols || flat.indexOf('agos-ed-po') >= 0) return;          // 이미 PO 자리가 있으면 그대로
     if (f.probe === '#agos-ed-name')
       f.cols = [['agos-ed-name'], ['agos-ed-party'], ['agos-ed-po'], ['agos-ed-start', 'agos-ed-end'], ['agos-ed-amount'], 'k', 'k', 'k', 'a'];
-    else if (f.probe === '#agos-ed-type')
-      f.cols = [['agos-ed-type'], ['agos-ed-month'], ['agos-ed-po'], ['agos-ed-desc'], ['agos-ed-amount'], 'k', 'k', 'a'];
+    // [12/17] 이관외주비는 PO가 발행되지 않아 PO번호 열 · 입력을 뺐음(budget-os-po.js) — 원래 배치표(구분 · 월 · 내용 · 금액) 그대로
   });
 })();
 

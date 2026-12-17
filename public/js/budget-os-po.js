@@ -1302,3 +1302,36 @@ function bopMgDecorate(html) {
   .bop-mg-pop { font-size:13px; color:#5b6576; }`;
   document.head.appendChild(st);
 })();
+
+/* ── [2026.12.17] 외주비 › 이관외주비 — PO번호 칸 없앰 ─────────────────────────────
+   이관은 프로젝트끼리 원가를 옮기는 것이라 구매(POP)에서 PO가 발행되지 않습니다.
+   표의 [PO번호] 열과 등록 · 수정 칸의 [PO번호] 입력을 뺍니다(원본: budget-agent-console.js
+   renderAgentOsSubFinal · renderAgentOsEdPopFinal, 다른 담당 파일이라 여기서 덮어씀).
+   PO번호 입력칸이 없으면 저장(agentOsEdSaveFinal)은 빈 값으로 읽어 PO 없이 저장합니다. */
+function bopTrNoPoTable(html) {
+  return String(html || '')
+    .replace('<th>PO번호</th>', '')
+    .replace(/<td class="agos-po">[\s\S]*?<\/td>/g, '')
+    .replace(/colspan="(\d+)" class="aglb-empty"/, (m, n) => `colspan="${Number(n) - 1}" class="aglb-empty"`)
+    // PM 지시 행 — 빈 칸 하나를 상태 칸 앞으로 옮겨 [계획] 열에 금액이 오게 맞춤
+    .replace(/(<tr class="aglb-dir">[\s\S]*?)<td><\/td>([\s\S]*?)(<td><em class="aglb-st dir">)/, '$1$2<td></td>$3')
+    // 합계 행 — PO번호 열 몫의 빈 칸 하나 뺌
+    .replace(/(<tfoot><tr>\s*<td>합계[^<]*<\/td>)<td><\/td>/, '$1');
+}
+(function () {
+  const before = window.renderAgentOsSubFinal;
+  if (typeof before !== 'function') return;
+  window.renderAgentOsSubFinal = function (subName) {
+    const html = before.apply(this, arguments);
+    return (typeof agentOsIsTrFinal === 'function' && agentOsIsTrFinal(subName)) ? bopTrNoPoTable(html) : html;
+  };
+})();
+(function () {
+  const before = window.renderAgentOsEdPopFinal;
+  if (typeof before !== 'function') return;
+  window.renderAgentOsEdPopFinal = function () {
+    const html = before.apply(this, arguments);
+    if (html.indexOf('id="agos-ed-type"') < 0) return html;      // 이관외주비 등록 · 수정 칸일 때만
+    return html.replace(/<label><span>PO번호<\/span><input id="agos-ed-po"[^>]*><\/label>/, '');
+  };
+})();
