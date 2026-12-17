@@ -207,9 +207,11 @@ function bsvsHead() {
   const back = head.querySelector('.budget-process-back');
   const acts = head.querySelector('.budget-process-actions');
   if (back && acts && typeof costMode !== 'undefined' && costMode === 'status') {
-    back.className = 'bsvs-sub';
-    back.textContent = '상세 예산 수립';
-    acts.insertBefore(back, acts.firstChild);
+    // [2026.12.17] 상세 예산 수립 3단계는 없앰 — 계정별 작성은 원가조정과 같고, 이력 · 결재는 [버전 · 결재 이력]으로 합침
+    back.remove();
+    acts.insertAdjacentHTML('afterbegin',
+      '<button type="button" class="bsvs-sub" onclick="bvhOpen()">버전 · 결재 이력</button>'
+      + '<button type="button" class="bsvs-sub" onclick="bvhGoAdjust()">원가 조정</button>');
   }
 }
 var showBudgetSummaryGridBeforeBsvs = (typeof showBudgetSummaryGrid === 'function') ? showBudgetSummaryGrid : null;
@@ -303,9 +305,9 @@ renderBudgetConfirmScreen = function (data, actual, quasi) {
           <tbody>${line(total, 'total')}${rows.map(r => line(r, r.level ? 'child' : 'parent')).join('')}</tbody>
         </table>
       </div>
-      <p class="bsvc-note">단위 원 · 증감 <span class="up">+ 파랑</span> = 늘어남, <span class="down">− 빨강</span> = 줄어듦.</p>
+      <p class="bsvc-note">단위 원 · 증감 <span class="up">+ 빨강</span> = 늘어남, <span class="down">− 파랑</span> = 줄어듦.</p>
       <div class="bsvc-foot">
-        <button type="button" class="bsvc-btn bsvc-sub" onclick="budgetDetailStep='setup';renderBudgetPage()">계획 다시 보기</button>
+        ${fromStatus ? '' : `<button type="button" class="bsvc-btn bsvc-sub" onclick="budgetDetailStep='setup';renderBudgetPage()">계획 다시 보기</button>`}
         ${typeof bopRiOpen === 'function' ? '<button type="button" class="bsvc-btn bsvc-sub" onclick="bopRiOpen()">실투입 생성</button>' : ''}
         <span class="bsvc-sp"></span>
         ${confirmBtn}
@@ -370,8 +372,8 @@ renderBudgetConfirmScreen = function (data, actual, quasi) {
   .bsvc-tb tr.parent td { font-weight:700 !important; background:#fafbfc; box-shadow:inset 0 1px 0 #e2e8f0; }
   .bsvc-tb tr.child td.nm { color:#334155; }
   .bsvc-indent { display:inline-block; width:16px; }
-  .bsvc-tb .up, .bsvc-note .up { color:#1d4ed8; font-weight:700; }
-  .bsvc-tb .down, .bsvc-note .down { color:#b91c1c; font-weight:700; }
+  .bsvc-tb .up, .bsvc-note .up { color:#d1242f; font-weight:700; }
+  .bsvc-tb .down, .bsvc-note .down { color:#1d5bd8; font-weight:700; }
   .bsvc-eyebrow { font-size:13.5px; font-weight:700; color:#1e3a8a; margin:0 0 4px; }
   .bsvc-why { font-size:14px; color:#475569; }
   .bsvc-foot .bsvc-btn.bsvc-main:disabled { background:#e2e8f0 !important; border-color:#e2e8f0 !important; color:#64748b !important; cursor:not-allowed; }
@@ -387,3 +389,279 @@ renderBudgetConfirmScreen = function (data, actual, quasi) {
 `;
   document.head.appendChild(st);
 })();
+
+/* ── [2026.12.17] 원가현황 > [버전 · 결재 이력] — 보기 전용 팝업 ───────────────────────────
+   상세 예산 수립 3단계(①이력 · ②계정별 작성 · ③결재)를 없애면서, ①이력과 ③결재를 한 표로 합친 것.
+   · 바깥 줄 = 버전(상태 · 날짜 · 총액 · 이전 버전 대비 · 결재 요약), 누르면 펼쳐서
+     작성중 버전 → 그 버전에 담긴 기안(D001 …)별 결재 상태 / 지난 버전 → 결재 기록 + 변경 내역
+   · 원가현황에서는 보기만 한다. 상신 · 상신 취소 · 승인은 원가조정(직책자는 업무함)에서.
+   · 데이터: AGENT_VERSIONS_FINAL(budget-agent-console.js, 목업용 프로젝트) — 없으면 getExecBudgetVersionSnapshotsFinal.
+     작성중 버전의 기안은 agentDraftsFinal('submitted' | 'confirmed' | 'returned'). */
+var bvhOpenKeys = null;   // 펼친 버전 key 목록
+
+function bvhGoAdjust(verKey) {                             // crud N — 원가조정으로 이동(그 버전을 고른 채로)
+  bvhClose();
+  if (typeof openCostAdjust !== 'function') return;
+  openCostAdjust(typeof currentBudgetProj !== 'undefined' ? currentBudgetProj : 'budgetMock');
+  if (verKey && typeof selectedExecBudgetVersionFinal !== 'undefined') {
+    selectedExecBudgetVersionFinal = verKey;
+    if (typeof renderBudgetPage === 'function') renderBudgetPage();
+  }
+}
+function bvhSum(b) { return Object.keys(b || {}).reduce((t, k) => t + (Number(b[k]) || 0), 0); }
+function bvhWon(n) { return (typeof fmt === 'function' ? fmt(Math.abs(n || 0)) : String(Math.abs(n || 0))); }
+function bvhDiff(n) {
+  if (!n) return '<span class="bvh-zero">0</span>';
+  return `<span class="${n > 0 ? 'bvh-up' : 'bvh-down'}">${n > 0 ? '+' : '−'}${bvhWon(n)}</span>`;
+}
+function bvhMd(s) { return s ? String(s).slice(5) : ''; }        // 2026-07-28 16:40 → 07-28 16:40
+
+function bvhVersions() {
+  const pj = typeof currentBudgetProj !== 'undefined' ? currentBudgetProj : '';
+  const ag = (typeof AGENT_VERSIONS_FINAL !== 'undefined' && AGENT_VERSIONS_FINAL[pj]) || null;
+  if (ag) return ag;
+  if (typeof getExecBudgetVersionSnapshotsFinal === 'function' && typeof BUDGET_SOURCE !== 'undefined' && BUDGET_SOURCE[pj]) {
+    try { return getExecBudgetVersionSnapshotsFinal(BUDGET_SOURCE[pj]).map(v => Object.assign({}, v, { approvals: [], changes: [] })); } catch (e) {}
+  }
+  return [];
+}
+// 작성중 버전의 기안 — 원가조정에서 만든 기안 묶음
+function bvhLiveDrafts() {
+  if (typeof agentDraftsFinal !== 'function') return [];
+  const ST = { submitted: ['결재 대기', 'wait'], confirmed: ['승인', 'ok'], returned: ['반려', 'bad'] };
+  const out = [];
+  Object.keys(ST).forEach(s => {
+    agentDraftsFinal(s).forEach(d => {
+      const legs = (typeof agentAggregateLegsFinal === 'function') ? agentAggregateLegsFinal(d.items) : [];
+      out.push({
+        no: d.no || '', st: ST[s], at: d.at || '',
+        approver: d.approver && typeof d.approver === 'object' ? (d.approver.name + (d.approver.title ? ' ' + d.approver.title : '')) : (d.approver || ''),
+        accts: legs.map(l => l.acct).join(' · ') || d.items.map(p => p.acct).filter(Boolean).join(' · '),
+        delta: legs.reduce((t, l) => t + (l.delta || 0), 0),
+        note: s === 'returned' ? (d.returnReason || '') : (d.note || ''),
+        decidedAt: s === 'returned' ? (d.returnedAt || '') : (d.decidedAt || ''),
+      });
+    });
+  });
+  return out.sort((a, b) => String(b.no).localeCompare(String(a.no)));
+}
+function bvhApprovalSummary(v, drafts) {
+  if (v.status === '작성중') {
+    if (!drafts.length) return '<span class="bvh-mute">상신한 기안 없음</span>';
+    const c = k => drafts.filter(d => d.st[1] === k).length;
+    return [['wait', '결재 대기'], ['ok', '승인'], ['bad', '반려']]
+      .filter(([k]) => c(k)).map(([k, t]) => `<span class="bvh-tag ${k}">${t} ${c(k)}</span>`).join(' ');
+  }
+  const ap = v.approvals || [];
+  if (!ap.length) return '<span class="bvh-mute">결재 기록 없음</span>';
+  const sub = ap.slice().reverse().find(a => a.act === 'submitted');
+  const ok = ap.find(a => a.act === 'confirmed');
+  const back = ap.filter(a => a.act === 'returned').length;
+  return `${escHtml((sub && sub.by) || v.owner || '')} 상신 → ${escHtml((ok && ok.by) || v.approver || '')} 승인`
+    + (ok ? ` <span class="bvh-mute">${escHtml(bvhMd(ok.at))}</span>` : '')
+    + (back ? ` <span class="bvh-tag bad">반려 ${back}회</span>` : '');
+}
+function bvhDetailHtml(v, drafts) {
+  if (v.status === '작성중') {
+    const rows = drafts.length ? drafts.map(d => `
+      <tr>
+        <td class="c">${escHtml(d.no)}</td>
+        <td>${escHtml(d.accts)}</td>
+        <td class="num">${bvhDiff(d.delta)}</td>
+        <td>${escHtml(bvhMd(d.at))}</td>
+        <td>${escHtml(d.approver)}</td>
+        <td class="c"><span class="bvh-tag ${d.st[1]}">${d.st[0]}</span></td>
+        <td>${escHtml(d.note)}</td>
+      </tr>`).join('')
+      : '<tr><td colspan="7" class="bvh-empty">아직 상신한 기안이 없습니다. 원가 조정에서 예산 조정안을 기안으로 묶어 상신합니다.</td></tr>';
+    return `
+      <div class="bvh-sub-t">이 버전에 담긴 기안</div>
+      <table class="bvh-in">
+        <thead><tr><th class="c">기안번호</th><th>계정</th><th class="num">증감</th><th>상신 일시</th><th>결재자</th><th class="c">결재 상태</th><th>의견 · 반려 사유</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p class="bvh-hint">기안이 모두 승인되면 이 버전이 확정됩니다. 상신 · 상신 취소는 원가 조정에서 합니다.</p>`;
+  }
+  const ACT = { submitted: ['상신', 'wait'], confirmed: ['승인', 'ok'], returned: ['반려', 'bad'] };
+  const ap = (v.approvals || []).slice().reverse();
+  const ch = v.changes || [];
+  return `
+    <div class="bvh-sub-t">결재 기록</div>
+    <table class="bvh-in">
+      <thead><tr><th>일시</th><th class="c">처리</th><th>처리자</th><th>의견</th></tr></thead>
+      <tbody>${ap.length ? ap.map(a => {
+        const t = ACT[a.act] || ['처리', ''];
+        return `<tr><td>${escHtml(a.at)}</td><td class="c"><span class="bvh-tag ${t[1]}">${t[0]}</span></td><td>${escHtml(a.by)}</td><td>${escHtml(a.memo || '')}</td></tr>`;
+      }).join('') : '<tr><td colspan="4" class="bvh-empty">결재 기록이 없습니다.</td></tr>'}</tbody>
+    </table>
+    <div class="bvh-sub-t">변경 내역</div>
+    <table class="bvh-in">
+      <thead><tr><th>일시</th><th>계정</th><th class="num">변경 전</th><th class="num">변경 후</th><th class="num">증감</th><th>사유</th></tr></thead>
+      <tbody>${ch.length ? ch.map(c => `<tr><td>${escHtml(c.at)}</td><td>${escHtml(c.acct)}</td><td class="num">${bvhWon(c.from)}</td><td class="num">${bvhWon(c.to)}</td><td class="num">${bvhDiff((c.to || 0) - (c.from || 0))}</td><td>${escHtml(c.reason || '')}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="bvh-empty">변경 내역이 없습니다.</td></tr>'}</tbody>
+    </table>`;
+}
+function bvhTableHtml() {
+  const vs = bvhVersions();
+  const drafts = bvhLiveDrafts();
+  if (!bvhOpenKeys) bvhOpenKeys = vs.filter(v => v.status === '작성중').map(v => v.key);
+  const src = (typeof BUDGET_SOURCE !== 'undefined' && BUDGET_SOURCE[currentBudgetProj]) || {};
+  const rows = vs.map((v, i) => {
+    const prev = vs[i + 1];
+    const live = v.status === '작성중';
+    const tot = bvhSum(v.budgets) + (live ? drafts.filter(d => d.st[1] !== 'bad').reduce((t, d) => t + d.delta, 0) : 0);
+    const prevTot = prev ? bvhSum(prev.budgets) : 0;
+    const open = bvhOpenKeys.indexOf(v.key) >= 0;
+    const stCls = live ? 'live' : v.status === '확정' ? 'ok' : '';
+    return `
+      <tr class="bvh-v${open ? ' open' : ''}" onclick="bvhToggle('${escHtml(v.key)}')">
+        <td class="c"><span class="bvh-car">${open ? '▾' : '▸'}</span></td>
+        <td class="ver">${escHtml(v.label)}</td>
+        <td class="c"><span class="bvh-st ${stCls}">${escHtml(v.status)}</span></td>
+        <td>${escHtml(v.date || '')}</td>
+        <td class="num">${bvhWon(tot)}</td>
+        <td class="num">${prev ? bvhDiff(tot - prevTot) : '<span class="bvh-mute">최초 편성</span>'}</td>
+        <td>${bvhApprovalSummary(v, drafts)}</td>
+      </tr>
+      <tr class="bvh-memo${open ? '' : ' hide'}"><td></td><td colspan="6"><div class="bvh-memo-in"><span>${escHtml(v.memo || '')}</span>
+        <button type="button" class="bvh-btn sm" onclick="event.stopPropagation();bvhGoAdjust('${escHtml(v.key)}')">${live ? `${escHtml(v.label)} 원가 조정에서 고치기` : `${escHtml(v.label)} 원가 조정에서 보기`}</button></div></td></tr>
+      ${open ? `<tr class="bvh-d"><td></td><td colspan="6">${bvhDetailHtml(v, drafts)}</td></tr>` : ''}`;
+  }).join('');
+  return `
+          <table class="bvh-tb">
+            <colgroup><col style="width:36px"><col style="width:80px"><col style="width:90px"><col style="width:120px"><col style="width:160px"><col style="width:150px"><col></colgroup>
+            <thead><tr><th></th><th>버전</th><th class="c">상태</th><th>날짜</th><th class="num">실행예산 총액</th><th class="num">이전 버전 대비</th><th>결재</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="7" class="bvh-empty">버전이 없습니다.</td></tr>'}</tbody>
+          </table>
+          <p class="bvh-note">단위 원 · 증감 <span class="bvh-up">+ 빨강</span> = 늘어남, <span class="bvh-down">− 파랑</span> = 줄어듦 · 작성중 버전의 총액은 확정 버전에 상신 · 승인된 기안(반려 제외)을 더한 금액입니다.</p>`;
+}
+function bvhHtml() {
+  const src = (typeof BUDGET_SOURCE !== 'undefined' && BUDGET_SOURCE[currentBudgetProj]) || {};
+  return `
+    <div class="bvh-ov" role="dialog" aria-modal="true" aria-label="버전 · 결재 이력">
+      <div class="bvh-pop">
+        <div class="bvh-h">
+          <div>
+            <strong>버전 · 결재 이력</strong>
+            <span class="bvh-pj">${escHtml(src.projName || '')}</span>
+            <span class="bvh-ro">보기 전용</span>
+          </div>
+          <button type="button" class="bvh-x" onclick="bvhClose()" aria-label="닫기">✕</button>
+        </div>
+        <div class="bvh-b">
+          <p class="bvh-lead">버전 줄을 누르면 그 버전의 기안 · 결재 기록 · 변경 내역이 펼쳐집니다. 결재 상신은 원가 조정에서 합니다.</p>
+          ${bvhTableHtml()}
+        </div>
+      </div>
+    </div>`;
+}
+function bvhRender() {
+  const page = document.getElementById('bvh-page');
+  if (page && !document.querySelector('#bvh-host .bvh-ov')) { page.innerHTML = bvhTableHtml(); return; }
+  let host = document.getElementById('bvh-host');
+  if (!host) { host = document.createElement('div'); host.id = 'bvh-host'; document.body.appendChild(host); }
+  host.innerHTML = bvhHtml();
+}
+function bvhOpen() { bvhInjectStyle(); bvhOpenKeys = null; bvhRender(); }     // crud R — 버전 · 결재 이력 열기
+function bvhClose() { const h = document.getElementById('bvh-host'); if (h) h.innerHTML = ''; }   // crud N — 닫기
+function bvhToggle(key) {                                                     // crud N — 버전 줄 펼치기/접기
+  const i = bvhOpenKeys.indexOf(key);
+  if (i >= 0) bvhOpenKeys.splice(i, 1); else bvhOpenKeys.push(key);
+  bvhRender();
+}
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && document.querySelector('#bvh-host .bvh-ov')) bvhClose();
+});
+function bvhInjectStyle() {
+  if (document.getElementById('bvh-style')) return;
+  const st = document.createElement('style'); st.id = 'bvh-style';
+  st.textContent = `
+  .bvh-ov{position:fixed;inset:0;z-index:1500;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:24px}
+  .bvh-pop{background:#fff;border-radius:10px;width:1120px;max-width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px -20px rgba(15,23,42,.5);color:#0f172a;font-family:'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif}
+  .bvh-h{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid #e2e8f0}
+  .bvh-h strong{font-size:18px;font-weight:800;margin-right:10px}
+  .bvh-pj{font-size:14px;color:#475569;margin-right:8px}
+  .bvh-ro{font-size:12px;font-weight:700;color:#475569;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:2px 7px}
+  .bvh-x{border:0;background:none;font-size:18px;color:#475569;cursor:pointer;width:34px;height:34px;border-radius:6px}
+  .bvh-x:hover{background:#f1f5f9}
+  .bvh-b{padding:14px 22px 6px;overflow:auto}
+  .bvh-lead{margin:0 0 10px;font-size:14px;color:#334155}
+  .bvh-tb,.bvh-in{width:100%;border-collapse:collapse;font-size:14px}
+  .bvh-tb th{background:#f8fafc;color:#334155;font-size:13px;font-weight:700;text-align:left;padding:9px 10px;border-top:1px solid #cbd5e1;border-bottom:1px solid #e2e8f0}
+  .bvh-tb td{padding:11px 10px;border-bottom:1px solid #eef2f6;vertical-align:middle;font-size:14px !important;font-weight:400;white-space:nowrap}
+  .bvh-tb td:last-child{white-space:normal}
+  .bvh-tb .bvh-d td,.bvh-tb .bvh-memo td{white-space:normal}
+  .bvh-tb .num,.bvh-in .num{text-align:right;font-variant-numeric:tabular-nums}
+  .bvh-tb .c,.bvh-in .c{text-align:center}
+  .bvh-v{cursor:pointer}
+  .bvh-v:hover td{background:#f8fafc}
+  .bvh-v.open td{background:#f1f5f9;border-bottom-color:transparent}
+  .bvh-v .ver{font-weight:800}
+  .bvh-car{color:#475569;font-size:14px}
+  .bvh-memo td{padding:0 10px 10px;background:#f1f5f9;color:#475569;font-size:13px;border-bottom:0}
+  .bvh-memo.hide{display:none}
+  .bvh-memo-in{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .bvh-btn.sm{height:32px;padding:0 12px;font-size:13px}
+  .bvh-pg-head{display:flex;align-items:flex-end;justify-content:space-between;margin:20px 0 14px}
+  .bvh-pg-head h2{margin:0;font-size:22px;font-weight:800;color:#0f172a}
+  .bvh-pg-head p{margin:4px 0 0;font-size:14px;color:#475569}
+  #bvh-page{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px 6px}
+  .bvh-d > td{background:#f1f5f9;padding:2px 10px 16px}
+  .bvh-st{display:inline-block;min-width:52px;font-size:13px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid #cbd5e1;color:#334155;background:#fff}
+  .bvh-st.live{border-color:#1e3a8a;color:#1e3a8a}
+  .bvh-st.ok{border-color:#15803d;color:#15803d}
+  .bvh-tag{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:4px;background:#f1f5f9;color:#334155}
+  .bvh-tag.wait{background:#eff6ff;color:#1e3a8a}
+  .bvh-tag.ok{background:#f0fdf4;color:#15803d}
+  .bvh-tag.bad{background:#fef2f2;color:#b91c1c}
+  .bvh-up{color:#d1242f;font-weight:700}
+  .bvh-down{color:#1d5bd8;font-weight:700}
+  .bvh-zero,.bvh-mute{color:#64748b}
+  .bvh-sub-t{font-size:13px;font-weight:800;color:#334155;margin:12px 0 6px}
+  .bvh-in{background:#fff;border:1px solid #e2e8f0}
+  .bvh-in th{font-size:12.5px;font-weight:700;color:#475569;text-align:left;padding:7px 9px;background:#fff;border-bottom:1px solid #e2e8f0}
+  .bvh-in td{font-size:13.5px !important;padding:8px 9px;border-bottom:1px solid #f1f5f9;white-space:normal}
+  .bvh-empty{text-align:center;color:#64748b;padding:16px !important}
+  .bvh-hint{margin:8px 0 0;font-size:13px;color:#475569}
+  .bvh-note{margin:10px 0 8px;font-size:13px;color:#64748b}
+  .bvh-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;border-top:1px solid #e2e8f0}
+  .bvh-btn{height:38px;padding:0 16px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#1e3a8a;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .bvh-btn:hover{background:#f8fafc;border-color:#94a3b8}
+  .bvh-btn:focus-visible,.bvh-x:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+  `;
+  document.head.appendChild(st);
+}
+
+/* ── [2026.12.17] 수행원가 > 변경 이력 화면 = 버전 · 결재 이력 표 ───────────────────────────
+   변경 이력 메뉴는 남김(사용자 결정 — 필요할 수 있음). 프로젝트를 고르면 예전엔 상세 예산 수립 ①이력 단계(버전 칩 · 단계 표시)가
+   열렸는데, 원가현황 팝업과 같은 표를 화면에 펼쳐 보임. 공유 renderBudgetPage 는 고치지 않고 그린 뒤 머리 · 본문만 바꿈. */
+function bvhHistoryPage() {
+  if (typeof costMode === 'undefined' || costMode !== 'history') return;
+  if (typeof budgetScreenView !== 'undefined' && budgetScreenView !== 'detail') return;
+  if (typeof budgetDetailStep !== 'undefined' && budgetDetailStep !== 'setup') return;
+  const ov = document.querySelector('#budget-body .setup-overview');
+  if (!ov || ov.querySelector('#bvh-page')) return;
+  bvhInjectStyle();
+  // 프로젝트 정보 줄만 남기고 ①이력 · ②계정별 작성 · ③결재 단계 표시 · 버전 칩 · 버전 상세 · [신규 버전 생성]은 걷어 냄
+  [...ov.children].forEach(c => { if (!c.classList.contains('budget-proj-info')) c.remove(); });
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="bvh-pg-head">
+      <div>
+        <h2>변경 이력</h2>
+        <p>버전마다 결재 기록과 변경 내역을 봅니다. 버전 줄을 누르면 펼쳐집니다. 결재 상신은 원가 조정에서 합니다.</p>
+      </div>
+    </div>
+    <div id="bvh-page"></div>`;
+  ov.append(...wrap.childNodes);
+  bvhOpenKeys = null;
+  document.getElementById('bvh-page').innerHTML = bvhTableHtml();
+}
+if (typeof renderBudgetPage === 'function') {
+  var renderBudgetPageBeforeBvh = renderBudgetPage;
+  renderBudgetPage = function () {                       // crud R — 변경 이력 화면(그린 뒤 바꿈)
+    const r = renderBudgetPageBeforeBvh.apply(this, arguments);
+    try { bvhHistoryPage(); } catch (e) { /* 변경 이력이 아니면 그대로 */ }
+    return r;
+  };
+}

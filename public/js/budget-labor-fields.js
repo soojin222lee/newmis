@@ -206,19 +206,23 @@ function blfTransferTable(root) {
   hr.insertBefore(blfTh('번호', 'blf-no'), hr.children[0]);
   let i = 0, sumRemain = 0;
   [...table.querySelectorAll(':scope > tbody > tr')].forEach(tr => {
-    if (tr.querySelector('.agtr-kind') && tr.children.length === heads.length) {
-      const x = list[i++] || {};
-      const remain = Number(x.amount || 0) - act(x);
+    // [12/17] 등록 · 수정 행(budget-inline-edit.js bie-row)도 같은 모양으로 — 빠뜨리면 [번호]만큼 한 칸씩 밀림
+    const bie = tr.classList.contains('bie-row');
+    if ((tr.querySelector('.agtr-kind') || bie) && tr.children.length === heads.length) {
+      const isNew = bie && tr.classList.contains('new');
+      const x = isNew ? null : (list[i++] || {});
+      const remain = x ? Number(x.amount || 0) - act(x) : 0;
       sumRemain += remain;
-      tr.insertBefore(blfTd(remain ? money(remain) : '<span class="blf-mute">0원</span>', 'num blf-tr-remain'), tr.children[iAct + 1]);
+      tr.insertBefore(blfTd(isNew ? '<span class="bie-na">–</span>' : remain ? money(remain) : '<span class="blf-mute">0원</span>', 'num blf-tr-remain'), tr.children[iAct + 1]);
       if (fold) {
         const mTd = tr.children[iMonth];
-        tr.children[iKind].insertAdjacentHTML('beforeend', blfSub(blfEsc(mTd.textContent.trim())));
+        if (bie) { mTd.querySelectorAll('select,input').forEach(el => el.classList.add('blf-tr-month')); while (mTd.firstChild) tr.children[iKind].appendChild(mTd.firstChild); }
+        else tr.children[iKind].insertAdjacentHTML('beforeend', blfSub(blfEsc(mTd.textContent.trim())));
         mTd.remove();
       }
       if (iDesc >= 0) tr.children[iDesc - (fold ? 1 : 0)].classList.add('blf-tr-desc');
       if (iDesc > 0) tr.children[iDesc - 1 - (fold ? 1 : 0)].classList.add('blf-tr-desc');
-      tr.insertBefore(blfTd(String(i), 'blf-no'), tr.children[0]);
+      tr.insertBefore(blfTd(isNew ? '' : String(i), 'blf-no'), tr.children[0]);
     } else if (tr.classList.contains('aglb-dir')) {
       tr.insertBefore(blfTd(''), tr.children[0]);       // 번호 칸(+1) · 잔여(+1) · 발생 예정월(−1)
     } else {
@@ -605,5 +609,51 @@ function blfActPaint() {
   .blf-crumb { font-style:normal; font-weight:700; color:#4b5563; margin-left:4px; }
   .bih-table.blf-act-table th, .bih-table.blf-act-table td { padding-left:9px; padding-right:9px; }
   `;
+  document.head.appendChild(st);
+})();
+
+/* ── [2026.12.17] 인건비 › 이관인건비 — 상대 프로젝트를 이름 · 코드로 검색 ───────────────
+   목록 항목을 "프로젝트 이름 (코드)"로 보여 이름이나 코드 일부를 쳐도 걸리게 하고,
+   고르거나 코드만 쳐도 칸 값을 프로젝트 이름으로 바꿔 둡니다 — 원래 저장(agentLabEdSaveFinal ·
+   budget-agent-console.js, 다른 담당 파일)은 이름이나 id로만 프로젝트를 찾기 때문입니다. */
+function blfCpPjts() {
+  return (typeof agentLabPjtListFinal === 'function') ? agentLabPjtListFinal() : [];
+}
+function blfCpLabel(p) { return p.no ? `${p.name} (${p.no})` : p.name; }
+function blfCpPick(el) {                                   // crud N — 상대 프로젝트 검색값을 프로젝트 이름으로 맞춤
+  const q = String(el.value || '').trim();
+  if (!q) return;
+  const low = q.toLowerCase();
+  const list = blfCpPjts();
+  let hit = list.find(p => blfCpLabel(p) === q || p.name === q || String(p.no || '').toLowerCase() === low);
+  if (!hit) {   // 칸을 벗어날 때 — 이름이나 코드 일부가 한 프로젝트에만 맞으면 그 프로젝트로
+    const part = list.filter(p => p.name.toLowerCase().indexOf(low) >= 0 || String(p.no || '').toLowerCase().indexOf(low) >= 0);
+    if (part.length === 1 && el.__blfBlur) hit = part[0];
+  }
+  if (hit && el.value !== hit.name) el.value = hit.name;
+}
+(function () {
+  const before = window.renderAgentLabEditPopFinal;
+  if (typeof before !== 'function') return;
+  window.renderAgentLabEditPopFinal = function () {
+    const html = before.apply(this, arguments);
+    if (html.indexOf('id="aglb-ed-cp"') < 0) return html;
+    return html
+      .replace('placeholder="보낼/받을 상대 프로젝트"',
+        'placeholder="프로젝트 이름 / 코드 검색" oninput="blfCpPick(this)" onchange="this.__blfBlur=1;blfCpPick(this);this.__blfBlur=0"')
+      .replace(/(<datalist id="aglb-ed-cp-list">)[\s\S]*?(<\/datalist>)/, (m, a, b) =>
+        a + blfCpPjts().map(p => `<option value="${escHtml(blfCpLabel(p))}"></option>`).join('') + b);
+  };
+})();
+
+/* ── [2026.12.17] 이관인건비 등록 · 수정 행 — 상대 프로젝트 칸 폭 · 발생 예정월은 이관 구분 아래 줄 ─────────── */
+(function blfTrBieStyle() {
+  if (typeof document === 'undefined' || document.getElementById('blf-trbie-style')) return;
+  const st = document.createElement('style');
+  st.id = 'blf-trbie-style';
+  st.textContent = `
+  table.blf-tr-table tr.bie-row td:has(> [data-oid="aglb-ed-cp"]), table.blf-tr-table tr.bie-row td:has([data-oid="aglb-ed-cp"]) { min-width:200px; }
+  table.blf-tr-table tr.bie-row [data-oid="aglb-ed-cp"] { width:100%; min-width:0; box-sizing:border-box; }
+  table.blf-tr-table tr.bie-row .blf-tr-month { display:block; margin-top:6px; }`;
   document.head.appendChild(st);
 })();

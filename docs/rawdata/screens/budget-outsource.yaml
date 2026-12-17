@@ -539,15 +539,15 @@ elements:
     result: 조회 창 닫힘
 
   - id: grid-agent-os-po-col
-    label: "PO번호 열 — 외주비 6개 탭 모두"
+    label: "PO번호 열 — 외주비 탭(이관외주비 제외)"
     type: grid
     crud: R
-    area: "외주비 상세 표 (실투입대상 외주비 업체 표 · 전문직수수료/제안/기타 · 외주출장비 · 공사MA · 이관외주비 · 기타외주비)"
+    area: "외주비 상세 표 (실투입대상 외주비 업체 표 · 전문직수수료/제안/기타 · 외주출장비 · 공사MA · 기타외주비)"
     event: null
     front:
       handler: "renderAgentOutsourceDetailFinal / renderAgentOsSubFinal"
       file: "budget-agent-console.js:renderAgentOsSubFinal"
-      logic: "[2026.11.12] 실투입대상 외주비 업체 행은 구매계획에 붙은 PO번호(첫 번호 + '외 N건'), 나머지 소계정 · 이관외주비는 항목의 poNo를 보여 준다. PO가 없으면 '–'. PO번호는 POP에서 발행되는 4500으로 시작하는 유일값이며, 목업의 계약 · 집행완료 항목에는 PO번호를 채워 두었다(agentOsSeedPoFinal)"
+      logic: "[2026.11.12] 실투입대상 외주비 업체 행은 구매계획에 붙은 PO번호(첫 번호 + '외 N건'), 나머지 소계정 · 이관외주비는 항목의 poNo를 보여 준다. PO가 없으면 '–'. PO번호는 POP에서 발행되는 4500으로 시작하는 유일값이며, 목업의 계약 · 집행완료 항목에는 PO번호를 채워 두었다(agentOsSeedPoFinal). [2026.12.17] 이관외주비는 프로젝트끼리 원가를 옮기는 것이라 구매(POP)에서 PO가 발행되지 않음 → 이관외주비 표에서 PO번호 열을 뺌(budget-os-po.js:bopTrNoPoTable, renderAgentOsSubFinal 데코레이터)"
       validation: null
       state_writes: []
     backend: null
@@ -562,7 +562,7 @@ elements:
     front:
       handler: "agentOsEdOpenFinal(subIndex, '')"
       file: "budget-agent-console.js:3174 (표 renderAgentOsSubFinal:3344) → 입력 행 변환 budget-inline-edit.js:bieDraftRow · bieFocusRow"
-      logic: "[2026.11.11] 팝업 대신 표 맨 위에 입력 행을 추가한다(budget-inline-edit.js:bieDraftRow). 소계정 항목 입력 행. 일반 소계정 = 항목명 · 거래처 · 금액 · PO번호 · 시작일 · 종료일, 이관외주비 = 이관 구분(받을/보낼) · 발생 예정월 · 금액 · PO번호 · 내용. [2026.11.12] PO번호(agos-ed-po)는 선택 입력 — 4500으로 시작하는 10자리, 실투입대상 외주비 구매계획 · 모든 소계정을 통틀어 중복 불가(agentOsPoTakenFinal)"
+      logic: "[2026.11.11] 팝업 대신 표 맨 위에 입력 행을 추가한다(budget-inline-edit.js:bieDraftRow). 소계정 항목 입력 행. 일반 소계정 = 항목명 · 거래처 · 금액 · PO번호 · 시작일 · 종료일, 이관외주비 = 이관 구분(받을/보낼) · 발생 예정월 · 내용 · 금액([2026.12.17] PO번호 칸 없음 — 이관은 PO 발행 안 됨, budget-os-po.js renderAgentOsEdPopFinal 데코레이터가 뺌). [2026.11.12] PO번호(agos-ed-po)는 선택 입력 — 4500으로 시작하는 10자리, 실투입대상 외주비 구매계획 · 모든 소계정을 통틀어 중복 불가(agentOsPoTakenFinal)"
       validation: null
       state_writes: [agentOsEdFinal]
     backend: null
@@ -1292,7 +1292,7 @@ requirements:
   - { id: RQ-OS-23, text: "Agent 화면의 실투입대상 외주비는 '외주구매 계획 라인' 없이 업체별 구매계약 단위(보통 분기)로 PM이 등록·수정·삭제할 수 있어야 하며, PO가 발행된 계약은 조회 전용이어야 한다" }
   - { id: RQ-OS-24, text: "[2026.11.24] 구매계획 목록은 업체로 묶지 않고 1건씩 보여 주되, 줄마다 업체명과 업체코드를 함께 표시해야 한다" }
   - { id: RQ-OS-27, text: "업체명 · 거래처는 직접 입력하지 않고 POP 거래처 목록에서 이름 또는 사업자번호로 조회해 선택해야 한다" }
-  - { id: RQ-OS-26, text: "외주비 6개 탭 모두 항목별 PO번호를 표시해야 하며, 소계정 · 이관외주비 등록/수정 시 PO번호(4500으로 시작하는 10자리)를 입력할 수 있어야 하고 다른 항목과 중복된 PO번호는 저장을 거부해야 한다" }
+  - { id: RQ-OS-26, text: "외주비 탭(이관외주비 제외) 모두 항목별 PO번호를 표시해야 하며, 소계정 등록/수정 시 PO번호(4500으로 시작하는 10자리)를 입력할 수 있어야 하고 다른 항목과 중복된 PO번호는 저장을 거부해야 한다" }
   - { id: RQ-OS-25, text: "구매시스템에서 외주구매 견적이 확정되면 Agent가 [예산 조정안]으로 예산 조정을 먼저 제안해야 한다" }
   - { id: RQ-OS-26, text: "[2026.11.11] Agent 화면 외주비(업체 · 소계정 · 구매계획) 상세의 등록은 팝업이 아니라 표 맨 위에 입력 행을 추가하는 방식이어야 하며, 화면이 아래로 내려가 있어도 그 행으로 올라가 첫 칸에 커서가 있어야 한다" }
   - { id: RQ-OS-27, text: "Agent 화면 외주비(업체 · 소계정 · 구매계획) 상세의 수정은 팝업 없이 그 행의 칸에서 바로 할 수 있어야 한다(Enter 저장 · Esc 취소)" }
@@ -1316,5 +1316,6 @@ requirements:
   - { id: RQ-OS-45, text: "[2026.12.15] 월별 계획(도급 업무 비율) 변경은 실행예산 변경으로 예산 조정안에 올라가 결재를 거쳐야 하며, 결재 전에는 목록에 '월별 계획 변경(결재전)'으로 표시되어야 한다" }
   - { id: RQ-OS-46, text: "[2026.12.15] 도급 업무 비율은 협력사에 공개하지 않는다는 안내를 월별 계획 화면에 늘 보여 주어야 한다" }
   - { id: RQ-OS-47, text: "[2026.12.16] 구매계획(PO) 1줄마다 투입 인원(명)과 투입 MM을 입력 · 수정할 수 있어야 하며, 목록에 [투입 MM · 인원] 칸으로 MM · MD · MH · 인원이 보여야 한다" }
+  - { id: RQ-OS-50, text: "[2026.12.17] 이관외주비는 구매(POP)에서 PO가 발행되지 않으므로 표와 등록 · 수정 입력 행에 PO번호를 보여 주거나 받지 않아야 한다" }
   - { id: RQ-OS-49, text: "[2026.12.16] 투입 MM · 인원은 기록용이며 실투입 금액은 지금과 같이 계약 금액 × 도급 업무 비율로 만들어야 한다" }
   - { id: RQ-OS-48, text: "[2026.12.16] 투입 인원 · 투입 MM을 비워 두면 '입력 안 함(–)'으로, 0을 넣으면 0으로 구분해 보여 주어야 한다" }
