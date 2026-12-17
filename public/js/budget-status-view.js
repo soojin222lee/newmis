@@ -408,6 +408,21 @@ function bvhGoAdjust(verKey) {                             // crud N — 원가�
     if (typeof renderBudgetPage === 'function') renderBudgetPage();
   }
 }
+// [2026.12.17] 원가조정에서 [반영]만 해 두고 아직 기안으로 올리지 않은 조정안 수(원가조정 [기안 올리기 N건]과 같은 수)
+function bvhUnsentN() {
+  try { return (typeof bffSelN === 'function') ? bffSelN() : 0; } catch (e) { return 0; }
+}
+// 원가조정으로 가서 기안 올리기까지 바로 엶 — 상신은 원가조정 한 곳(CP총액 검사 · 결재선 지정 그대로)
+function bvhGoDraft() {                                      // crud N — 원가조정으로 이동 + 기안 올리기 열기
+  bvhGoAdjust('');
+  if (typeof agentSimDraftFinal === 'function') setTimeout(function () { agentSimDraftFinal(); }, 0);
+}
+function bvhUnsentHtml() {
+  const n = bvhUnsentN();
+  if (!n) return '';
+  return `<div class="bvh-unsent"><span>기안 안 올린 반영 <b>${n}건</b> — 원가 조정에서 [반영]해 두었지만 아직 상신하지 않았습니다.</span>
+    <button type="button" class="bvh-btn sm pri" onclick="event.stopPropagation();bvhGoDraft()">원가 조정에서 기안 올리기</button></div>`;
+}
 function bvhSum(b) { return Object.keys(b || {}).reduce((t, k) => t + (Number(b[k]) || 0), 0); }
 function bvhWon(n) { return (typeof fmt === 'function' ? fmt(Math.abs(n || 0)) : String(Math.abs(n || 0))); }
 function bvhDiff(n) {
@@ -447,10 +462,11 @@ function bvhLiveDrafts() {
 }
 function bvhApprovalSummary(v, drafts) {
   if (v.status === '작성중') {
-    if (!drafts.length) return '<span class="bvh-mute">상신한 기안 없음</span>';
+    const un = bvhUnsentN() ? ` <span class="bvh-tag un">기안 안 올림 ${bvhUnsentN()}</span>` : '';
+    if (!drafts.length) return (un ? '' : '<span class="bvh-mute">상신한 기안 없음</span>') + un;
     const c = k => drafts.filter(d => d.st[1] === k).length;
     return [['wait', '결재 대기'], ['ok', '승인'], ['bad', '반려']]
-      .filter(([k]) => c(k)).map(([k, t]) => `<span class="bvh-tag ${k}">${t} ${c(k)}</span>`).join(' ');
+      .filter(([k]) => c(k)).map(([k, t]) => `<span class="bvh-tag ${k}">${t} ${c(k)}</span>`).join(' ') + un;
   }
   const ap = v.approvals || [];
   if (!ap.length) return '<span class="bvh-mute">결재 기록 없음</span>';
@@ -525,7 +541,7 @@ function bvhTableHtml() {
       </tr>
       <tr class="bvh-memo${open ? '' : ' hide'}"><td></td><td colspan="6"><div class="bvh-memo-in"><span>${escHtml(v.memo || '')}</span>
         <button type="button" class="bvh-btn sm" onclick="event.stopPropagation();bvhGoAdjust('${escHtml(v.key)}')">${live ? `${escHtml(v.label)} 원가 조정에서 고치기` : `${escHtml(v.label)} 원가 조정에서 보기`}</button></div></td></tr>
-      ${open ? `<tr class="bvh-d"><td></td><td colspan="6">${bvhDetailHtml(v, drafts)}</td></tr>` : ''}`;
+      ${open ? `<tr class="bvh-d"><td></td><td colspan="6">${live ? bvhUnsentHtml() : ''}${bvhDetailHtml(v, drafts)}</td></tr>` : ''}`;
   }).join('');
   return `
           <table class="bvh-tb">
@@ -665,3 +681,50 @@ if (typeof renderBudgetPage === 'function') {
     return r;
   };
 }
+
+/* ── [2026.12.17] 원가조정 [이력 조회]를 원가현황 [버전 · 결재 이력]과 맞춤 ─────────────────────
+   1) 결재 이력 탭 — 작성중 버전이면 원가현황 표와 같은 '이 버전에 담긴 기안'(기안별 결재 대기 · 승인 · 반려)을 먼저 보여 줌.
+      전에는 결재 처리 로그(AGENT_APPROVAL_LOG_FINAL)만 보여서, 원가현황엔 '결재 대기 2'인데 원가조정엔 '결재 이력 없음'으로 달랐음.
+   2) 변경 이력의 증감 색 — 원가조정 다른 곳과 같게 증액 빨강 · 감액 파랑(전에는 증액도 파랑).
+   원본: budget-agent-console.js renderAgentApprovalHistoryFinal(다른 담당 파일이라 여기서 덮어씀) */
+(function () {
+  const before = window.renderAgentApprovalHistoryFinal;
+  if (typeof before !== 'function') return;
+  window.renderAgentApprovalHistoryFinal = function () {
+    const html = before.apply(this, arguments);
+    const v = (typeof agentVerSelFinal === 'function') ? agentVerSelFinal() : null;
+    if (v && !v.live) return html;                       // 지난 버전 팝업은 따로 그림(renderAgentVerHistPopFinal)
+    const drafts = bvhLiveDrafts();
+    if (!drafts.length) return html;
+    bvhInjectStyle();
+    const hasLog = typeof AGENT_APPROVAL_LOG_FINAL !== 'undefined' && AGENT_APPROVAL_LOG_FINAL.length;
+    const body = bvhDetailHtml({ status: '작성중' }, drafts)
+      .replace('상신 · 상신 취소는 원가 조정에서 합니다.', '새 기안은 위 [기안 올리기]로 상신합니다.');   // 여기가 원가조정이라
+    return `<div class="bvh-embed">${body}</div>`
+      + (hasLog ? `<div class="bvh-sub-t">결재 처리 기록</div>${html}` : '');
+  };
+})();
+(function bvhUnsentStyle() {
+  if (typeof document === 'undefined' || document.getElementById('bvh-un-style')) return;
+  const st = document.createElement('style');
+  st.id = 'bvh-un-style';
+  st.textContent = `
+  .bvh-unsent { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; padding:10px 14px;
+    border:1px solid #f5d08a; border-radius:8px; background:#fff8e6; font-size:14px; color:#5b4206; }
+  .bvh-unsent b { color:#9a5b00; }
+  .bvh-btn.sm.pri { background:#2f5bea !important; border-color:#2f5bea !important; color:#fff !important; }
+  .bvh-tag.un { background:#fff3d6; color:#9a5b00; }`;
+  document.head.appendChild(st);
+})();
+(function bvhAdjStyle() {
+  if (typeof document === 'undefined' || document.getElementById('bvh-adj-style')) return;
+  const st = document.createElement('style');
+  st.id = 'bvh-adj-style';
+  st.textContent = `
+  .agv-pop .agl-amt em.up { color:#d1242f !important; }
+  .agv-pop .agl-amt em.down { color:#1d5bd8 !important; }
+  .bvh-embed .bvh-sub-t:first-child { margin-top:0; }
+  .bvh-embed .bvh-hint { margin-bottom:14px; }`;
+  document.head.appendChild(st);
+})();
+
