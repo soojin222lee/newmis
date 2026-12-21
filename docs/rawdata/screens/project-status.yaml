@@ -1,0 +1,159 @@
+# rawdata: 프로젝트 > 프로젝트 현황 (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# [2026.12.21 남주] AS-IS(its-front initiate/ProjectList.vue · its-biz-project ProjectLogic.findProjectAll) 와 비교해 처음 작성.
+#   고객사 · 매출귀속조직 · 수행PM 은 직접 입력 없이 칸을 누르면 검색 팝업(AS-IS 같음) · 유형 대분류 + 세부 유형(소분류) ·
+#   2017-03-31 이전 종료 프로젝트는 상세 대신 재무담당 문의 안내(AS-IS 같음) · 목록에 고객사 칸 · 이름 줄바꿈 막음 · 글자 크기 맞춤
+#   정렬은 디자인에서 정함(AS-IS: 프로젝트 번호 내림차순)
+# [2026.12.21 남주 2차] 임시종료 · 자동종료는 수주형만(AS-IS 와 같은 범위) — 다른 유형은 종료일이 지나도 '수행'. 옛 상태 처리는 미정으로 둠
+
+screen:
+  id: s-project-status
+  name: 프로젝트 현황
+  menu_path: 프로젝트 > 프로젝트 현황
+  route: "#/project-status"
+  entry: "showProjectStatus() → renderProjectStatus()"
+  asis_source: "its-front src/views/initiate/ProjectList.vue (프로젝트 목록 — 종료 · 구매 · 전자견적 · 품목그룹 화면도 같은 목록을 씀)"
+  backend_source: "its-biz-project initiate/rest/ProjectRestController.findProjectAll → ProjectLogic.findProjectAll → JPAQueryProjectRepositoryImpl.findProjectList"
+  source_files:
+    - public/js/project-status.js   # 목록 · 검색 · 검색 팝업(고객사 · 조직 · 구성원) · 옛 프로젝트 안내 · 상세 이동 · 전용 CSS(.psv-*)
+    - public/js/si-project.js       # 수주형 데이터(SI_PROJECTS) · 상세
+    - public/js/proposal-project.js # 제안 데이터 · 상세
+    - public/js/wg-project.js       # W/G 데이터 · 상세
+    - public/js/internal-project.js # 사내 데이터 · 상세
+    - public/js/investment-project.js # 투자 데이터 · 상세
+    - public/js/advance-project.js  # 선투입 데이터 · 상세
+    - public/index.html             # project-status.js 로드(유형 파일들 뒤)
+  purpose: >
+    선행 단계(CRM 계약 · 사업기회 · 플랫폼 · 개설 관리)가 끝나 자동 등록된 6개 유형 프로젝트를 한 목록에서 찾고,
+    상태(착수완료 → 수행 → 수행(임시종료) → 종료)와 다음 할 일을 본 뒤 유형별 상세로 들어간다. 이 화면에서 등록하지 않는다.
+
+# ── 조회 권한 (백엔드 · AS-IS 그대로 가정, 프론트에는 권한 코드 없음) ──
+access_scope:
+  source: "ProjectLogic.findProjectAll · getOrgsBySalesRoleWithoutPhase · InqRole.java"
+  rules:
+    - { role: "전체 조회 (ACO_INQRR · PMO · OTSC_PCH · GDS_PCH · LEGAL · FNCA · TAX · SVC_PLNG · BIZ_SPRT · SYS_MNGR)", sees: "전부", os_operation: "OS-운영(OS15) 안 보임" }
+    - { role: "수행PM (PRJM)", sees: "내가 수행PM이거나 인력 계획에 PM · 사업관리로 들어간 프로젝트", os_operation: "안 보임" }
+    - { role: "팀 조회자 (TEAM_INQRR)", sees: "내 위 '담당' 조직과 하위 조직이 매출귀속조직인 프로젝트 + 내가 PM · 사업관리인 프로젝트", os_operation: "보임", note: "주석은 '현재 소속 조직만'인데 코드는 본부 조회자와 같은 담당 기준 — 의도 확인 필요" }
+    - { role: "본부 조회자 (HDQT_INQRR)", sees: "내 위 '담당' 조직과 하위 + 내가 PM · 사업관리인 프로젝트", os_operation: "보임" }
+    - { role: "부문 조회자 (SCTR_INQRR)", sees: "내 위 '부문' 조직과 하위 + 내가 PM · 사업관리인 프로젝트", os_operation: "보임" }
+    - { role: "총괄 조회자 (SMRZ_INQRR)", sees: "내 위 '사업부' 조직과 하위 + 내가 PM · 사업관리인 프로젝트", os_operation: "보임" }
+    - { role: "승인리더 (APRV_LEADER)", sees: "내 소속 조직과 하위 + 내가 PM · 사업관리인 프로젝트 (조회자 역할이 같이 있으면 범위를 합침)", os_operation: "보임" }
+    - { role: "위 역할 없음", sees: "수행PM 과 같음", os_operation: "안 보임" }
+  notes:
+    - "전체 조회 역할이 있으면 다른 역할과 상관없이 전부. 조회자 역할이 여럿이면 총괄 → 부문 → 본부 → 팀 순으로 넓은 것"
+    - "조회자 역할이 있어도 소속 조직이 없으면 빈 목록"
+    - "매출귀속조직 검색은 고른 조직의 하위 조직까지 포함, 권한 범위 안에서만"
+  open_questions:
+    - "팀 조회자 범위(담당 기준)가 의도인지"
+    - "전체 조회 · PM 역할에서 OS-운영을 빼는 규칙을 유지할지"
+
+# ── 상태 규칙 ──
+status_rules:
+  tobe: ["착수완료", "수행", "수행(임시종료)", "종료"]
+  asis_codes: "프로젝트_상태_코드: NEW 착수완료 · TMP_ACTV 착수준비 · ACTV 수행 · CMPL Completed · CNCL Cancelled · ACTV_TMP_CLOS 수행(임시종료) · EMP_CLOS 종료"
+  temp_close:
+    mockup: "수주형만 — 수행이고 종료일 +30일 경과 (project-status.js:psvNormalize). 다른 유형은 종료일이 지나도 '수행'"
+    asis: "수주형만 — 수행 · 번호 10번째 글자 D · 7로 시작하지 않음 · 종료일 +30일 (ProjectList.vue:617-629). 화면 표시만, DB 저장 없음"
+    asis_note: "종료일 +30일이 지나면 실행예산 수정은 전 유형이 막힘(executionBudget.ts isOverEndDate)"
+  auto_close: "AS-IS 없음(배치 · 스케줄 없음). TO-BE 는 PM 답변(B안+): 종료일 +60일에 AS-IS 종료 조건 검사 후 자동종료, 자동종료 예외 등록 신규. 적용은 수주형만(2026.12.21 결정)"
+  open_questions:
+    - "옛 상태 착수준비 · Completed · Cancelled 를 TO-BE 4개 중 어디로 보일지"
+
+# ── 화면 상태 ──
+states:
+  - { id: list, when: "기본", shows: [유형별 건수, 상태 흐름, 검색줄, 목록, 안내문] }
+  - { id: empty, when: "조건에 맞는 행 없음", shows: ["조건에 맞는 프로젝트가 없습니다."] }
+  - { id: fullscreen, when: "psvListFs == true", shows: [목록만 화면 가득, 닫기 버튼] }
+  - { id: popup, when: "검색 팝업 · 옛 프로젝트 안내 열림", shows: [팝업] }
+
+# ── 요소 인벤토리 ──
+elements:
+  # 머리
+  - { id: chip-type-count, label: "유형별 건수 칩 (수주형 · 제안 · W/G · 사내 · 투자 · 선투입)", type: badge, area: 머리, crud: R, event: null, front: { handler: null, file: project-status.js, logic: "renderProjectStatus: psvCollect 전체를 유형별로 셈 (표시만, 누르지 않음)" } }
+  - { id: flow-status, label: "상태 흐름 칸 (착수완료 · 수행 · 수행(임시종료) · 종료 + 건수) — 누르면 그 상태로 조회", type: button(toggle), area: 머리, crud: R, event: onclick, front: { handler: "psvOnStatus(상태)", file: project-status.js, logic: "psvStatusFilter 를 그 상태로(같은 칸 다시 누르면 해제) → renderProjectStatus" } }
+
+  # 검색줄
+  - { id: input-code, label: 프로젝트 번호, type: input(text), area: 검색줄, crud: R, event: "oninput · Enter", front: { handler: "psvSet('code', 값) · psvKey(event)", file: project-status.js, logic: "값만 저장, [조회] 또는 Enter 때 적용. 번호 일부만 맞아도 찾음(AS-IS containsIgnoreCase)" } }
+  - { id: input-name, label: 프로젝트 명, type: input(text), area: 검색줄, crud: R, event: "oninput · Enter", front: { handler: "psvSet('name', 값) · psvKey(event)", file: project-status.js, logic: "이름 일부만 맞아도 찾음" } }
+  - { id: select-type, label: "유형 (대분류: 전체 · 수주형 · 제안 · W/G · 사내 · 투자 · 선투입)", type: select, area: 검색줄, crud: R, event: onchange, front: { handler: "psvSet('type', 값)", file: project-status.js, logic: "대분류 저장 + 세부 유형 초기화 · 세부 유형 목록만 다시 채움(psvFillSub), 조회는 [조회]에서" } }
+  - { id: select-subtype, label: "세부 유형 (소분류: SI-AD · OS-운영 · PR99 제안 등)", type: select, area: 검색줄, crud: R, event: onchange, front: { handler: "psvSet('sub', 값)", file: project-status.js, logic: "고른 대분류 안의 세부 유형만 나옴(psvSubOpts). 대분류를 안 고르면 막힘('세부 유형 (유형 먼저 선택)')" }, asis: "AS-IS 는 세부 유형 코드 한 칸(프로젝트_유형_코드, 일부 코드 제외 · DT81/DT82 는 여러 코드로 펼침). 대분류 · 소분류 묶음은 TO-BE 에서 정할 것" }
+  - { id: select-status, label: "상태 (전체 · 착수완료 · 수행 · 수행(임시종료) · 종료)", type: select, area: 검색줄, crud: R, event: onchange, front: { handler: "psvSet('status', 값)", file: project-status.js } }
+  - { id: pick-customer, label: "고객사 (눌러서 검색)", type: input(readonly) → popup, area: 검색줄, crud: N, event: onclick, front: { handler: psvOpenCustomer(), file: project-status.js, logic: "직접 입력 없음. 칸이나 돋보기를 누르면 고객사 검색 팝업" }, backend_param: "plodCustCstcoRef (고른 고객사 ID, 같은 것만)" }
+  - { id: pick-org, label: "매출귀속조직 (눌러서 검색)", type: input(readonly) → popup, area: 검색줄, crud: N, event: onclick, front: { handler: psvOpenOrg(), file: project-status.js, logic: "조직 검색 팝업" }, backend_param: "saleRvrtOrgRef (고른 조직 ID — 하위 조직까지 포함)" }
+  - { id: pick-pm, label: "수행PM (눌러서 검색)", type: input(readonly) → popup, area: 검색줄, crud: N, event: onclick, front: { handler: psvOpenMember(), file: project-status.js, logic: "구성원 검색 팝업" }, backend_param: "prfmPrjmRef (고른 구성원 ID)" }
+  - { id: btn-pick-search, label: "돋보기 (고객사 · 매출귀속조직 · 수행PM 검색 팝업 열기)", type: button(icon), area: 검색줄, crud: N, event: onclick, front: { handler: "psvOpenCustomer() · psvOpenOrg() · psvOpenMember()", file: project-status.js } }
+  - { id: btn-pick-clear, label: "지우기 (고른 고객사 · 매출귀속조직 · 수행PM 지움 — 값이 있을 때만 보임)", type: button, area: 검색줄, crud: N, event: onclick, front: { handler: "psvClearField('customer' | 'org' | 'pm')", file: project-status.js, logic: "그 칸만 비우고 다시 그림" } }
+  - { id: select-from, label: "들어온 곳 (전체 · CRM 계약 · 사업기회 · 플랫폼 · 개설 관리)", type: select, area: 검색줄, crud: R, event: onchange, front: { handler: "psvSet('path', 값)", file: project-status.js }, asis: "AS-IS 에 없음(신규)" }
+  - { id: btn-search, label: 조회, type: button(primary), area: 검색줄, crud: R, event: onclick, front: { handler: psvSearchGo(), file: project-status.js, logic: "renderProjectStatus → psvApplyFilter 로 모든 조건 적용" }, backend: "GET /projects/findProjectAll (AS-IS, 30건씩 · 권한 범위 안)" }
+  - { id: btn-reset, label: 초기화, type: button, area: 검색줄, crud: R, event: onclick, front: { handler: psvResetFilter(), file: project-status.js, logic: "모든 검색 조건을 비우고 다시 조회" } }
+
+  # 목록 머리
+  - { id: btn-excel, label: 엑셀 다운로드, type: button, area: 목록 머리, crud: R, event: onclick, front: { handler: psvExcel(), file: project-status.js, logic: "목업 스텁, 동작 없음 (토스트만)" }, backend: "AS-IS: findProjectAll downloadYn=Y (지금 조건 전체) · 칸 = 번호 · 명 · 유형 · 상태 · 수행PM · 매출귀속조직 · 고객사 · 기간" }
+  - { id: btn-fullscreen, label: "목록 크게 보기 / 원래 크기로", type: button(icon), area: 목록 머리, crud: N, event: onclick, front: { handler: psvToggleFs(), file: project-status.js, logic: "psvListFs 반전, Esc 로도 닫힘" } }
+  - { id: btn-fullscreen-close, label: "닫기 (크게 보기 끝)", type: button, area: 크게 보기, crud: N, event: onclick, front: { handler: psvToggleFs(), file: project-status.js } }
+
+  # 목록 칸
+  - { id: col-project, label: "프로젝트 (프로젝트 명 + 번호)", type: grid-column, area: 목록, crud: R }
+  - { id: col-type, label: "유형 / 세부 유형", type: grid-column, area: 목록, crud: R }
+  - { id: col-from, label: 들어온 곳, type: grid-column, area: 목록, crud: R, asis: "신규" }
+  - { id: col-customer, label: 고객사, type: grid-column, area: 목록, crud: R, note: "고객이 없는 유형(W/G · 사내 · 투자 · 선투입)은 '-'" }
+  - { id: col-pm, label: 수행PM, type: grid-column, area: 목록, crud: R }
+  - { id: col-org, label: 매출귀속조직, type: grid-column, area: 목록, crud: R }
+  - { id: col-period, label: 수행기간, type: grid-column, area: 목록, crud: R }
+  - { id: col-status, label: 상태, type: grid-column, area: 목록, crud: R }
+  - { id: col-next, label: "다음 할 일 (착수완료 = 첫 실행예산 작성 / 승인 · 임시종료 = 종료일 연장 또는 종료 등)", type: grid-column, area: 목록, crud: R, asis: "신규" }
+  - { id: btn-detail, label: 상세 조회, type: button, area: 목록 줄, crud: R, event: onclick, front: { handler: "psvOpenDetail(유형, 키)", file: project-status.js, logic: "2017-03-31 이전 종료 건이면 psvOldNotice(), 아니면 유형별 상세를 새 탭으로 열고 탭에 번호 + 명 표시" } }
+
+  # 고객사 검색 팝업
+  - { id: popup-cust-mode, label: "검색 기준 (회사명 · 사업자등록번호 · 업종)", type: radio, area: 고객사 검색 팝업, crud: N, event: onclick, front: { handler: "psvCustModeSet(기준)", file: project-status.js } }
+  - { id: popup-cust-keyword, label: 검색어 입력 후 Enter, type: input(text), area: 고객사 검색 팝업, crud: R, event: "oninput · Enter", front: { handler: "psvCustKwSet(값) · psvRenderCustomer()", file: project-status.js } }
+  - { id: popup-cust-search, label: "검색 (돋보기)", type: button(icon), area: 고객사 검색 팝업, crud: R, event: onclick, front: { handler: psvRenderCustomer(), file: project-status.js } }
+  - { id: popup-cust-row, label: "고객사 줄 (회사명 · 대표자명 · 신용등급 · 사업자등록번호 · 업종 · 관계사여부) — 누르면 선택, 두 번 누르면 바로 넣음", type: grid-row, area: 고객사 검색 팝업, crud: R, event: "onclick · ondblclick", front: { handler: "psvCustClick(i) · psvCustConfirm(i)", file: project-status.js } }
+  - { id: popup-cust-select, label: 선택, type: button(primary), area: 고객사 검색 팝업, crud: N, event: onclick, front: { handler: psvCustSelectBtn(), file: project-status.js, logic: "고른 고객사를 검색줄 칸에 넣고 다시 그림, 안 골랐으면 안내" } }
+
+  # 조직 검색 팝업
+  - { id: popup-org-keyword, label: 조직명 검색 후 Enter, type: input(text), area: 조직 검색 팝업, crud: R, event: "oninput · Enter", front: { handler: "psvOrgKwSet(값) · psvRenderOrg()", file: project-status.js } }
+  - { id: popup-org-search, label: "검색 (돋보기)", type: button(icon), area: 조직 검색 팝업, crud: R, event: onclick, front: { handler: psvRenderOrg(), file: project-status.js } }
+  - { id: popup-org-toggle, label: "트리 펼치기 / 접기 (+ / −)", type: button(toggle), area: 조직 검색 팝업, crud: N, event: onclick, front: { handler: "psvOrgToggle(조직명)", file: project-status.js } }
+  - { id: popup-org-node, label: "조직 — 누르면 선택, 두 번 누르면 바로 넣음", type: tree-node, area: 조직 검색 팝업, crud: R, event: "onclick · ondblclick", front: { handler: "psvOrgClick(조직명) · psvOrgDbl(조직명)", file: project-status.js } }
+  - { id: popup-org-select, label: 선택, type: button(primary), area: 조직 검색 팝업, crud: N, event: onclick, front: { handler: psvOrgSelectBtn(), file: project-status.js } }
+
+  # 구성원 검색 팝업
+  - { id: popup-mem-mode, label: "검색 기준 (이름 · 사번)", type: radio, area: 구성원 검색 팝업, crud: N, event: onclick, front: { handler: "psvMemModeSet(기준)", file: project-status.js } }
+  - { id: popup-mem-keyword, label: 검색어 입력 후 Enter, type: input(text), area: 구성원 검색 팝업, crud: R, event: "oninput · Enter", front: { handler: "psvMemKwSet(값) · psvRenderMember()", file: project-status.js } }
+  - { id: popup-mem-search, label: "검색 (돋보기)", type: button(icon), area: 구성원 검색 팝업, crud: R, event: onclick, front: { handler: psvRenderMember(), file: project-status.js } }
+  - { id: popup-mem-dept, label: "부서 목록 — 누르면 그 부서만 (다시 누르면 해제)", type: list-item(toggle), area: 구성원 검색 팝업, crud: R, event: onclick, front: { handler: "psvMemDeptSet(부서)", file: project-status.js } }
+  - { id: popup-mem-row, label: "구성원 줄 (이름 · 사번 · 직책 · 부서) — 누르면 선택, 두 번 누르면 바로 넣음", type: grid-row, area: 구성원 검색 팝업, crud: R, event: "onclick · ondblclick", front: { handler: "psvMemClick(i) · psvMemConfirm(i)", file: project-status.js } }
+  - { id: popup-mem-select, label: 선택, type: button(primary), area: 구성원 검색 팝업, crud: N, event: onclick, front: { handler: psvMemSelectBtn(), file: project-status.js } }
+
+  # 팝업 공통 · 옛 프로젝트 안내
+  - { id: popup-cancel, label: "취소 (검색 팝업 닫기)", type: button, area: 검색 팝업 공통, crud: N, event: onclick, front: { handler: psvCloseModal(), file: project-status.js } }
+  - { id: popup-close, label: "닫기 (팝업 머리, Esc · 바깥 누르기도 같음)", type: button, area: 팝업 공통, crud: N, event: onclick, front: { handler: psvCloseModal(), file: project-status.js } }
+  - { id: popup-old-ok, label: "확인 (상세 실적 문의 안내 닫기)", type: button(primary), area: 상세 실적 문의 안내 팝업, crud: N, event: onclick, front: { handler: psvCloseModal(), file: project-status.js, logic: "psvOldNotice: '2017년 3월 31일 이전에 종료된 프로젝트입니다. 상세 실적은 재무담당자에게 문의해 주십시오.'" }, asis: "ProjectList.vue viewDetail · showProjectInfoAlert (AS-IS 는 재무담당자 이름을 문구에 적음)" }
+
+apis:
+  - { method: GET, path: /projects/findProjectAll, asis: true, params: "prjNo · prjNm · prjTpRcidRef[] · prjStsRcidRef · plodCustCstcoRef · saleRvrtOrgRef · prfmPrjmRef · downloadYn · page/size(30)", note: "권한 범위는 서버가 로그인 사용자로 판단. 임시종료(ACTV_TMP_CLOS)로 찾으면 수행 + 번호 조건 + 종료일 30일 전으로 바꿔 찾음. 정렬: 프로젝트 번호 내림차순" }
+
+data:
+  temp_close_example: "수주형 SI-003 HR 시스템 개선 2차 — 기간 2026-03-01 ~ 2026-09-30, 수행 → 목업 기준일(2026-11-05)에 수행(임시종료) · 2026-11-29 자동종료 예정 (si-project.js 데이터도 같은 기간)"
+  mock_sources: "SI_PROJECTS · PROPOSAL_PROJECTS · WG_PROJECTS · INTERNAL_PROJECTS · INVESTMENT_PROJECTS · ADVANCE_PROJECTS (+ PSV_TOBE 덮어쓰기, PSV_LEGACY 옛 종료 1건)"
+  row_fields: "type · key · code · name · sub(세부 유형) · from(들어온 곳) · customer · pm · org · period · status · next(다음 할 일) · warn"
+
+asis_diff:
+  - "고객사 · 매출귀속조직 · 수행PM: AS-IS 와 같게 직접 입력 없이 팝업으로만 고름(서버는 ID 로 찾음)"
+  - "유형: AS-IS 는 세부 유형 코드 한 칸 → 목업은 대분류(6개) + 세부 유형(소분류) 두 칸. 묶음 기준은 정해야 함"
+  - "상태: AS-IS 7개 → TO-BE 4개. 임시종료 · 자동종료는 AS-IS 처럼 수주형만. 옛 상태(착수준비 · Completed · Cancelled) 처리는 미정"
+  - "목록: 들어온 곳 · 다음 할 일 칸 신규. 고객사 칸은 AS-IS 와 같게 둠"
+  - "AS-IS [프로젝트 등록] 버튼 없음 — TO-BE 는 선행 단계가 끝나면 자동 등록"
+  - "정렬 · 페이지 나누기는 디자인에서 정함 (AS-IS: 번호 내림차순 · 30건씩 스크롤)"
+
+requirements:
+  - { id: FR-PST-01, text: "사용자는 6개 유형(수주형 · 제안 · W/G · 사내 · 투자 · 선투입)의 프로젝트를 한 목록에서 조회할 수 있어야 하며, 자기 조회 권한 범위의 프로젝트만 보여야 한다" }
+  - { id: FR-PST-02, text: "사용자는 프로젝트 번호 · 명(일부만 맞아도), 유형(대분류) · 세부 유형(소분류), 상태, 들어온 곳으로 검색할 수 있어야 하며, 세부 유형은 대분류를 고른 뒤 그 안에서만 고를 수 있어야 한다" }
+  - { id: FR-PST-03, text: "고객사 · 매출귀속조직 · 수행PM 은 직접 입력하지 않고 검색 팝업에서 골라야 하며, 고른 값은 [지우기]로 지울 수 있어야 하고, 매출귀속조직은 하위 조직까지 포함해 조회해야 한다" }
+  - { id: FR-PST-04, text: "목록은 프로젝트 명 · 번호, 유형 / 세부 유형, 들어온 곳, 고객사, 수행PM, 매출귀속조직, 수행기간, 상태, 다음 할 일을 보여야 한다" }
+  - { id: FR-PST-05, text: "사용자는 상태 흐름 칸(착수완료 · 수행 · 수행(임시종료) · 종료)의 건수를 보고, 칸을 눌러 그 상태만 조회할 수 있어야 한다" }
+  - { id: FR-PST-06, text: "종료일에서 30일이 지난 수주형 수행 프로젝트는 '수행(임시종료)'로 표시되고, 다음 할 일에 종료일 연장 또는 종료 · 자동종료 예정 안내가 나와야 한다(다른 유형은 '수행' 그대로)" }
+  - { id: FR-PST-07, text: "사용자는 [상세 조회]로 그 유형의 상세 화면을 새 탭으로 열 수 있어야 하며, 2017-03-31 이전에 종료된 프로젝트는 상세 대신 재무담당자 문의 안내를 보여야 한다" }
+  - { id: FR-PST-08, text: "사용자는 지금 검색 조건의 목록을 엑셀로 다운로드할 수 있어야 한다" }
+  - { id: FR-PST-09, text: "사용자는 목록을 화면 가득 크게 보고, 닫기 또는 Esc 로 원래 크기로 돌아올 수 있어야 한다" }

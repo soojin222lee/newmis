@@ -189,13 +189,13 @@ function popenInjectStyle() {
    .popen-wrap{max-width:none;margin:0;padding:4px 2px 40px}   /* [석완 로컬] 폭 제한(1120px) 해제 — 화면 전체 폭 사용 */
    .popen-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:6px}
    .popen-title{font-size:21px;font-weight:900;color:#0f172a}
-   .popen-sub{font-size:12.5px;color:#64748b;margin:2px 0 0;line-height:1.55}
+   .popen-sub{font-size:14px;color:#64748b;margin:2px 0 0;line-height:1.55}
    .popen-flow{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
-   .popen-fstep{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#64748b;background:#f8fafc;border:1px solid #e5e7eb;border-radius:99px;padding:4px 11px}
+   .popen-fstep{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#475569;background:transparent;border:0;padding:4px 2px}
    .popen-fstep i{font-style:normal;color:#cbd5e1}
    .popen-search{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin:12px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px 14px;align-items:end}
-   .popen-sf label{display:block;font-size:11.5px;font-weight:800;color:#475569;margin-bottom:4px}
-   .popen-sf input,.popen-sf select{width:100%;height:34px;box-sizing:border-box;border:1px solid #d1d5db;border-radius:8px;padding:0 10px;font-size:12.5px;font-family:inherit;color:#0f172a;background:#fff}
+   .popen-sf label{display:block;font-size:13px;font-weight:800;color:#475569;margin-bottom:4px}
+   .popen-sf input,.popen-sf select{width:100%;height:34px;box-sizing:border-box;border:1px solid #d1d5db;border-radius:8px;padding:0 10px;font-size:14px;font-family:inherit;color:#0f172a;background:#fff}
    .popen-sf input[readonly]{cursor:pointer}
    .popen-sfin{display:flex;gap:6px}
    .popen-sfic{flex:0 0 34px;height:34px;border:1px solid #d1d5db;border-radius:8px;background:#f8fafc;color:#475569;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
@@ -231,7 +231,7 @@ function popenInjectStyle() {
    .popen-link{border:1px solid #d1d5db;background:#fff;border-radius:7px;padding:5px 11px;font-size:12px;font-weight:700;color:#1d4ed8;cursor:pointer;font-family:inherit}
    .popen-link:hover{background:#eff6ff;border-color:#1d4ed8}
    .popen-empty{padding:40px;text-align:center;color:#94a3b8;font-size:13px}
-   .popen-note{font-size:11.5px;color:#94a3b8;margin-top:12px;line-height:1.6}
+   .popen-note{font-size:13px;color:#64748b;margin-top:12px;line-height:1.6}
    /* 상세 */
    .popen-card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:20px 22px;margin-top:14px}
    .popen-dtop{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;justify-content:space-between}
@@ -263,7 +263,7 @@ function popenInjectStyle() {
    .popen-gbar{display:flex;align-items:center;gap:6px;margin:4px 0 8px;flex-wrap:wrap}
    .popen-gbar .cnt{font-size:12.5px;color:#475569;margin-right:auto}
    .popen-gbar .cnt b{color:#1d4ed8}
-   .popen-guide{font-size:11.5px;color:#64748b;margin:0 0 8px}
+   .popen-guide{font-size:13px;color:#64748b;margin:0 0 8px}
    .popen-table tr.err td{background:#fef9c3}
    .popen-table tr.new td{background:#f0fdf4}
    .popen-errbtn{border:1px solid #f59e0b;background:#fff7ed;color:#b45309;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;cursor:pointer}
@@ -276,21 +276,21 @@ function popenInjectStyle() {
    .popen-mfoot{display:flex;justify-content:center;gap:8px;padding:0 16px 16px}
    /* [석완 로컬] W/G · 사내 탭 */
    .popen-ktabs{display:flex;gap:4px;border-bottom:1px solid #e2e8f0;margin:14px 0 4px}
-   .popen-ktab{padding:10px 22px;font-size:13.5px;font-weight:800;color:#94a3b8;background:#f8fafc;border:1px solid #e2e8f0;border-bottom:none;border-radius:10px 10px 0 0;cursor:pointer}
+   .popen-ktab{padding:10px 22px;font-size:14px;font-weight:800;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-bottom:none;border-radius:10px 10px 0 0;cursor:pointer}
    .popen-ktab.on{color:#1d4ed8;background:#fff;border-color:#cdd9f5;box-shadow:inset 0 -3px 0 #1d4ed8}
    .popen-table td.num,.popen-table th.num{text-align:right;white-space:nowrap}
    .popen-pstat{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:99px;white-space:nowrap}
    .popen-pstat.run{background:#dcfce7;color:#166534}
    .popen-pstat.end{background:#e5e7eb;color:#374151}
    /* W/G 목록 — 가로 스크롤 없음: 고정 칸 너비 + 줄바꿈 + 작은 글자 */
-   .popen-wgt{table-layout:fixed;width:100%;font-size:11.5px}
-   .popen-wgt th,.popen-wgt td{padding:7px 4px !important;font-size:11px !important;line-height:1.4;white-space:normal !important;word-break:keep-all;overflow-wrap:anywhere;vertical-align:middle}
-   .popen-wgt th{font-size:10.5px !important}
+   .popen-wgt{table-layout:fixed;width:100%;font-size:13px}
+   .popen-wgt th,.popen-wgt td{padding:9px 5px !important;font-size:13px !important;line-height:1.4;white-space:normal !important;word-break:keep-all;overflow-wrap:anywhere;vertical-align:middle}
+   .popen-wgt th{font-size:12.5px !important}
    .popen-wgt td.nb{white-space:nowrap !important;overflow-wrap:normal;letter-spacing:-.2px}
    .popen-wgt td:first-child,.popen-wgt th:first-child{text-align:center}
-   .popen-wgt .popen-pname{font-size:11.5px}
-   .popen-wgt .popen-sbadge,.popen-wgt .popen-pstat,.popen-wgt .popen-regbadge{white-space:normal;font-size:10.5px;padding:2px 7px;line-height:1.3}
-   .popen-wgt .popen-link{padding:3px 6px;font-size:11px;white-space:nowrap}
+   .popen-wgt .popen-pname{font-size:13.5px}
+   .popen-wgt .popen-sbadge,.popen-wgt .popen-pstat,.popen-wgt .popen-regbadge{white-space:nowrap;font-size:12px;padding:3px 8px;line-height:1.3}
+   .popen-wgt .popen-link{padding:4px 8px;font-size:12.5px;white-space:nowrap}
    .popen-wgt td.code{overflow-wrap:normal;word-break:normal;letter-spacing:-.2px}
    @media(max-width:880px){ .popen-wgt td.nb{white-space:normal !important;overflow-wrap:anywhere;font-size:10.5px !important} .popen-wgt .popen-link{padding:2px 2px;font-size:10px} .popen-wgt td:last-child,.popen-wgt th:last-child{padding-left:2px !important;padding-right:2px !important} }
    .popen-wgt .popen-btn.warn{margin-top:4px}
@@ -573,6 +573,7 @@ function popenWgxInjectStyle() {
    .pwx-sbtn{flex:0 0 auto;width:28px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e2e8f0;background:#f8fafc;color:#94a3b8;border-radius:7px;cursor:pointer}
    .pwx-sbtn:hover{border-color:#1d4ed8;color:#1d4ed8}
    .pwx-vers{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+   .pwx-ronote{margin:-4px 0 12px;padding:9px 12px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;font-size:14px;color:#334155}
    .pwx-vchip{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#334155;background:#fff;border:1px solid #cdd9f5;border-radius:99px;padding:5px 12px}
    .pwx-vchip .vb{font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px}
    .pwx-total{font-size:15px;color:#334155;margin:4px 0 12px}
@@ -622,15 +623,28 @@ function popenWgDetailHtml(id) {
     + '</div>';
 }
 
+// [2026.12.21] 마지막 비용 버전 상태 — AS-IS WorkingGroupDetail.vue setBtnView 와 같은 기준
+//   저장: 고칠 수 있음(목록 · 삭제 · 저장 · 결재선생성) / 승인요청: 못 고침(목록 · 결재선생성)
+//   승인완료 · 반려 · 기안취소: 못 고침(목록 · 비용변경 · 결재선생성) — 고치려면 [비용변경]으로 새 버전(저장)을 만듦
+function popenWgSt(p) { return ((p && p.versions && p.versions[0]) || {}).status || '저장'; }
+function popenWgEditable(p) { return popenWgSt(p) === '저장'; }
+function popenWgCanCostChange(p) { return ['승인완료', '반려', '기안취소'].indexOf(popenWgSt(p)) >= 0; }
+
 function popenWgInfoTab(id, p) {
-  // [합침] 버튼 실제 동작 — 저장(작성 중) · 삭제(최신 버전) · 비용변경(새 버전) · 결재선생성
-  const btns = p.submitted
-    ? '<button class="pwx-btn" onclick="popenBackToList()">목록</button><button class="pwx-btn" onclick="popenWgCostChange(\'' + id + '\')">비용변경</button><button class="pwx-btn pri" onclick="popenWgTab(\'approval\')">결재선생성</button>'
-    : '<button class="pwx-btn" onclick="popenBackToList()">목록</button><button class="pwx-btn" onclick="popenWgDelete(\'' + id + '\')">삭제</button><button class="pwx-btn pri" onclick="popenWgSave(\'' + id + '\')">저장</button><button class="pwx-btn pri" onclick="popenWgTab(\'approval\')">결재선생성</button>';
+  // 상태별 버튼 — AS-IS 와 같음 (권한: 삭제 = 수행PM · 시스템관리자, 저장 = + 경영기획, 결재선생성 = 수행PM, 비용변경 = 수행PM · 시스템관리자 — 목업은 권한 구분 없음)
+  const st = popenWgSt(p), ed = popenWgEditable(p);
+  const B = function (label, fn, pri) { return '<button class="pwx-btn' + (pri ? ' pri' : '') + '" onclick="' + fn + '(\'' + id + '\')">' + label + '</button>'; };
+  const btns = '<button class="pwx-btn" onclick="popenBackToList()">목록</button>'
+    + (ed ? B('삭제', 'popenWgDelete') + B('저장', 'popenWgSave', true) : '')
+    + (popenWgCanCostChange(p) ? B('비용변경', 'popenWgCostChange') : '')
+    + B('결재선생성', 'popenWgMakeLine', true);
+  const roNote = ed ? '' : '<div class="pwx-ronote">' + (st === '승인요청'
+    ? '승인요청 중이라 고칠 수 없습니다. 결재 결과가 나온 뒤 [비용변경]으로 새 버전을 만들어 고칩니다.'
+    : st + ' 상태라 고칠 수 없습니다. 고치려면 [비용변경]으로 새 비용 버전(저장)을 만드세요.') + '</div>';
 
   const fld = function (k, v, req, search) {
     return '<div class="pwx-cell"><div class="pwx-k">' + k + (req?'<span class="req">*</span>':'') + '</div>'
-      + (search
+      + (search && ed
         ? '<div class="pwx-vfield"><input value="' + String(v||'').replace(/"/g,'&quot;') + '"><button class="pwx-sbtn" onclick="popenWgStub(\'' + k + ' 검색\')">' + POPEN_WGX_SEARCH + '</button></div>'
         : '<div class="pwx-v">' + (v||'-') + '</div>') + '</div>';
   };
@@ -648,10 +662,10 @@ function popenWgInfoTab(id, p) {
   }).join('');
 
   return '<div class="pwx-head"><div class="pwx-code">' + p.code + '</div>'
-    + '<div class="pwx-name-wrap"><input class="pwx-name" value="' + p.name.replace(/"/g,'&quot;') + '"><span class="pwx-badge">W/G</span></div>'
+    + '<div class="pwx-name-wrap">' + (ed ? '<input class="pwx-name" value="' + p.name.replace(/"/g,'&quot;') + '">' : '<div class="pwx-name" style="border:none;padding-left:0">' + p.name + '</div>') + '<span class="pwx-badge">W/G</span></div>'
     + '<div class="pwx-hbtns">' + btns + '</div></div>'
     + '<div class="pwx-info">' + info + '</div>'
-    + '<div class="pwx-vers">' + vers + '</div>'
+    + '<div class="pwx-vers">' + vers + '</div>' + roNote
     + '<div class="pwx-total">총 비용 <b>' + fmt(pwTotal(p)) + '</b> 원</div>'
     + '<div class="pwx-sec">W/G 비용정보</div>' + popenWgCostTable(id,p)
     + '<div class="pwx-sec">W/G 손익정보</div>' + popenWgPnlTable(id,p);
@@ -659,6 +673,7 @@ function popenWgInfoTab(id, p) {
 
 function popenWgCostTable(id, p) {
   const accts = Object.keys(p.costs);
+  const ro = (id !== '__NEW__') && !popenWgEditable(p);   // 저장 상태가 아니면 변경 후(B)도 글자로
   const rowHtml = accts.map(function (a) {
     const c = p.costs[a];
     const diffMm = (typeof c.afterB.mm==='number' && typeof c.prevA.mm==='number') ? (c.afterB.mm-c.prevA.mm) : '-';
@@ -667,8 +682,8 @@ function popenWgCostTable(id, p) {
     return '<tr><td class="lab">' + a + '</td>'
       + '<td>' + pwMm(c.base.mm) + '</td><td>' + pwAmt(c.base.amt) + '</td>'
       + '<td>' + pwMm(c.prevA.mm) + '</td><td>' + pwAmt(c.prevA.amt) + '</td>'
-      + '<td class="grp-b">' + (mmEd ? '<input class="pwx-cin mm" value="' + c.afterB.mm + '" onchange="popenWgCostEdit(\'' + id + '\',\'' + a + '\',\'mm\',this.value)">' : '<span class="muted">-</span>') + '</td>'
-      + '<td class="grp-b"><input class="pwx-cin" value="' + pwNum(c.afterB.amt) + '" onchange="popenWgCostEdit(\'' + id + '\',\'' + a + '\',\'amt\',this.value)"></td>'
+      + '<td class="grp-b">' + (ro ? (mmEd ? pwMm(c.afterB.mm) : '<span class="muted">-</span>') : mmEd ? '<input class="pwx-cin mm" value="' + c.afterB.mm + '" onchange="popenWgCostEdit(\'' + id + '\',\'' + a + '\',\'mm\',this.value)">' : '<span class="muted">-</span>') + '</td>'
+      + '<td class="grp-b">' + (ro ? pwAmt(c.afterB.amt) : '<input class="pwx-cin" value="' + pwNum(c.afterB.amt) + '" onchange="popenWgCostEdit(\'' + id + '\',\'' + a + '\',\'amt\',this.value)">') + '</td>'
       + '<td class="diff">' + (diffMm==='-'?'<span class="muted">-</span>':diffMm) + '</td>'
       + '<td class="diff">' + fmt(diffAmt) + '</td></tr>';
   }).join('');
@@ -686,10 +701,11 @@ function popenWgCostTable(id, p) {
 
 function popenWgPnlTable(id, p) {
   const rev=p.pnl.매출액, cogs=p.pnl.매출원가;
+  const ro = (id !== '__NEW__') && !popenWgEditable(p);
   const pct = function (r,c) { return r>0 ? ((r-c)/r*100) : 0; };
   const mrow = function (label, v, key) {
     return '<tr><td class="lab">' + label + '</td><td>' + pwAmt(v.base) + '</td><td>' + pwAmt(v.prevA) + '</td>'
-      + '<td class="grp-b"><input class="pwx-cin" value="' + pwNum(v.afterB) + '" onchange="popenWgPnlEdit(\'' + id + '\',\'' + key + '\',this.value)"></td>'
+      + '<td class="grp-b">' + (ro ? pwAmt(v.afterB) : '<input class="pwx-cin" value="' + pwNum(v.afterB) + '" onchange="popenWgPnlEdit(\'' + id + '\',\'' + key + '\',this.value)">') + '</td>'
       + '<td class="diff">' + fmt(pwNum(v.afterB)-pwNum(v.prevA)) + '</td></tr>';
   };
   return '<div class="pwx-tblwrap"><table class="pwx-tbl" style="min-width:560px">'
@@ -702,11 +718,10 @@ function popenWgPnlTable(id, p) {
 
 function popenWgApprovalTab(id, p) {
   // [합침] 승인요청(메모 필수) · 기안취소(승인요청 상태일 때만) 실제 동작
-  const st = (p.versions[0] || {}).status;
-  const btns = p.submitted
-    ? '<button class="pwx-btn" onclick="popenBackToList()">목록</button><button class="pwx-btn" onclick="popenWgTab(\'info\')">← 정보관리</button>'
-      + (st === '승인요청' ? '<button class="pwx-btn" onclick="popenWgCancel(\'' + id + '\')">기안취소</button>' : '')
-    : '<button class="pwx-btn" onclick="popenBackToList()">목록</button><button class="pwx-btn" onclick="popenWgTab(\'info\')">← 정보관리</button><button class="pwx-btn pri" onclick="popenWgRequest(\'' + id + '\')">승인요청</button>';
+  const st = popenWgSt(p), ed = popenWgEditable(p);
+  const btns = '<button class="pwx-btn" onclick="popenBackToList()">목록</button><button class="pwx-btn" onclick="popenWgTab(\'info\')">← 정보관리</button>'
+    + (st === '승인요청' ? '<button class="pwx-btn" onclick="popenWgCancel(\'' + id + '\')">기안취소</button>' : '')
+    + (ed ? '<button class="pwx-btn pri" onclick="popenWgRequest(\'' + id + '\')">승인요청</button>' : '');
 
   const mini = '<div class="pwx-info">'
     + '<div class="pwx-cell"><div class="pwx-k">영업부서</div><div class="pwx-v">' + p.salesDept + '</div></div>'
@@ -721,19 +736,19 @@ function popenWgApprovalTab(id, p) {
     return '<span class="pwx-vchip">' + v.v + ' &nbsp;' + v.date + '<span class="vb" style="background:' + vs.bg + ';color:' + vs.color + '">' + v.status + '</span></span>';
   }).join('');
 
-  const blocks = p.lines.map(popenWgApvLine).join('');
+  const blocks = p.lines.map(function (l, i) { return popenWgApvLine(l, ed && i === 0); }).join('');   // 결재자 변경은 저장 상태의 최신 결재선에서만
 
   return '<div class="pwx-head"><div class="pwx-code">' + p.code + '</div>'
     + '<div class="pwx-name-wrap"><div class="pwx-name" style="border:none;padding-left:0">' + p.name + '</div><span class="pwx-badge">W/G</span></div>'
     + '<div class="pwx-hbtns">' + btns + '</div></div>'
     + mini + '<div class="pwx-vers">' + vers + '</div>' + blocks
-    + '<div class="pwx-memo"><div class="pwx-sec">메모</div><textarea placeholder="비용총액 신규등록 및 변경 사유 (해당 고객사 및 서비스 명시)"' + (p.submitted ? ' readonly' : '') + ' oninput="POPEN_WGX[\'' + id + '\'].memo=this.value">' + (p.memo||'') + '</textarea></div>';
+    + '<div class="pwx-memo"><div class="pwx-sec">메모</div><textarea placeholder="비용총액 신규등록 및 변경 사유 (해당 고객사 및 서비스 명시)"' + (ed ? '' : ' readonly') + ' oninput="POPEN_WGX[\'' + id + '\'].memo=this.value">' + (p.memo||'') + '</textarea></div>';
 }
 
-function popenWgApvLine(line) {
+function popenWgApvLine(line, canChg) {
   const rows = line.rows.map(function (r) {
     const s = POPEN_APV_STYLE[r.status] || POPEN_APV_STYLE['대기'];
-    const chg = (!r.fixed && r.status==='대기') ? '<button class="pwx-chg" onclick="popenWgStub(\'결재자 변경\')">' + POPEN_WGX_SEARCH + ' 변경</button>' : '';
+    const chg = (canChg && !r.fixed && r.status==='대기') ? '<button class="pwx-chg" onclick="popenWgStub(\'결재자 변경\')">' + POPEN_WGX_SEARCH + ' 변경</button>' : '';
     return '<tr><td>' + r.role + '</td><td>' + r.unit + '</td><td>' + r.approver + chg + '</td>'
       + '<td><span class="pwx-stbadge" style="background:' + s.bg + ';color:' + s.color + '">' + r.status + '</span></td>'
       + '<td>' + (r.date||'-') + '</td><td style="color:#475569">' + (r.opinion||'-') + '</td></tr>';
@@ -771,6 +786,7 @@ function popenWgSync(id) {                       // 목록 상태(POPEN_APPS)를
 // 저장 — 작성 중(저장 상태) 프로젝트명 · 비용을 그대로 저장
 function popenWgSave(id) {
   const p = POPEN_WGX[id]; if (!p) return;
+  if (!popenWgEditable(p)) { popenToast('저장 상태에서만 고칠 수 있습니다.'); return; }
   const nm = document.querySelector('#s-project-open .pwx-name');
   if (nm && 'value' in nm) {
     if (!String(nm.value).trim()) { popenToast('프로젝트명은 필수입니다.'); return; }
@@ -782,6 +798,7 @@ function popenWgSave(id) {
 // 삭제 — 최신 비용 버전을 지움(현행). 버전이 1개면 이 개설 신청을 삭제
 function popenWgDelete(id) {
   const p = POPEN_WGX[id]; if (!p) return;
+  if (!popenWgEditable(p)) { popenToast('저장 상태에서만 삭제할 수 있습니다.'); return; }
   if (p.versions.length > 1) {
     p.versions.shift();
     p.submitted = ['승인요청', '승인완료'].indexOf(p.versions[0].status) >= 0;
@@ -796,6 +813,7 @@ function popenWgDelete(id) {
 // 비용변경 — 새 비용 버전(저장 상태)을 만들고, 변경 전(A) = 지금 금액으로 둠
 function popenWgCostChange(id) {
   const p = POPEN_WGX[id]; if (!p) return;
+  if (!popenWgCanCostChange(p)) { popenToast('비용변경은 승인완료 · 반려 · 기안취소 상태에서만 할 수 있습니다.'); return; }
   const n = p.versions.length + 1;
   p.versions.unshift({ v: 'V' + n + '.0', date: popenNow().slice(0, 10), status: '저장' });
   Object.keys(p.costs).forEach(function (k) { const c = p.costs[k]; c.prevA = Object.assign({}, c.afterB); c.afterB = Object.assign({}, c.afterB); });
@@ -806,9 +824,27 @@ function popenWgCostChange(id) {
   popenWgSync(id);
   popenToast('비용 버전 V' + n + '.0(저장)을 만들었습니다. 변경 후(B) 금액을 고친 뒤 결재선생성 → 승인요청하세요.'); renderProjectOpen();
 }
+// 결재선생성 — AS-IS createApprovalStatus: 저장 상태면 결재선을 지우고 새로 만든 뒤 비용승인으로,
+//   그 밖의 상태면 결재선은 그대로 두고 비용승인 화면만 엶(결재 진행 보기)
+function popenWgMakeLine(id) {
+  const p = POPEN_WGX[id]; if (!p) return;
+  if (popenWgEditable(p)) {
+    const nm = document.querySelector('#s-project-open .pwx-name');
+    if (nm && 'value' in nm) {
+      if (!String(nm.value).trim()) { popenToast('프로젝트명은 필수입니다.'); return; }
+      p.name = nm.value.trim();
+    }
+    if (!p.revDept || p.revDept === '-' || !p.pm || p.pm === '-') { popenToast('매출귀속부서 · 수행PM 을 입력하세요.'); return; }
+    (p.lines[0] || { rows: [] }).rows.forEach(function (r) { r.status = '대기'; r.date = ''; r.opinion = ''; });
+    popenWgSync(id);
+    popenToast('결재선을 새로 만들었습니다. 메모(변경 사유)를 적고 [승인요청]하세요.');
+  }
+  popenTab = 'approval'; renderProjectOpen();
+}
 // 승인요청 — 메모(변경 사유) 필수
 function popenWgRequest(id) {
   const p = POPEN_WGX[id]; if (!p) return;
+  if (!popenWgEditable(p)) { popenToast('저장 상태에서만 승인요청할 수 있습니다.'); return; }
   if (!String(p.memo || '').trim()) { popenToast('비용총액 신규등록 및 변경 사유를 메모에 입력바랍니다. (해당 고객사 및 서비스 명시 필수)'); return; }
   p.versions[0].status = '승인요청'; p.submitted = true;
   const r0 = p.lines[0].rows[0]; r0.status = '기안'; r0.date = popenNow(); r0.opinion = p.memo;
@@ -980,7 +1016,7 @@ function popenInvBlankRow() { return { name:'', 재료비:0, 인건비:0, 외주
 function popenWgNewBlank() {
   const z = function () { return { mm:0, amt:0 }; }, d = function () { return { mm:'-', amt:0 }; };
   return {
-    code: popenNextWgNo(), name:'', contractType:'TC', contractDone:'Yes', customer:'',
+    code: '', name:'', contractType:'TC', contractDone:'Yes', svc:'', customer:'',
     mainDept:'', salesDept:'', revDept:'', wgLeader:'', pm:'', start:'', end:'',
     regDate: popenNow().slice(0, 10),
     costs:{
@@ -993,7 +1029,7 @@ function popenWgNewBlank() {
   };
 }
 // 공통 + 유형별 입력칸 id (유형을 바꿔도 공통 입력값은 유지)
-const POPEN_WGN_FIELDS = { name:'pwn-name', contractDone:'pwn-done', customer:'pwn-customer', mainDept:'pwn-maindept', salesDept:'pwn-salesdept',
+const POPEN_WGN_FIELDS = { code:'pwn-no', name:'pwn-name', contractDone:'pwn-done', svc:'pwn-svc', customer:'pwn-customer', mainDept:'pwn-maindept', salesDept:'pwn-salesdept',
   revDept:'pwn-revdept', wgLeader:'pwn-leader', pm:'pwn-pm', start:'pwn-start', end:'pwn-end',
   reqDept:'pwn-reqdept', purpose:'pwn-purpose', effect:'pwn-effect' };
 // 다시 그리기 전에 입력값을 초안에 담아 둠 (비용 칸 수정·행추가 시 입력이 지워지지 않게)
@@ -1040,6 +1076,9 @@ function popenNewHtml() {
       ].join('')
     : [ cell('계약유형', ro(p.contractType)),
         cell('계약완료여부', sel(F.contractDone, ['Yes', 'No'], p.contractDone)),
+        // [2026.12.21] 서비스기획여부 다시 넣음 — AS-IS 엑셀 업로드 필수 칸(svcPlngYn). 결재선이 달라짐(WorkingGroupDetail.vue):
+        //   Y → Account WG담당자 · Account 팀장 협조 / N → 부문기획 담당자 협조
+        cell('서비스기획여부', sel(F.svc, ['선택', 'Y', 'N'], p.svc), true),
         cell('고객사', inp('customer')),
         cell('주 수행부서', srch('mainDept', 'org')),
         cell('영업부서', srch('salesDept', 'org')),
@@ -1049,7 +1088,6 @@ function popenNewHtml() {
         cell('프로젝트시작일', inp('start', 'date'), true),
         cell('프로젝트종료일', inp('end', 'date'), true),
         cell('등록일', ro(p.regDate)),
-        '<div class="pwx-cell"></div>',
       ].join('');
 
   const body = inh
@@ -1068,7 +1106,7 @@ function popenNewHtml() {
 
   const note = inh
     ? '※ 프로젝트번호는 개설 승인 완료 후 시스템이 부여합니다. 등록하면 \'개설 신청\' 상태로 목록에 추가되고 기안·승인이 진행됩니다.'
-    : '※ 프로젝트번호는 시스템이 자동 생성합니다. 등록하면 상태 \'저장\'(V1.0)으로 만들어지고, 상세 > 정보관리에서 결재선생성 → 승인요청을 합니다.';
+    : '※ 프로젝트번호는 직접 입력합니다(형식: 숫자 8자리-D숫자 3자리, 엑셀 올리기와 같음). 이미 있는 번호는 등록할 수 없습니다. 등록하면 상태 \'저장\'(V1.0)으로 만들어지고, 상세 > 정보관리에서 결재선생성 → 승인요청을 합니다.';
 
   return '<div class="popen-wrap">'
     + '<style>.pwn-info{grid-template-columns:repeat(6,1fr)}@media(max-width:1100px){.pwn-info{grid-template-columns:repeat(3,1fr)}.pwn-info>.pwx-cell{grid-column:auto !important}}@media(max-width:720px){.pwn-info{grid-template-columns:1fr 1fr}}'
@@ -1078,9 +1116,11 @@ function popenNewHtml() {
     + '.pwn-txt textarea{min-height:56px;margin-bottom:16px}'
     + '.pwn-secbar{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}.pwn-secbar .pwx-sec{margin:0}'
     + '.pwx-btn.pwn-sm{font-size:12px;padding:5px 10px}'
+    + '.pwn-nowrap{display:flex;flex-direction:column;gap:3px}.pwn-no{width:170px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:15px;font-weight:700;font-family:inherit;color:#0f172a}.pwn-no:focus{outline:none;border-color:#1d4ed8}.pwn-nohint{font-size:12.5px;color:#64748b}'
     + '.pwn-inv td{text-align:right}.pwn-inv td.c{text-align:center}.pwn-inv .pwx-cin{width:100%;box-sizing:border-box}.pwn-inv .pwx-cin.nm{text-align:left}'
     + '</style>'
-    + '<div class="pwx-head"><div class="pwx-code" title="' + (inh ? '승인 완료 후 부여' : '시스템 자동 생성') + '">' + (inh ? '(번호 자동 부여)' : p.code) + '</div>'
+    + '<div class="pwx-head">' + (inh ? '<div class="pwx-code">(번호 자동 부여)</div>'
+      : '<div class="pwn-nowrap"><input id="' + F.code + '" class="pwn-no" placeholder="프로젝트번호 *" value="' + popenEsc(p.code) + '"><div class="pwn-nohint">예: ' + popenNextWgNo() + '</div></div>')
     + '<div class="pwx-name-wrap"><input id="' + F.name + '" class="pwx-name" placeholder="프로젝트명 입력 *" value="' + popenEsc(p.name) + '"><span class="pwx-badge pwn-badge' + (inh ? ' inh' : '') + '">' + t + '</span></div>'
     + '<div class="pwx-hbtns"><button class="pwx-btn" onclick="popenWgNewCancel()">목록</button>'
     + '<button class="pwx-btn pri" onclick="popenNewRegister()">등록</button></div></div>'
@@ -1145,12 +1185,22 @@ function popenNewRegister() {
     if (!p.pm) miss.push('수행PM');
     if (!popenInvTotal(p)) miss.push('총투자액');
   } else {
+    if (!String(p.code).trim()) miss.push('프로젝트번호');
+    if (p.svc !== 'Y' && p.svc !== 'N') miss.push('서비스기획여부');
     if (!p.revDept) miss.push('매출귀속부서');
     if (!p.pm) miss.push('수행PM');
     if (!p.start) miss.push('프로젝트시작일');
     if (!p.end) miss.push('프로젝트종료일');
+    if (!pwTotal(p)) miss.push('W/G 비용(총 비용 0원)');   // AS-IS 엑셀 업로드 예산금액 필수(lastVerCst.bgtAmt REQUIRED)
   }
   if (miss.length) { popenToast(miss.join(', ') + '을(를) 입력하세요.'); return; }
+  if (!inh) {
+    p.code = String(p.code).trim().toUpperCase();
+    if (!/^[0-9]{8}-D[0-9]{3}$/.test(p.code)) { popenToast('프로젝트번호 형식을 확인해 주세요. (예: ' + popenNextWgNo() + ')'); return; }
+    const dupNo = Object.keys(POPEN_WGX).some(function (k) { return POPEN_WGX[k].code === p.code; })
+      || Object.keys(POPEN_APPS).some(function (k) { return POPEN_APPS[k].projectNo === p.code; });
+    if (dupNo) { popenToast('이미 있는 프로젝트번호입니다: ' + p.code); return; }
+  }
   if (p.end < p.start) { popenToast((inh ? '투자기간' : '프로젝트') + ' 종료일이 시작일보다 빠릅니다.'); return; }
   if (inh && p.inv.some(function (r) { return popenInvSub(r) && !String(r.name).trim(); })) { popenToast('총투자액의 구분을 입력하세요.'); return; }
 
@@ -1180,12 +1230,16 @@ function popenNewRegister() {
       wgLeader: p.wgLeader || '-', wgLeaderCode: leadNo || '-', pmCode: pmNo || '-',
       erpSend:'미전송', submitted:false, accMgr:'', accMgrCode:'', execBudget:null,
       versions:[{ v:'V1.0', date:p.regDate, status:'저장' }],
-      lines:[{ rule:'W/G 비용 30억 미만', rows:[
+      lines:[{ rule:'W/G 비용 30억 미만', service:p.svc, rows:[
         { role:'기안', unit:'수행PM', approver:pmTxt, status:'대기', date:'', opinion:'', fixed:true },
-        { role:'협조', unit:'부문기획 담당자', approver:'박지훈(14022)', status:'대기', date:'', opinion:'' },
+      ].concat(p.svc === 'Y'
+        ? [ { role:'협조', unit:'Account WG담당자', approver:'장재호(15025)', status:'대기', date:'', opinion:'' },
+            { role:'협조', unit:'Account 팀장', approver:'김기선(15031)', status:'대기', date:'', opinion:'' } ]
+        : [ { role:'협조', unit:'부문기획 담당자', approver:'박지훈(14022)', status:'대기', date:'', opinion:'' } ]
+      ).concat([
         { role:'검토', unit:'팀장', approver:'신성호(13016)', status:'대기', date:'', opinion:'' },
         { role:'승인', unit:'담당임원', approver:'권재준(60521)', status:'대기', date:'', opinion:'' },
-      ] }],
+      ]) }],
       memo:'',
     });
     POPEN_APPS[id] = {
@@ -1305,7 +1359,7 @@ function popenWgSubName(wg) {
 }
 
 // 칸 너비(%) — 합 100. 가로 스크롤 없이 화면 폭에 맞춰 줄바꿈
-const POPEN_WGT_COLS = ['3%', '10%', '11.5%', '5%', '7%', '7%', '7%', '5%', '8.5%', '8.5%', '7.5%', '7.5%', '6.5%', '6%'];
+const POPEN_WGT_COLS = ['3%', '9%', '11.5%', '5%', '7.5%', '7.5%', '7.5%', '5%', '8%', '8%', '7%', '7%', '9.5%', '5.5%'];
 function popenWgListHtml() {
   const rows = popenFilter();
   const flow = ['개설 신청', '개설 승인 대기', '개설 승인 완료', '반려 / 재신청', '프로젝트 등록 완료']
@@ -1420,7 +1474,9 @@ function popenOpenDetail(id) {
   // 프로젝트는 새 탭으로(이미 열린 프로젝트면 그 탭 포커스)
   if (typeof window.tabOpenProjectHint === 'function') window.tabOpenProjectHint(desc);
   if (typeof setScreen === 'function') setScreen('s-project-open');
-  popenSelectedId = id; popenView = 'detail'; popenTab = 'info'; renderProjectOpen();
+  // AS-IS WorkingGroup.vue viewDetail: 저장 상태면 정보관리, 아니면 결재 진행 중인 화면(비용승인)부터
+  const wg = (typeof POPEN_WGX !== 'undefined') ? POPEN_WGX[id] : null;
+  popenSelectedId = id; popenView = 'detail'; popenTab = (wg && !popenWgEditable(wg)) ? 'approval' : 'info'; renderProjectOpen();
   // 탭에 "프로젝트번호 + 명칭" 태깅 (등록 전이면 번호 자리에 신청유형 표시)
   try {
     const a = POPEN_APPS[id];
