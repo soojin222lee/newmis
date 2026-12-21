@@ -266,6 +266,8 @@ function acoGroupHtml(cur, ed, E) {
     + (ed ? gf('항목명 <span class="req">*</span>', inp('g', g, 'title', '예: 국가 코드', 'aco-gtitle'), 'title')
       : '<div class="aco-gtitle-v">' + acoE(g.title) + ' ' + pill(g) + '</div>')
     + gf('식별자', idCell('g', g))
+    // [2026.12.17 남주] 목록에도 AS-IS 코드 보여 줌 — GET /categories 가 목록 · 값 같은 칸이라 어차피 옴. AS-IS 도 최상위 AS-IS 코드는 못 고침(isEditableAsIsCode) → 수정 중에도 읽기만
+    + gf('AS-IS 코드', '<span class="adm-code">' + acoE(g.code || '-') + '</span>')
     + gf('설명', ed ? inp('g', g, 'note', '', '', '240px') : '<span>' + acoE(g.note || '-') + '</span>', 'note')
     // [2026.12.09 남주] 목록(대분류) 머리에서 정렬순서 뺌(요청) — 값(sort)은 남겨 왼쪽 목록 순서에 그대로 씀, 새 목록은 맨 뒤 번호 자동
     + (ed ? gf('사용', chk('g', g), 'used') : '')
