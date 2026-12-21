@@ -126,6 +126,9 @@ function acoEdAddGroup() {
 }
 function acoEdAddItem(pid) {   // pid 없으면 목록 바로 밑(2단계), 있으면 그 값 밑
   if (ACO_SEL == null) return; pid = pid || null;
+  // [2026.12.21 남주] AS-IS 처럼 저장 전 목록 · 값 밑에는 추가 못 함 — 저장 때 상위 id(parent.id)가 있어야 함(CategoryManagement.vue addChildCategory '상위 분류체계 저장 후 추가 할 수 있습니다.')
+  var up = pid ? acoItem(pid) : acoGroup(ACO_SEL);
+  if (up && up._new) { admToast(pid ? '새 값은 먼저 [저장]한 뒤 그 밑에 하위 값을 추가할 수 있습니다.' : '새 목록은 먼저 [저장]한 뒤 값을 추가할 수 있습니다.'); return; }
   if (pid) { var par = acoItem(pid); if (!par || acoLv(par) >= ACO_MAXLV) { admToast('최대 ' + ACO_MAXLV + '단계까지 만들 수 있습니다.'); return; } delete ACO_FOLD[pid]; }
   var x = { id: acoNextId(), _new: true, gid: pid ? acoItem(pid).gid : ACO_SEL, pid: pid, title: '', identity: '', code: '', sort: acoKids(ACO_SEL, pid).reduce(function (m, y) { return Math.max(m, Number(y.sort) || 0); }, 0) + 1, used: true, note: '' };
   ACO_ED.items.push(x); asiteRender();
@@ -242,7 +245,7 @@ function acoHtml() {
   var cur = v.list.find(function (x) { return x.g.id === ACO_SEL; });
   var main = cur ? acoGroupHtml(cur, ed, E) : '<div class="aco-none">' + (v.on ? '조건에 맞는 목록이 없습니다.' : '목록이 없습니다.' + (ed ? ' 왼쪽 [＋ 목록 추가]로 만드세요.' : '')) + '</div>';
   return '<div class="aco-wrap">' + search + bar + '<div class="aas-split aco-split">' + sideHtml + '<div class="aas-main">' + main + '</div></div>'
-    + '<div class="adm-note">※ 왼쪽 <b>목록</b>(예: 국가_코드)을 고르면 오른쪽에 그 목록의 <b>값</b>이 트리로 나옵니다(값 밑에 하위 값, 목록 포함 최대 ' + ACO_MAXLV + '단계 — 수정 중 [＋ 하위]). 다른 화면은 <b>식별자</b>로 목록을 불러 고르기 칸에 씁니다 — 그래서 식별자는 항목명에서 자동으로 만들고 저장 뒤에는 바꿀 수 없습니다.<br>'
+    + '<div class="adm-note">※ 왼쪽 <b>목록</b>(예: 국가_코드)을 고르면 오른쪽에 그 목록의 <b>값</b>이 트리로 나옵니다(값 밑에 하위 값, 목록 포함 최대 ' + ACO_MAXLV + '단계 — 수정 중 [＋ 하위], 새 목록 · 새 값 밑에는 [저장]한 뒤 추가). 다른 화면은 <b>식별자</b>로 목록을 불러 고르기 칸에 씁니다 — 그래서 식별자는 항목명에서 자동으로 만들고 저장 뒤에는 바꿀 수 없습니다.<br>'
     + '※ 다른 화면이 쓰는 코드라 저장된 목록 · 값은 지우지 않고 <b>사용</b>을 끕니다(사용 안 함이면 고르기 칸에 안 나옴 — 제 해석). [삭제]는 저장 전 새 항목만 있습니다.</div></div>';
 }
 function acoGroupHtml(cur, ed, E) {
@@ -266,6 +269,8 @@ function acoGroupHtml(cur, ed, E) {
     + (ed ? gf('항목명 <span class="req">*</span>', inp('g', g, 'title', '예: 국가 코드', 'aco-gtitle'), 'title')
       : '<div class="aco-gtitle-v">' + acoE(g.title) + ' ' + pill(g) + '</div>')
     + gf('식별자', idCell('g', g))
+    // [2026.12.17 남주] 목록에도 AS-IS 코드 보여 줌 — GET /categories 가 목록 · 값 같은 칸이라 어차피 옴. AS-IS 도 최상위 AS-IS 코드는 못 고침(isEditableAsIsCode) → 수정 중에도 읽기만
+    + gf('AS-IS 코드', '<span class="adm-code">' + acoE(g.code || '-') + '</span>')
     + gf('설명', ed ? inp('g', g, 'note', '', '', '240px') : '<span>' + acoE(g.note || '-') + '</span>', 'note')
     // [2026.12.09 남주] 목록(대분류) 머리에서 정렬순서 뺌(요청) — 값(sort)은 남겨 왼쪽 목록 순서에 그대로 씀, 새 목록은 맨 뒤 번호 자동
     + (ed ? gf('사용', chk('g', g), 'used') : '')
@@ -287,16 +292,18 @@ function acoGroupHtml(cur, ed, E) {
     var td = function (k, body) { return '<td' + (ed && !x._new && acoFieldChg('i', x, k) ? ' class="aco-chg"' : '') + '>' + body + '</td>'; };
     if (!ed) return '<tr class="' + (x.used && !acoParentOff(x) ? '' : 'aas-ended') + '"><td class="num adm-muted">' + x.id + '</td><td>' + nameCell(f, f.lv === 2 ? '<b>' + acoE(x.title) + '</b>' : '<span class="aco-l3">' + acoE(x.title) + '</span>') + '</td><td>' + idCell('i', x) + '</td>'
       + '<td class="adm-code">' + acoE(x.code || '-') + '</td><td class="num">' + acoE(x.sort) + '</td><td>' + usePill(x) + '</td><td class="adm-muted">' + acoE(x.note || '-') + '</td></tr>';
-    var sub = f.lv < ACO_MAXLV ? '<button class="adm-btn sm" onclick="acoEdAddItem(' + x.id + ')" title="이 값 밑에 하위 값 추가 (' + (f.lv + 1) + '단계)">＋ 하위</button>'
+    var sub = x._new ? '<span class="aco-after">저장 뒤 하위 추가</span>'   // [2026.12.21] 저장 전 값 밑에는 추가 못 함(AS-IS 와 같음)
+      : f.lv < ACO_MAXLV ? '<button class="adm-btn sm" onclick="acoEdAddItem(' + x.id + ')" title="이 값 밑에 하위 값 추가 (' + (f.lv + 1) + '단계)">＋ 하위</button>'
       : '<button class="adm-btn sm" disabled title="최대 ' + ACO_MAXLV + '단계까지 만들 수 있습니다">＋ 하위</button>';
     return '<tr class="' + (x._new ? 'aco-new' : '') + (x.used ? '' : ' aco-offrow') + '"><td class="num adm-muted">' + (x._new ? '-' : x.id) + '</td>'
       + td('title', nameCell(f, inp('i', x, 'title', '필수'))) + '<td>' + idCell('i', x) + '</td>' + td('code', inp('i', x, 'code', '')) + td('sort', inp('i', x, 'sort', '', 'num'))
       + td('used', chk('i', x)) + td('note', inp('i', x, 'note', ''))
       + '<td class="aco-act">' + sub + (x._new ? '<button class="adm-btn sm del" onclick="acoEdDel(\'i\',' + x.id + ')">삭제</button>' : '') + '</td></tr>';
-  }).join('') : '<tr><td colspan="' + ec + '" class="aas-empty">' + (ed ? '값이 없습니다. [＋ 값 추가]로 넣으세요.' : '값이 없습니다.') + '</td></tr>';
+  }).join('') : '<tr><td colspan="' + ec + '" class="aas-empty">' + (!ed ? '값이 없습니다.' : g._new ? '값이 없습니다. 새 목록은 [저장]한 뒤 값을 추가할 수 있습니다.' : '값이 없습니다. [＋ 값 추가]로 넣으세요.') + '</td></tr>';
   var tbar = '<div class="aco-tbar"><b>값</b> <span class="adm-muted">' + items.length + '개</span>'
     + (anyKids && !cur.show ? '<button class="adm-btn sm" onclick="acoFoldAll(false)">모두 펼치기</button><button class="adm-btn sm" onclick="acoFoldAll(true)">모두 접기</button>' : '')
-    + '<span class="aas-sp"></span>' + (ed ? '<button class="adm-btn sm" onclick="acoEdAddItem()" title="목록 바로 밑(2단계)에 값 추가">＋ 값 추가</button>' : '') + '</div>';
+    + '<span class="aas-sp"></span>' + (!ed ? '' : g._new ? '<span class="aco-after">새 목록은 [저장]한 뒤 값을 추가할 수 있습니다</span>'   // [2026.12.21] AS-IS 와 같음
+      : '<button class="adm-btn sm" onclick="acoEdAddItem()" title="목록 바로 밑(2단계)에 값 추가">＋ 값 추가</button>') + '</div>';
   return head + tbar
     + '<div class="aas-scroll"><table class="adm-table aas-table aco-table' + (ed ? ' ed' : '') + '"><thead><tr><th class="num">ID</th><th>항목명' + (ed ? ' <span class="req">*</span>' : '') + '</th><th title="다른 화면이 부르는 이름 — 자동, 저장 뒤 고칠 수 없음">식별자</th><th>AS-IS 코드</th><th class="num">정렬순서</th><th>사용</th><th>설명</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
@@ -320,6 +327,7 @@ function acoGroupHtml(cur, ed, E) {
     + '.aco-gname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aco-gside{display:inline-flex;align-items:center;gap:6px;flex:none}'
     + '.aco-gside em{font-style:normal;font-size:11px;font-weight:700;color:#94a3b8}.aco-off .aco-gname{color:#94a3b8}'
     + '.aco-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#f59e0b}.aco-dot.red{background:#dc2626}'
+    + '.aco-after{font-size:12.5px;color:#475569;white-space:nowrap}'
     + '.aco-side-add{padding:8px 6px 4px;border-top:1px solid var(--sk-border,#e5e7eb);margin-top:6px}.aco-side-add .adm-btn{width:100%}.aco-empty-s{padding:10px 8px;color:#94a3b8;font-size:12.5px}'
     + '.aco-edbar{gap:10px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13.5px;margin-bottom:10px}.aco-edbar b{color:#78350f}'
     + '.aco-ghead{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 22px;padding:12px 16px;border:1px solid var(--sk-border,#e5e7eb);border-radius:12px;background:#f8fafc;margin-bottom:10px}'
