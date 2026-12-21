@@ -10,7 +10,8 @@
 // - 상태는 착수완료 → 수행 → 수행(임시종료) → 종료 4가지로 통일합니다.
 //     착수완료 : 자동 등록된 상태. 첫 실행예산 승인 전(ERP 예산 I/F 전)
 //     수행     : 첫 실행예산 승인완료(ERP I/F 완료, ERP 상태 Active)
-//     수행(임시종료) : 종료일 +30일 경과. ERP에는 종료를 보내지 않음(현행 ProjectList.vue:612-629 와 같은 기준)
+//     수행(임시종료) : 종료일 +30일 경과. ERP에는 종료를 보내지 않음
+//                     수주형만 (현행 ProjectList.vue:612-629 와 같음 — 번호 10번째 글자 D · 7로 시작 안 함). 자동종료(+60일)도 수주형만
 //     종료     : 수동 종료 또는 종료일 +60일 자동종료(ERP 종료 전송)
 // - W/G·사내 개설 신청 중(기안중/검토중/반려)인 건은 아직 프로젝트가 아니므로 현황에 나오지 않습니다(개설 관리에서만 보임).
 // - 데이터는 각 유형 전용 파일의 전역 상수를 읽고, TO-BE 상태/세부 유형/들어온 곳은 PSV_TOBE 로 덮어씁니다.
@@ -21,7 +22,8 @@ let psvNameQ = '';        // 프로젝트 명
 let psvCustomerQ = '';    // 고객사
 let psvOrgQ = '';         // 매출귀속조직/신청부서
 let psvPmQ = '';          // 수행PM
-let psvTypeFilter = '';   // '' | 수주형 | 제안 | W/G | 사내 | 투자 | 선투입
+let psvTypeFilter = '';   // '' | 수주형 | 제안 | W/G | 사내 | 투자 | 선투입  (대분류)
+let psvSubFilter = '';    // '' | 세부 유형(소분류) — 대분류를 고른 뒤에만 고를 수 있음
 let psvStatusFilter = ''; // '' | 착수완료 | 수행 | 수행(임시종료) | 종료
 let psvPathFilter = '';   // '' | CRM 계약 | 사업기회 | 플랫폼 | 개설 관리 (들어온 곳)
 
@@ -47,7 +49,7 @@ const PSV_SEARCH_ICON = '<svg class="psv-ic" viewBox="0 0 24 24" width="14" heig
 const PSV_TOBE = {
   '수주형:SI-001': { sub:'SI  SI-AD',            status:'수행' },
   '수주형:SI-002': { sub:'OS  OS-운영',           status:'착수완료' },
-  '수주형:SI-003': { sub:'SI  SI-AD',            status:'착수완료' },
+  '수주형:SI-003': { sub:'SI  SI-AD',            status:'수행' },   // 수행(임시종료) 예시 — 종료일 2026-09-30 (si-project.js)
   '제안:PP-001':   { sub:'PR99  제안',            status:'수행' },
   '제안:PP-002':   { sub:'PR99  제안',            status:'착수완료' },
   '제안:PP-003':   { sub:'PR98  제안(정부)',       status:'수행' },
@@ -58,7 +60,7 @@ const PSV_TOBE = {
   '투자:INV-001':  { sub:'투자  사내IT',           status:'수행', code:'IV107785', end:'2026-08-31' },
   '투자:INV-002':  { sub:'투자  사내IT',           status:'착수완료', code:'IV107790' },
   '투자:INV-003':  { sub:'투자  인프라',           status:'수행', code:'IV107791' },
-  '선투입:ADV-001': { sub:'IV62  원가-선투입',      status:'수행', code:'IV107779', end:'2026-07-31', exc:'2026-12-31' },
+  '선투입:ADV-001': { sub:'IV62  원가-선투입',      status:'수행', code:'IV107779', end:'2026-07-31' },
   '선투입:ADV-002': { sub:'IV62  원가-선투입',      status:'착수완료', code:'IV107781' },
   '선투입:ADV-003': { sub:'IV62  원가-선투입',      status:'수행', code:'IV107782', end:'2026-10-01' },
 };
@@ -122,11 +124,11 @@ function psvNormalize(meta, key, p) {
   const end = ov.end || p.end || (String(p.period || '').split('~')[1] || '').trim();
   const pm = p.pm || p.wgLeader || '-';
   const org = p.revOrg || p.salesDept || p.requestDept || p.mainDept || '-';
-  // 수행 건만 종료일 기준으로 임시종료 / 자동종료 대상 계산
+  // 수주형 수행 건만 종료일 기준으로 임시종료 / 자동종료 대상 계산 (AS-IS 와 같은 범위 — 다른 유형은 종료일이 지나도 '수행')
   let status = base, next = '', warn = false;
   const passed = psvDaysAfter(end);
   if (base === '착수완료') next = '첫 실행예산 작성 / 승인';
-  if (base === '수행' && passed >= 30) {
+  if (base === '수행' && meta.type === '수주형' && passed >= 30) {
     status = '수행(임시종료)'; warn = true;
     next = passed >= 60 ? '자동종료 대상 (종료 조건 확인 중)' : '종료일 연장 또는 종료 / ' + psvAddDays(end, 60) + ' 자동종료 예정';
     if (ov.exc) next = '자동종료 예외 (' + ov.exc + '까지 ERP 유지)';
@@ -153,9 +155,21 @@ function psvStore(name) {
   }
 }
 
+// 2017-03-31 이전에 종료된 옛 프로젝트 (목업 예시 1건) — 상세를 열지 않고 재무담당 문의 안내만 띄움
+//   AS-IS ProjectList.vue viewDetail: prjEndDt <= '2017-03-31' 이고 상태 종료(EMP_CLOS)면 상세 대신 안내 팝업
+const PSV_OLD_END = '2017-03-31';
+const PSV_LEGACY = [
+  { type:'수주형', key:'SI-OLD-001', code:'20160315-D001', name:'2016년 영업관리 시스템 구축', sub:'SI  SI-AD', from:'CRM 계약',
+    pm:'박용준', org:'AX ERP사업부', customer:'SK텔레콤', status:'종료', next:'', warn:false, period:'2016-03-15 ~ 2017-02-28', end:'2017-02-28' },
+];
+
 // 전 유형 집계 (데이터 없는 유형은 건너뜀)
 function psvCollect() {
   const rows = [];
+  PSV_LEGACY.forEach(function (r) {
+    const meta = PSV_TYPES.find(function (m) { return m.type === r.type; });
+    rows.push(Object.assign({ color: meta.color, show: meta.show, detail: meta.detail, legacy: true }, r));
+  });
   PSV_TYPES.forEach(function (meta) {
     const store = psvStore(meta.data);
     if (!store) return;
@@ -176,6 +190,7 @@ function psvApplyFilter(rows) {
   const has = function (val, q) { return String(val == null ? '' : val).toLowerCase().includes(q); };
   return rows.filter(function (r) {
     if (psvTypeFilter && r.type !== psvTypeFilter) return false;
+    if (psvSubFilter && r.sub !== psvSubFilter) return false;
     if (psvPathFilter && r.from !== psvPathFilter) return false;
     if (psvStatusFilter && r.status !== psvStatusFilter) return false;
     if (code && !has(r.code, code)) return false;
@@ -191,53 +206,65 @@ function psvInjectStyle() {
   if (document.getElementById('psv-style')) return;
   const st = document.createElement('style'); st.id = 'psv-style';
   st.textContent = `
-   .psv-wrap{max-width:1180px;margin:0 auto;padding:4px 2px 40px}
+   .psv-wrap{max-width:1360px;margin:0 auto;padding:4px 2px 40px}
    .psv-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:6px}
    .psv-title{font-size:21px;font-weight:900;color:#0f172a}
-   .psv-sub{font-size:12.5px;color:#64748b;margin:2px 0 0}
+   .psv-sub{font-size:14px;color:#64748b;margin:2px 0 0}
    .psv-chips{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0 10px}
-   .psv-chip{display:flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:700;color:#334155}
+   .psv-chip{display:flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:700;color:#334155}
    .psv-chip b{font-weight:900}
-   .psv-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin-bottom:12px}
-   .psv-toolbar input,.psv-toolbar select{border:1px solid #d1d5db;border-radius:8px;padding:8px 10px;font-size:12.5px;font-family:inherit;color:#0f172a;background:#fff}
-   .psv-toolbar input{flex:1 1 130px;min-width:112px}
-   .psv-toolbar .psv-sel{flex:0 0 auto;min-width:120px;cursor:pointer}
-   .psv-search{position:relative;display:flex;flex:1 1 150px;min-width:128px}
+   .psv-toolbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+   .psv-toolbar input,.psv-toolbar select{border:1px solid #d1d5db;border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;color:#0f172a;background:#fff}
+   .psv-toolbar input,.psv-toolbar .psv-sel{width:100%;min-width:0;box-sizing:border-box}
+   .psv-toolbar .psv-sel{cursor:pointer}
+   .psv-tb-act{display:flex;gap:8px}
+   .psv-tb-act .psv-btn{flex:1}
+   .psv-search{position:relative;display:flex;min-width:0}
    .psv-search input{flex:1 1 auto;min-width:0;padding-right:32px}
    .psv-search .psv-ic-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;background:transparent;color:#94a3b8;cursor:pointer;border-radius:6px;padding:0}
    .psv-search .psv-ic-btn:hover{background:#eef2ff;color:#1d4ed8}
    .psv-ic{display:block}
    .psv-toolbar input:focus,.psv-toolbar select:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12)}
-   .psv-btn{border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:8px 13px;font-size:12.5px;font-weight:700;color:#334155;cursor:pointer;font-family:inherit}
+   .psv-btn{border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;color:#334155;cursor:pointer;font-family:inherit}
    .psv-btn:hover{border-color:#1d4ed8;color:#1d4ed8}
    .psv-btn.pri{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
    .psv-btn.pri:hover{background:#1742b0}
-   .psv-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;font-size:12.5px}
-   .psv-table th{background:#f8fafc;text-align:left;padding:11px 12px;font-weight:800;color:#475569;border-bottom:1px solid #e5e7eb;white-space:nowrap}
-   .psv-table td{padding:11px 12px;border-bottom:1px solid #f1f5f9;color:#1f2937;vertical-align:middle}
+   .psv-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;font-size:15px}
+   .psv-table th{background:#f8fafc;text-align:left;padding:11px 12px;font-size:14px;font-weight:800;color:#475569;border-bottom:1px solid #e5e7eb;white-space:nowrap}
+   .psv-table td{font-size:15px;padding:11px 12px;border-bottom:1px solid #f1f5f9;color:#1f2937;vertical-align:middle}
    .psv-table tr:last-child td{border-bottom:0}
    .psv-table tr:hover td{background:#f8faff}
-   .psv-tbadge{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:99px;color:#fff;white-space:nowrap}
+   .psv-tbadge{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:99px;color:#fff;white-space:nowrap}
    .psv-pbadge{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:6px;white-space:nowrap}
-   .psv-sbadge{display:inline-block;font-size:11.5px;font-weight:800;white-space:nowrap}
+   .psv-sbadge{display:inline-block;font-size:15px;font-weight:800;white-space:nowrap}
    .psv-pname{font-weight:800;color:#0f172a}
-   .psv-code{font-size:11px;color:#94a3b8}
-   .psv-sub2{font-size:11px;color:#64748b;margin-top:3px;white-space:nowrap}
-   .psv-from{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:6px;white-space:nowrap;background:#f1f5f9;color:#334155}
+   .psv-code{font-size:13px;margin-top:2px;color:#94a3b8}
+   .psv-sub2{font-size:13px;color:#64748b;margin-top:3px;white-space:nowrap}
+   .psv-from{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:6px;white-space:nowrap;background:#f1f5f9;color:#334155}
    .psv-from.ext{background:#eef2ff;color:#4338ca}
-   .psv-next{font-size:11.5px;color:#475569}
+   .psv-next{font-size:14px;color:#475569}
    .psv-next.warn{color:#b45309;font-weight:700}
    .psv-flow{display:flex;align-items:stretch;gap:0;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin:0 0 12px;flex-wrap:wrap}
    .psv-st{flex:1;min-width:150px;padding:6px 10px;border-radius:8px;cursor:pointer}
    .psv-st:hover,.psv-st.on{background:#f1f5ff}
-   .psv-st b{display:block;font-size:13px}
+   .psv-st b{display:block;font-size:15px}
    .psv-st b i{font-style:normal;font-weight:900;margin-left:6px}
-   .psv-st span{display:block;font-size:11px;color:#64748b;line-height:1.45;margin-top:2px}
+   .psv-st span{display:block;font-size:13px;color:#64748b;line-height:1.45;margin-top:2px}
    .psv-sa{display:flex;align-items:center;color:#cbd5e1;font-weight:900;padding:0 2px}
-   .psv-empty{padding:40px;text-align:center;color:#94a3b8;font-size:13px}
-   .psv-link{border:1px solid #d1d5db;background:#fff;border-radius:7px;padding:5px 11px;font-size:12px;font-weight:700;color:#1d4ed8;cursor:pointer;font-family:inherit}
+   .psv-empty{padding:40px;text-align:center;color:#64748b;font-size:15px}
+   .psv-link{border:1px solid #d1d5db;background:#fff;border-radius:7px;padding:6px 12px;font-size:14px;font-weight:700;color:#1d4ed8;white-space:nowrap;cursor:pointer;font-family:inherit}
    .psv-link:hover{background:#eff6ff;border-color:#1d4ed8}
-   .psv-note{font-size:11.5px;color:#94a3b8;margin-top:12px;line-height:1.6}
+   .psv-note{font-size:13px;color:#64748b;margin-top:12px;line-height:1.6}
+   .psv-nw{white-space:nowrap}
+   .psv-table td.psv-c-name{min-width:230px}
+   .psv-table td.psv-c-next{min-width:150px}
+   .psv-code{white-space:nowrap}
+   .psv-search input[readonly]{cursor:pointer;background:#fff}
+   .psv-search .psv-clr{position:absolute;right:30px;top:50%;transform:translateY(-50%);height:24px;border:none;background:#f1f5f9;color:#475569;border-radius:6px;padding:0 7px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+   .psv-search .psv-clr:hover{background:#e2e8f0;color:#0f172a}
+   .psv-search.has input{padding-right:64px}
+   .psv-toolbar select:disabled{background:#f8fafc;color:#94a3b8;cursor:not-allowed}
+   .psv-old-msg{font-size:16px;line-height:1.7;color:#1f2937;padding:6px 2px}
    .psv-dbadge-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
    .psv-dbadge{display:inline-block;font-size:15px;font-weight:800;padding:5px 14px;border-radius:99px;border:1.5px solid;background:#fff;white-space:nowrap}
    .psv-dfrom{font-size:11.5px;color:#64748b;white-space:nowrap}
@@ -262,6 +289,7 @@ function renderProjectStatus() {
   // 필터 옵션
   const typeOpts = ['', '수주형', '제안', 'W/G', '사내', '투자', '선투입']
     .map(function (t) { return '<option value="' + t + '"' + (t === psvTypeFilter ? ' selected' : '') + '>' + (t || '전체 유형') + '</option>'; }).join('');
+  const subOpts = psvSubOpts(all);
   const statusList = ['착수완료', '수행', '수행(임시종료)', '종료'];
   const statusOpts = ['<option value="">전체 상태</option>'].concat(statusList.map(function (s) {
     return '<option value="' + s + '"' + (s === psvStatusFilter ? ' selected' : '') + '>' + s + '</option>';
@@ -275,7 +303,7 @@ function renderProjectStatus() {
   const stDesc = {
     '착수완료': '선행 단계 완료 후 자동 등록<br>첫 실행예산 승인 전 (ERP 예산 전송 전)',
     '수행': '첫 실행예산 승인완료<br>ERP 예산 전송 완료, ERP 상태 Active',
-    '수행(임시종료)': '종료일 +30일 경과<br>ERP에는 종료를 보내지 않음',
+    '수행(임시종료)': '수주형 · 종료일 +30일 경과<br>ERP에는 종료를 보내지 않음',
     '종료': '수동 종료 또는 종료일 +60일 자동종료<br>ERP 종료 전송',
   };
   const flow = statusList.map(function (s, i) {
@@ -288,17 +316,18 @@ function renderProjectStatus() {
     const scolor = PSV_STATUS_STYLE[r.status] || '#475569';
     const ext = (r.from !== '개설 관리');
     return '<tr>'
-      + '<td><div class="psv-pname">' + r.name + '</div><div class="psv-code">' + r.code + '</div></td>'
+      + '<td class="psv-c-name"><div class="psv-pname">' + r.name + '</div><div class="psv-code">' + r.code + '</div></td>'
       + '<td><span class="psv-tbadge" style="background:' + r.color + '">' + r.type + '</span><div class="psv-sub2">' + r.sub + '</div></td>'
       + '<td><span class="psv-from' + (ext ? ' ext' : '') + '">' + r.from + '</span></td>'
-      + '<td>' + r.pm + '</td>'
-      + '<td>' + r.org + '</td>'
+      + '<td class="psv-nw">' + (r.customer || '-') + '</td>'
+      + '<td class="psv-nw">' + r.pm + '</td>'
+      + '<td class="psv-nw">' + r.org + '</td>'
       + '<td style="white-space:nowrap;color:#64748b">' + r.period + '</td>'
-      + '<td><span class="psv-sbadge" style="color:' + scolor + '">' + r.status + '</span></td>'
-      + '<td><span class="psv-next' + (r.warn ? ' warn' : '') + '">' + (r.next || '-') + '</span></td>'
+      + '<td class="psv-nw"><span class="psv-sbadge" style="color:' + scolor + '">' + r.status + '</span></td>'
+      + '<td class="psv-c-next"><span class="psv-next' + (r.warn ? ' warn' : '') + '">' + (r.next || '-') + '</span></td>'
       + '<td><button class="psv-link" onclick="psvOpenDetail(\'' + r.type + '\',\'' + r.key + '\')">상세 조회</button></td>'
       + '</tr>';
-  }).join('') : '<tr><td colspan="9" class="psv-empty">조건에 맞는 프로젝트가 없습니다.</td></tr>';
+  }).join('') : '<tr><td colspan="10" class="psv-empty">조건에 맞는 프로젝트가 없습니다.</td></tr>';
 
   host.innerHTML =
     '<div class="psv-wrap">'
@@ -310,13 +339,14 @@ function renderProjectStatus() {
     + '<input class="psv-in" type="text" placeholder="프로젝트 번호" value="' + psvEsc(psvCodeQ) + '" oninput="psvSet(\'code\',this.value)" onkeydown="psvKey(event)">'
     + '<input class="psv-in" type="text" placeholder="프로젝트 명" value="' + psvEsc(psvNameQ) + '" oninput="psvSet(\'name\',this.value)" onkeydown="psvKey(event)">'
     + '<select class="psv-sel" onchange="psvSet(\'type\',this.value)">' + typeOpts + '</select>'
+    + '<select class="psv-sel" id="psv-sub-sel" onchange="psvSet(\'sub\',this.value)"' + (psvTypeFilter ? '' : ' disabled') + '>' + subOpts + '</select>'
     + '<select class="psv-sel" onchange="psvSet(\'status\',this.value)">' + statusOpts + '</select>'
-    + '<span class="psv-search"><input type="text" placeholder="고객사" value="' + psvEsc(psvCustomerQ) + '" oninput="psvSet(\'customer\',this.value)" onkeydown="psvKey(event)"><button type="button" class="psv-ic-btn" title="고객사 검색" onclick="psvOpenCustomer()">' + PSV_SEARCH_ICON + '</button></span>'
-    + '<span class="psv-search"><input type="text" placeholder="매출귀속조직" value="' + psvEsc(psvOrgQ) + '" oninput="psvSet(\'org\',this.value)" onkeydown="psvKey(event)"><button type="button" class="psv-ic-btn" title="조직 검색" onclick="psvOpenOrg()">' + PSV_SEARCH_ICON + '</button></span>'
-    + '<span class="psv-search"><input type="text" placeholder="수행PM" value="' + psvEsc(psvPmQ) + '" oninput="psvSet(\'pm\',this.value)" onkeydown="psvKey(event)"><button type="button" class="psv-ic-btn" title="구성원 검색" onclick="psvOpenMember()">' + PSV_SEARCH_ICON + '</button></span>'
+    + psvPickField('customer', '고객사', psvCustomerQ, 'psvOpenCustomer()')
+    + psvPickField('org', '매출귀속조직', psvOrgQ, 'psvOpenOrg()')
+    + psvPickField('pm', '수행PM', psvPmQ, 'psvOpenMember()')
     + '<select class="psv-sel" onchange="psvSet(\'path\',this.value)">' + pathOpts + '</select>'
-    + '<button class="psv-btn pri" onclick="psvSearchGo()">조회</button>'
-    + '<button class="psv-btn" onclick="psvResetFilter()">초기화</button>'
+    + '<span class="psv-tb-act"><button class="psv-btn pri" onclick="psvSearchGo()">조회</button>'
+    + '<button class="psv-btn" onclick="psvResetFilter()">초기화</button></span>'
     + '</div>'
     + '<div class="psv-listhead"><div class="psv-total">총 <strong>' + rows.length + '</strong> 건</div>'
     + '<div class="psv-listact">'
@@ -325,13 +355,13 @@ function renderProjectStatus() {
     + '</div></div>'
     + '<div class="psv-tablewrap" id="psv-tablewrap">'
     + '<table class="psv-table"><thead><tr>'
-    + '<th>프로젝트</th><th>유형 / 세부 유형</th><th>들어온 곳</th><th>PM</th><th>매출귀속부서</th><th>수행기간</th><th>상태</th><th>다음 할 일</th><th></th>'
+    + '<th>프로젝트</th><th>유형 / 세부 유형</th><th>들어온 곳</th><th>고객사</th><th>수행PM</th><th>매출귀속조직</th><th>수행기간</th><th>상태</th><th>다음 할 일</th><th></th>'
     + '</tr></thead><tbody>' + body + '</tbody></table>'
     + '<button class="psv-fsexit" onclick="psvToggleFs()" title="원래 크기로" aria-label="전체화면 종료">' + PSV_FS_ICON_IN + '<span>닫기</span></button>'
     + '</div>'
     + '<div class="psv-note">※ 프로젝트는 선행 단계가 끝나면 자동 등록되고, 처음 상태는 모두 <b>착수완료</b>입니다. 이 화면에서 직접 등록하지 않습니다.<br>'
     + '※ W/G / 사내(MIS 등록 유형)는 <b>프로젝트 개설 관리</b>에서 비용 결재가 승인완료되면 자동 등록됩니다. 신청 중인 건은 개설 관리에서만 보입니다.<br>'
-    + '※ 수행(임시종료) 건은 종료일 +60일이 되면 종료 조건을 확인해 자동종료됩니다. 연장이 필요하면 프로젝트 종료 화면에서 종료일을 바꾸거나 자동종료 예외를 등록하세요.</div>'
+    + '※ 수행(임시종료)와 자동종료는 <b>수주형</b>에만 해당합니다. 수행(임시종료) 건은 종료일 +60일이 되면 종료 조건을 확인해 자동종료됩니다. 연장이 필요하면 프로젝트 종료 화면에서 종료일을 바꾸거나 자동종료 예외를 등록하세요.</div>'
     + '</div>';
 
   psvInjectFsStyle();
@@ -350,18 +380,41 @@ function psvSet(field, v) {
     case 'customer': psvCustomerQ = v; break;
     case 'org':      psvOrgQ = v; break;
     case 'pm':       psvPmQ = v; break;
-    case 'type':     psvTypeFilter = v; break;
+    case 'type':     psvTypeFilter = v; psvSubFilter = ''; psvFillSub(); break;
+    case 'sub':      psvSubFilter = v; break;
     case 'status':   psvStatusFilter = v; break;
     case 'path':     psvPathFilter = v; break;
   }
 }
+// 세부 유형(소분류) 목록 — 고른 대분류 안의 세부 유형만. 대분류를 안 고르면 칸을 막아 둠
+function psvSubOpts(all) {
+  const subList = psvTypeFilter ? Array.from(new Set(all.filter(function (r) { return r.type === psvTypeFilter; }).map(function (r) { return r.sub; }))) : [];
+  return ['<option value="">' + (psvTypeFilter ? '전체 세부 유형' : '세부 유형 (유형 먼저 선택)') + '</option>'].concat(subList.map(function (t) {
+    return '<option value="' + psvEsc(t) + '"' + (t === psvSubFilter ? ' selected' : '') + '>' + t + '</option>';
+  })).join('');
+}
+// 유형을 바꾸면 세부 유형 칸만 다시 채움 (조회는 [조회]를 눌러야 적용 — 다른 칸과 같음)
+function psvFillSub() {
+  const el = document.getElementById('psv-sub-sel');
+  if (!el) return;
+  el.innerHTML = psvSubOpts(psvCollect());
+  el.disabled = !psvTypeFilter;
+}
 function psvKey(e) { if (e && e.key === 'Enter') psvSearchGo(); }
+// 고객사 · 매출귀속조직 · 수행PM — 직접 입력 없이 칸을 누르면 검색 팝업 (AS-IS 와 같음, 고른 값의 ID 로 조회)
+function psvPickField(field, label, val, openFn) {
+  return '<span class="psv-search' + (val ? ' has' : '') + '">'
+    + '<input type="text" readonly placeholder="' + label + ' (눌러서 검색)" value="' + psvEsc(val) + '" onclick="' + openFn + '" aria-label="' + label + ' 검색">'
+    + (val ? '<button type="button" class="psv-clr" onclick="psvClearField(\'' + field + '\')" aria-label="' + label + ' 지우기">지우기</button>' : '')
+    + '<button type="button" class="psv-ic-btn" onclick="' + openFn + '" aria-label="' + label + ' 검색">' + PSV_SEARCH_ICON + '</button></span>';
+}
+function psvClearField(field) { psvSet(field, ''); renderProjectStatus(); }
 function psvSearchGo() { renderProjectStatus(); }
 // 상태 흐름 칸 클릭 — 그 상태로 바로 거름 (같은 칸을 다시 누르면 해제)
 function psvOnStatus(v) { psvStatusFilter = v; renderProjectStatus(); }
 function psvResetFilter() {
   psvCodeQ = ''; psvNameQ = ''; psvCustomerQ = ''; psvOrgQ = ''; psvPmQ = '';
-  psvTypeFilter = ''; psvStatusFilter = ''; psvPathFilter = '';
+  psvTypeFilter = ''; psvSubFilter = ''; psvStatusFilter = ''; psvPathFilter = '';
   renderProjectStatus();
 }
 
@@ -369,6 +422,9 @@ function psvResetFilter() {
 function psvOpenDetail(type, key) {
   const meta = PSV_TYPES.find(function (m) { return m.type === type; });
   if (!meta) return;
+  // 2017-03-31 이전에 종료된 프로젝트 — 상세를 열지 않고 안내 (AS-IS ProjectList.vue viewDetail 과 같음)
+  const old = PSV_LEGACY.find(function (r) { return r.type === type && r.key === key; });
+  if (old && old.status === '종료' && old.end <= PSV_OLD_END) { psvOldNotice(); return; }
   psvExitFs();
   const desc = { kind: 'psvDetail', type: type, key: key };
   // 프로젝트는 새 탭으로(이미 열린 프로젝트면 그 탭 포커스) — 인터넷 새 탭처럼
@@ -383,6 +439,12 @@ function psvOpenDetail(type, key) {
       window.tabTagProject(p.code || '', p.name || '', desc);
     }
   } catch (e) {}
+}
+
+function psvOldNotice() {
+  psvShowModal('상세 실적 문의 안내');
+  document.getElementById('psv-md-body').innerHTML = '<div class="psv-old-msg">2017년 3월 31일 이전에 종료된 프로젝트입니다.<br>이 프로젝트의 상세 실적은 <b>재무담당자</b>에게 문의해 주십시오.</div>';
+  document.getElementById('psv-md-foot').innerHTML = '<button class="psv-btn pri" onclick="psvCloseModal()">확인</button>';
 }
 
 // 목록 다운로드 — 목업 스텁
@@ -412,7 +474,7 @@ function psvInjectFsStyle() {
   const st = document.createElement('style'); st.id = 'psv-fs-style';
   st.textContent = `
    .psv-listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}
-   .psv-total{font-size:13px;color:#475569}
+   .psv-total{font-size:14px;color:#475569}
    .psv-total strong{color:#1d4ed8;font-weight:800}
    .psv-listact{display:flex;gap:8px;align-items:center}
    .psv-fsbtn{display:inline-flex;align-items:center;justify-content:center}
