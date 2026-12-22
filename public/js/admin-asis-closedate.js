@@ -17,6 +17,9 @@
 //   · [2026.12.09 남주] 마감일이 지난 줄(마감됨 · 지금 마감월)은 고치기도 막음 — [수정] 눌러도 날짜가 글자로만 보이고, 마감 전 줄 · 새로 넣은 줄만 고침/지움
 //   · 표 위에 지금 기준(마감월 → 당월 실적 + 계획 → 그다음 달부터 계획)과 줄마다 상태(마감됨 · 지금 마감월 · 마감 전)
 //   · 시간: 지금처럼 날짜만 넣고 00:00 으로 보임 — 실제 데이터에 시간이 있는지 보고 정하기로 함(2026.12.02 남주)
+//   · [2026.12.22 남주] 지우기는 마지막 달부터만 — AS-IS 저장(AccountDayLogic.saveListAccountDay)이 앞 달 줄에서 '이전 결산일'을 채우므로
+//     중간 달을 지워 앞 달이 비면 서버가 저장을 막음. [삭제]는 맨 마지막 달에만 보이고, 저장 때 달이 이어지는지 한 번 더 봄
+//     날짜만(시간 없음) — AS-IS 서버 칸이 LocalDate
 // ════════════════════════════════════════════════════════════════
 
 // [2026.12.07] UX 점검 — 표 · 기준 줄 · 표 위 줄 최대 너비 960px(날짜 칸이 375px씩 퍼져 있었음) · 수정 중 줄마다 붙던 '지울 수 없음' 없앰(지울 수 있는 줄에만 [삭제]) ·
@@ -34,6 +37,8 @@ function acxCloseYm(d) {
   acxKeys(d).forEach(function (k) { if (d[k] && d[k].c && d[k].c <= t && k > best) best = k; });
   return best;
 }
+function acxLast(d) { var ks = acxKeys(d); return ks[ks.length - 1] || ''; }   // 맨 마지막 적용연월 — 이 달만 지울 수 있음
+function acxCanDel(k) { return (ACX_ED.add[k] || !acxPast(k, ADM_CLOSEDATE)) && k === acxLast(ACX_ED.data); }
 function acxPast(k, d) { d = d || acxData(); return !!(d[k] && d[k].c && d[k].c <= acxToday()); }
 function acxYears() {
   var set = {}; acxKeys().forEach(function (k) { set[k.slice(0, 4)] = 1; }); set[String(new Date().getFullYear())] = 1;
@@ -60,6 +65,7 @@ function acxEdAdd() {
 function acxEdSet(k, f, v) { ACX_ED.data[k][f] = v; delete ACX_ED.err[k + '.' + f]; asiteRender(); }
 function acxEdDel(k) {
   if (!ACX_ED.add[k] && acxPast(k, ADM_CLOSEDATE)) return;   // 지난 달 줄은 지울 수 없음
+  if (k !== acxLast(ACX_ED.data)) { admToast('마지막 달(' + acxYmText(acxLast(ACX_ED.data)) + ')부터 지울 수 있습니다. 중간 달이 비면 저장되지 않습니다.'); return; }
   delete ACX_ED.data[k]; delete ACX_ED.add[k];
   Object.keys(ACX_ED.err).forEach(function (e) { if (e.indexOf(k + '.') === 0) delete ACX_ED.err[e]; });
   asiteRender();
@@ -82,6 +88,9 @@ function acxEdSave() {
     else if (r.c && pv && pv.c && r.c <= pv.c) err[k + '.c'] = '앞 달 마감일(' + pv.c + ')보다 뒤여야 합니다.';
   });
   var bad = Object.keys(err);
+  // [2026.12.22] 달이 이어지는지 — 앞 달이 빈 달은 서버가 저장을 막음(AS-IS saveListAccountDay)
+  var gap = ks.filter(function (k, i) { return i && k !== acxNextYm(ks[i - 1]); })[0];
+  if (!bad.length && gap) { admCloseYear = gap.slice(0, 4); asiteRender(); admToast(acxYmText(gap) + ' 앞 달이 비어 있어 저장할 수 없습니다. 달은 빠짐없이 이어져야 합니다.'); return; }
   if (bad.length) { ACX_ED.err = err; admCloseYear = bad.sort()[0].slice(0, 4); asiteRender(); admToast('입력 내용을 확인해 주세요.'); return; }
   var n = acxDirty();
   if (!n) { ACX_ED = null; asiteRender(); admToast('바뀐 내용이 없습니다.'); return; }
@@ -106,9 +115,9 @@ function acxHtml() {
   var ysel = '<div class="aas-searchbox"><div class="aas-sf"><label>적용연도</label><select class="adm-filter"' + (ed ? ' disabled title="수정 중에는 연도를 바꿀 수 없습니다"' : '') + ' onchange="acxYear(this.value)">'
     + ys.map(function (y) { return '<option' + (y === admCloseYear ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></div><span class="adm-muted apr-hint">고르면 바로 바뀝니다.</span></div>';
   var keys = acxKeys(d).filter(function (k) { return k.slice(0, 4) === admCloseYear; }).reverse();
-  var delCol = ed && keys.some(function (k) { return ACX_ED.add[k] || !acxPast(k, ADM_CLOSEDATE); });   // [2026.12.07] 지울 수 있는 줄이 하나도 없으면 [삭제] 칸 자체를 안 보임
+  var delCol = ed && keys.some(acxCanDel);   // [2026.12.07] 지울 수 있는 줄이 하나도 없으면 [삭제] 칸 자체를 안 보임
   var bar = ed
-    ? '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>마감 전 달만 고치거나 지울 수 있습니다. 날짜를 고친 뒤 [저장]을 누르세요.</span><span class="aas-sp"></span>'
+    ? '<div class="adm-toolbar aas-bar aco-edbar"><b>수정 중</b><span>마감 전 달만 고칠 수 있고, 지우기는 마지막 달부터 합니다. 날짜를 고친 뒤 [저장]을 누르세요.</span><span class="aas-sp"></span>'
       + '<span class="adm-muted">바뀐 것 <b>' + acxDirty() + '</b>건</span><button class="adm-btn" onclick="acxEdAdd()">＋ 결산월 추가</button>'
       + '<button class="adm-btn" onclick="acxEdCancel()">취소</button><button class="adm-btn pri" onclick="acxEdSave()">저장</button></div>'
     : '<div class="adm-toolbar aas-bar"><span class="acd-title acx-title">' + admEsc(admCloseYear) + '년 회계결산일자 <span class="adm-muted">' + keys.length + '개월</span></span><span class="aas-sp"></span>'
@@ -127,7 +136,7 @@ function acxHtml() {
       return '<td class="num' + (chg ? ' apr-chg' : '') + '"><input type="date" id="acx-' + k + '-' + f + '" class="aco-in' + (m ? ' apr-bad' : '') + '" value="' + admEsc(r[f] || '') + '" onchange="acxEdSet(\'' + k + '\',\'' + f + '\',this.value)">'
         + (m ? '<div class="apr-err">' + m + '</div>' : '') + '</td>';
     };
-    var canDel = isNew || !acxPast(k, ADM_CLOSEDATE);
+    var canDel = acxCanDel(k);
     return '<tr' + (isNew ? ' class="aco-new"' : '') + '><td style="text-align:center"><b>' + acxYmText(k) + '</b></td>' + cell('s') + cell('c')
       + '<td style="text-align:center">' + (isNew ? '<span class="adm-pill gray">저장 전</span>' : st(k)) + '</td>'
       + (delCol ? '<td style="text-align:center">' + (canDel ? '<button class="adm-btn sm del" onclick="acxEdDel(\'' + k + '\')">삭제</button>'
@@ -137,7 +146,8 @@ function acxHtml() {
     + '<table class="adm-table aas-table acx-table' + (ed ? ' ed' : '') + '"><thead><tr><th style="text-align:center">적용 연월</th><th class="num">회계 결산 일시' + (ed ? ' <span class="req">*</span>' : '') + '</th>'
     + '<th class="num">회계 마감 일시' + (ed ? ' <span class="req">*</span>' : '') + '</th><th style="text-align:center">상태</th>' + (delCol ? '<th></th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table>'
     + '<div class="adm-note">※ 회계팀 공지에 따라 운영자가 매달 넣습니다. <b>마감일이 지난 가장 최근 달</b>이 마감월이 되어, 수행원가 화면의 실적 / 계획 월 구분 기준이 됩니다.<br>'
-    + '※ [＋ 결산월 추가]는 마지막 적용연월의 다음 달을 넣습니다. 마감일이 지난 달은 고치거나 지울 수 없습니다. 시간은 실제 데이터를 보고 정합니다(지금은 날짜만).</div></div>';
+    + '※ [＋ 결산월 추가]는 마지막 적용연월의 다음 달을 넣습니다. 마감일이 지난 달은 고치거나 지울 수 없습니다.<br>'
+    + '※ 지우기는 <b>마지막 달부터</b>만 됩니다 — 중간 달이 비면 그다음 달을 저장할 수 없습니다. 날짜만 넣습니다(시간 없음).</div></div>';
 }
 
 // ── 등록: 'closedate' 키를 이 화면으로 ──

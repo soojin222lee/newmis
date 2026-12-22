@@ -5,6 +5,7 @@
 # [2026.12.07 남주] UX 점검 — 표 · 기준 줄 · 표 위 줄 최대 너비 960px(날짜 칸이 375px씩 퍼져 있었음) · 수정 중 줄마다 붙던 '지울 수 없음' 없앰 →
 #   지울 수 있는 줄에만 [삭제], 지울 수 있는 줄이 없으면 그 칸 자체를 안 보임 · 마감일 · 건수 · 안내 글자 진하게
 # [2026.12.09 남주] 마감일이 지난 줄(마감됨 · 지금 마감월)은 고치기도 막음 — 수정 모드에서도 날짜가 글자로만 보임. 마감 전 줄 · 새로 넣은 줄만 고치고 지움
+# [2026.12.22 남주] 지우기는 마지막 달부터만 · 저장 때 달이 이어지는지 검사 — AS-IS 저장(AccountDayLogic.saveListAccountDay)이 앞 달 줄에서 이전 결산일을 채워, 앞 달이 비면 서버가 저장을 막음 · 날짜만(서버 칸 LocalDate)
 screen:
   id: s-admin-closedate
   name: 회계결산일자
@@ -47,19 +48,19 @@ elements:
   - { id: txt-closedate-basis, label: "지금 기준 (마감월 → 당월 실적 + 계획 → 그다음 달부터 계획)", type: text, crud: R, area: "표 위", event: none,
       front: { handler: "acxBasis", file: "admin-asis-closedate.js:acxBasis", logic: "마감일이 오늘 이전인 가장 최근 달 = 마감월(close-month.js cmCloseInfo 와 같은 규칙). 수정 중에는 '지금 기준(저장하면)'으로 고친 값 기준" }, backend: null, result: "기준 안내" }
   - { id: grid-closedate, label: "회계결산일자 표 (적용 연월 · 회계 결산 일시 · 회계 마감 일시 · 상태)", type: grid, crud: R, area: "가운데", event: none,
-      front: { handler: "acxHtml", file: "admin-asis-closedate.js:acxHtml", logic: "고른 해의 줄을 최근 달부터. 상태: 지금 마감월(파랑) · 마감됨(초록) · 마감 전(주황). 시간은 지금 00:00 으로 보임(데이터 보고 정함)" }, backend: null, result: "월별 결산 · 마감일" }
+      front: { handler: "acxHtml", file: "admin-asis-closedate.js:acxHtml", logic: "고른 해의 줄을 최근 달부터. 상태: 지금 마감월(파랑) · 마감됨(초록) · 마감 전(주황). 날짜만(시간 없음 — AS-IS 서버 칸 LocalDate, 12/22)" }, backend: null, result: "월별 결산 · 마감일" }
   - { id: btn-closedate-edit, label: "수정 (표 위)", type: button, crud: N, area: "표 위 툴바", event: onclick,
       front: { handler: "acxEdit()", file: "admin-asis-closedate.js:acxEdit", logic: "수정 모드 — 날짜 칸이 입력칸, 툴바는 '수정 중 · 바뀐 것 N건 · [＋ 결산월 추가] [취소] [저장]'" }, backend: null, result: "수정 모드" }
   - { id: btn-closedate-add, label: "＋ 결산월 추가 (수정 모드)", type: button, crud: C, area: "수정 중 줄", event: onclick,
       front: { handler: "acxEdAdd()", file: "admin-asis-closedate.js:acxEdAdd", logic: "마지막 적용연월의 다음 달 줄을 넣음(파란 줄 · '저장 전'). 해가 바뀌면 그 해로 이동 · 결산일 칸에 커서" }, backend: null, result: "새 줄" }
   - { id: inp-closedate-dates, label: "회계 결산일 · 회계 마감일 입력 (수정 모드)", type: input, crud: U, area: "표 (수정 모드)", event: onchange,
       front: { handler: "acxEdSet(연월,'s'|'c',값)", file: "admin-asis-closedate.js:acxEdSet", logic: "마감 전 줄 · 새로 넣은 줄만 입력칸. 마감일이 지난 줄(마감됨 · 지금 마감월)은 날짜가 회색 글자로만 보이고 마우스를 올리면 '마감된 달은 고칠 수 없습니다'(2026.12.09). 날짜 고르기. 고친 칸 노란 바탕. 지금 기준 줄이 고친 값으로 다시 계산됨. 저장 검사도 고칠 수 있는 줄만(acxEdSave)" }, backend: null, result: "저장 전 변경" }
-  - { id: btn-closedate-del, label: "삭제 (수정 모드 · 마감 전 줄만)", type: button, crud: D, area: "표 줄 끝", event: onclick,
-      front: { handler: "acxEdDel(연월)", file: "admin-asis-closedate.js:acxEdDel", logic: "저장 전 새 줄과, 저장된 마감일이 아직 안 온 줄만. 마감일이 지난 줄은 버튼 없음(실적 / 계획 구분 · 결산월의 근거 — 고치지도 못함, 안내는 수정 중 줄 문장 '마감 전 달만 고치거나 지울 수 있습니다.'). 지울 수 있는 줄이 하나도 없으면 [삭제] 칸 자체가 안 보임(12/07)" }, backend: null, result: "줄 없어짐(저장 때 반영)" }
+  - { id: btn-closedate-del, label: "삭제 (수정 모드 · 마지막 달만)", type: button, crud: D, area: "표 줄 끝", event: onclick,
+      front: { handler: "acxEdDel(연월)", file: "admin-asis-closedate.js:acxEdDel", logic: "맨 마지막 적용연월 줄만(12/22 — 중간 달이 비면 AS-IS 서버가 그다음 달 저장을 막음, 다른 줄을 누르면 '마지막 달(YYYY-MM)부터 지울 수 있습니다…' 토스트). 그중에서도 저장 전 새 줄과, 저장된 마감일이 아직 안 온 줄만. 마감일이 지난 줄은 버튼 없음(실적 / 계획 구분 · 결산월의 근거 — 고치지도 못함, 안내는 수정 중 줄 문장 '마감 전 달만 고치거나 지울 수 있습니다.'). 지울 수 있는 줄이 하나도 없으면 [삭제] 칸 자체가 안 보임(12/07)" }, backend: null, result: "줄 없어짐(저장 때 반영)" }
   - { id: btn-closedate-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "수정 중 줄", event: onclick,
       front: { handler: "acxEdCancel()", file: "admin-asis-closedate.js:acxEdCancel", logic: "저장하지 않은 변경을 모두 버리고 보기 모드로" }, backend: null, result: "보기 모드" }
   - { id: btn-closedate-ed-save, label: "저장 (수정 모드)", type: button, crud: U, area: "수정 중 줄", event: onclick,
-      front: { handler: "acxEdSave()", file: "admin-asis-closedate.js:acxEdSave", logic: "검사: 결산일 · 마감일 필수, 결산일 ≤ 마감일, 마감일은 그 달 1일 이후, 앞 달 마감일보다 뒤. 틀리면 칸 아래 안내 + 첫 틀린 해로 이동. 저장하면 '회계결산일자를 저장했습니다. (N건)', 마감월이 바뀌면 '마감월이 A → B로 바뀌었습니다.'를 덧붙임. admCloseDatePersist 로 저장 → close-month.js 가 읽음" }, backend: null, result: "토스트 · 보기 모드" }
+      front: { handler: "acxEdSave()", file: "admin-asis-closedate.js:acxEdSave", logic: "검사: 결산일 · 마감일 필수, 결산일 ≤ 마감일, 마감일은 그 달 1일 이후, 앞 달 마감일보다 뒤, 달이 빠짐없이 이어짐(12/22 — 비면 'YYYY-MM 앞 달이 비어 있어 저장할 수 없습니다.' 토스트). 틀리면 칸 아래 안내 + 첫 틀린 해로 이동. 저장하면 '회계결산일자를 저장했습니다. (N건)', 마감월이 바뀌면 '마감월이 A → B로 바뀌었습니다.'를 덧붙임. admCloseDatePersist 로 저장 → close-month.js 가 읽음" }, backend: null, result: "토스트 · 보기 모드" }
   - { id: txt-closedate-ed-count, label: "바뀐 것 N건 (수정 모드)", type: text, crud: N, area: "수정 중 줄", event: none,
       front: { handler: "acxDirty()", file: "admin-asis-closedate.js:acxDirty", logic: "새 줄 · 날짜가 바뀐 줄 · 지운 줄 수" }, backend: null, result: "건수" }
 
@@ -69,5 +70,5 @@ requirements:
   - { id: FR-ACD-03, text: "관리자는 [수정] 뒤 결산일 · 마감일을 표에서 바로 고치고 [저장] 한 번으로 반영하거나 [취소]로 버릴 수 있어야 한다" }
   - { id: FR-ACD-04, text: "관리자는 마지막 적용연월의 다음 달을 [＋ 결산월 추가]로 넣을 수 있어야 하며, 있는 달을 덮어쓸 수 없어야 한다" }
   - { id: FR-ACD-05, text: "결산일 · 마감일이 비었거나, 결산일이 마감일보다 뒤거나, 마감일이 그 달 1일 전이거나 앞 달 마감일보다 앞이면 저장되지 않고 칸 아래 안내가 보여야 한다" }
-  - { id: FR-ACD-06, text: "마감일이 지난 달은 고치거나 지울 수 없어야 하고, 마감일이 아직 안 온 달만 고치거나 지울 수 있어야 한다" }
+  - { id: FR-ACD-06, text: "마감일이 지난 달은 고치거나 지울 수 없어야 하고, 마감일이 아직 안 온 달만 고칠 수 있어야 하며, 지우기는 마지막 달부터만 되어 달이 빠짐없이 이어져야 한다" }
   - { id: FR-ACD-07, text: "저장으로 마감월이 바뀌면 바뀐 내용을 알려야 하며, 저장한 값은 수행원가 화면의 실적 / 계획 월 구분에 반영되어야 한다" }
