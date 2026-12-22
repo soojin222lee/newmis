@@ -155,26 +155,45 @@ function blfPersonPlanAct(r) {
   });
   return { plan, act };
 }
-// 펼친 월별 표 — '금액' → '계획 금액', 그 뒤에 '실적 금액' 칸(실적 생성된 달만), 머리 줄에 실적 · 잔여
+// 펼친 월별 표 — 달마다 직접비 · 간접비 2줄(계획 금액 · 실적 금액), 머리 줄에 실적 · 잔여
+//   [2026.12.22] AS-IS 인건비 월별 화면은 사람마다 '사내인건비'(직접비) · '사내간접비'(간접비) 2줄로 계획 · 실적을 따로 보임
+//   (PersonnelExpensesMonthManager.vue 구분 칸 accTypeNm). 그래서 여기서도 칸을 늘리지 않고 달마다 구분 2줄로 쌓음(칸으로 나누면 표가 넓어져 잘림).
+//   투입 월 · 투입 MM · 단가 · 실적 생성 여부는 두 줄을 묶음(rowspan). 맨 아래 합계는 직접비 · 간접비 · 합계 3줄.
+//   목업 금액: 간접비 = 직접비 × 15%(BLF_INDIRECT_RATE, 실적 상세 전표와 같은 비율). 실제는 P단가 간접비 × 투입 공수.
+function blfSplitAmt(v) { const d = Math.round(v / (1 + BLF_INDIRECT_RATE)); return [d, v - d]; }
 function blfDetailActual(tr, r, pa) {
   const tbl = tr.querySelector('table.aglbd-tbl');
   if (!tbl || tbl.dataset.blf) return;
   tbl.dataset.blf = '1';
-  const hr = tbl.querySelector('thead tr');
-  if (hr && hr.children.length >= 5) {
-    hr.children[3].textContent = '계획 금액';
-    hr.insertBefore(blfTh('실적 금액', 'num'), hr.children[4]);
-  }
+  tbl.classList.add('blf-dt');
+  const w = n => blfNum(n) + '원';
+  const mute = '<span class="blf-mute">–</span>';
+  if (tbl.tHead) tbl.tHead.innerHTML = '<tr><th>투입 월</th><th class="num">투입 MM</th><th class="num">단가</th><th>구분</th>'
+    + '<th class="num">계획 금액</th><th class="num">실적 금액</th><th>실적 생성 여부</th></tr>';
   const ms = (typeof agentLaborMonthsFinal === 'function') ? agentLaborMonthsFinal(r) : [];
+  let sumPlan = 0, sumAct = 0;
   [...tbl.querySelectorAll(':scope > tbody > tr')].forEach((row, i) => {    // :scope — 바깥 인력표 tbody 안이라 머리 줄까지 잡히지 않게
     const x = ms[i];
     if (!x || row.children.length < 5) return;
     const unit = (typeof laborMonthUnitFinal === 'function') ? laborMonthUnitFinal(r, x.m) : 0;
+    const amt = Math.round(x.mm * unit);
     const done = typeof agentLaborActualDoneFinal === 'function' && agentLaborActualDoneFinal(x.m);
-    row.insertBefore(blfTd(done ? '<b>' + blfNum(Math.round(x.mm * unit)) + '원</b>' : '<span class="blf-mute">–</span>', 'num'), row.children[4]);
+    sumPlan += amt; if (done) sumAct += amt;
+    const p = blfSplitAmt(amt);
+    [0, 1, 2, 4].forEach(k => { row.children[k].rowSpan = 2; });
+    row.classList.add('blf-m1');
+    row.children[3].outerHTML = '<td class="blf-kind">직접비</td><td class="num">' + w(p[0]) + '</td><td class="num">' + (done ? '<b>' + w(p[0]) + '</b>' : mute) + '</td>';
+    row.insertAdjacentHTML('afterend', '<tr class="blf-m2"><td class="blf-kind">간접비</td><td class="num">' + w(p[1]) + '</td><td class="num">' + (done ? '<b>' + w(p[1]) + '</b>' : mute) + '</td></tr>');
   });
   const fr = tbl.querySelector('tfoot tr');
-  if (fr && fr.children.length >= 5 && pa) fr.insertBefore(blfTd('<b>' + blfNum(pa.act) + '원</b>', 'num'), fr.children[4]);
+  if (fr && fr.children.length >= 5) {
+    const act = pa ? pa.act : sumAct;
+    const pp = blfSplitAmt(sumPlan), aa = blfSplitAmt(act);
+    [0, 1, 2, 4].forEach(k => { fr.children[k].rowSpan = 3; });
+    fr.children[3].outerHTML = '<td class="blf-kind">직접비</td><td class="num">' + w(pp[0]) + '</td><td class="num">' + w(aa[0]) + '</td>';
+    fr.insertAdjacentHTML('afterend', '<tr><td class="blf-kind">간접비</td><td class="num">' + w(pp[1]) + '</td><td class="num">' + w(aa[1]) + '</td></tr>'
+      + '<tr class="blf-ft-sum"><td class="blf-kind">합계</td><td class="num"><b>' + w(sumPlan) + '</b></td><td class="num"><b>' + w(act) + '</b></td></tr>');
+  }
   const t = tr.querySelector('.aglbd-t span');
   if (t && pa) t.insertAdjacentHTML('beforeend', ` · 실적 ${blfNum(pa.act)}원 · 잔여 ${blfSigned(pa.plan - pa.act)}원`);
 }
@@ -560,6 +579,18 @@ function blfActPaint() {
     .blf-table tr.aglb-detail > td { padding-left:6px !important; padding-right:6px !important; }
     .blf-table .aglbd-tbl th, .blf-table .aglbd-tbl td { padding-left:6px !important; padding-right:6px !important; }
   }
+  /* [12/22] 펼친 월별 투입MM — 위 · 아래 인력 줄과 헷갈리지 않게: 펼친 인력 줄은 연한 파랑 + 펼침 칸은 회색 바탕 안에 흰 상자 */
+  .blf-table tr.aglb-prow:has(+ tr.aglb-detail) > td { background:#eef4ff !important; border-bottom:0 !important; }
+  .blf-table tr.aglb-detail > td { background:#eef4ff !important; padding:4px 14px 16px 14px !important; border-bottom:2px solid #9fb3d9 !important; }
+  .blf-table tr.aglb-detail .aglbd { background:#fff; border:1px solid #c9d4e6; border-radius:8px; padding:12px 14px; }
+  /* 달마다 직접비 · 간접비 2줄 — 달 사이에 진한 선, 두 줄 사이는 옅은 점선 */
+  .blf-table table.blf-dt td { vertical-align:middle; }
+  .blf-table table.blf-dt tr.blf-m1 > td { border-top:1px solid #b8c2d1 !important; }
+  .blf-table table.blf-dt tr.blf-m1 > td.blf-kind, .blf-table table.blf-dt tr.blf-m1 > td.blf-kind ~ td.num { border-bottom:1px dashed #e2e8f0 !important; }
+  .blf-table table.blf-dt td.blf-kind { color:#475569; font-size:13px; font-weight:600; }
+  .blf-table table.blf-dt tfoot td { border-top:2px solid #94a3b8 !important; }
+  .blf-table table.blf-dt tfoot tr + tr td { border-top:1px solid #e2e8f0 !important; }
+  .blf-table table.blf-dt tfoot tr.blf-ft-sum td { background:#f1f5f9 !important; }
   .blf-table .blf-no { width:30px; text-align:center; color:#6b7280; }
   .blf-table .blf-hsub { display:block; margin-top:2px; font-size:10.5px; font-weight:700; color:#9aa3af; }
   .blf-table .blf-sub.blf-prev { font-size:11px; color:#9aa3af; }
@@ -657,3 +688,4 @@ function blfCpPick(el) {                                   // crud N — 상대 
   table.blf-tr-table tr.bie-row .blf-tr-month { display:block; margin-top:6px; }`;
   document.head.appendChild(st);
 })();
+

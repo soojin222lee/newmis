@@ -25,12 +25,14 @@ var BMV_UNITS = [[1, '원', 0], [10000, '만원', 0], [100000000, '억원', 2]];
 var bmvUnit = 10000;        // 1 | 10000 | 100000000
 function bmvUnitInfo() { return BMV_UNITS.find(function (u) { return u[0] === bmvUnit; }) || BMV_UNITS[0]; }
 var bmvActOpen = false;     // 지난 달(실적) 월별로 펼치기
+var bmvLabOpen = true;      // [2026.12.22] 인건비 직접비 · 간접비 줄 펼치기(처음엔 펼침)
 
 function bmvSet(k, v) {
   if (k === 'mode') bmvMode = v;
   if (k === 'year') bmvYear = v;
   if (k === 'unit') bmvUnit = Number(v) || 1;
   if (k === 'act') bmvActOpen = !bmvActOpen;
+  if (k === 'lab') bmvLabOpen = !bmvLabOpen;          // crud N — 직접비 · 간접비 펼치기 / 접기
   if (k === 'from' && /^\d{4}-\d{2}$/.test(v)) bmvFrom = v;
   if (k === 'to' && /^\d{4}-\d{2}$/.test(v)) bmvTo = v;
   bmvRerender();
@@ -487,6 +489,21 @@ function bmvNote() {
   return '<p class="bmv-note"><b class="act"></b>확정 실적 <b class="plan"></b>계획 <b class="sum"></b>합계 · 계획(전체) = 실적 + 계획(미집행)</p>';
 }
 
+// [2026.12.22] 인건비 — 실투입인건비 · 이관인건비 줄 아래에 직접비 · 간접비 두 줄(AS-IS 인건비 월별 화면이 사람마다
+//   '사내인건비'(exbdLbrcAmt) · '사내간접비'(prjThrwIdrctcAmt) 두 줄로 나눔 — PersonnelExpensesMonthManager.vue).
+//   OT비는 AS-IS 도 계정과목 단위(WorkingBudgetOtManager.vue)라 나누지 않음.
+//   목업 금액: 간접비 = 직접비 × 15%(budget-labor-fields.js BLF_INDIRECT_RATE — 실적 상세 전표와 같은 비율). 실제는 사람마다 P단가 간접비 × 투입 공수.
+var BMV_LAB_SPLIT = ['실투입인건비', '이관인건비'];
+function bmvLabRate() { return typeof BLF_INDIRECT_RATE !== 'undefined' ? BLF_INDIRECT_RATE : 0.15; }
+function bmvLabDirect(v) { v = Number(v) || 0; return Math.round(v / (1 + bmvLabRate())); }
+function bmvLabSplit(r) {
+  const d = function (v) { return bmvLabDirect(v); }, i = function (v) { return (Number(v) || 0) - bmvLabDirect(v); };
+  const mk = function (name, f) {
+    return { name: name, sub: true, plan: f(r.plan), actual: f(r.actual), remain: f(r.remain), months: (r.months || []).map(f) };
+  };
+  return [mk('직접비', d), mk('간접비', i)];
+}
+
 function bmvTable(viewData, acct) {
   const months = ((viewData && viewData.months) || []).map(function (x) { return x.m; });
   const rows = (typeof getMonthlyBudgetRows === 'function' ? getMonthlyBudgetRows(viewData, acct) : []) || [];
@@ -509,6 +526,14 @@ function bmvTable(viewData, acct) {
   };
   const head = bmvHead(cols, [['구분', 'bmv-fix bmv-c0'], ['계획(전체)', 'bmv-fix bmv-c1'], ['실적(확정)', 'bmv-fix bmv-c2'], ['계획(미집행)', 'bmv-fix bmv-c3']]);
   const line = function (r, isTotal) {
+    if (r.sub) {                                       // 직접비 · 간접비 줄 — 실적 상세 링크 없이 숫자만
+      return `<tr class="bmv-sub">
+      <td class="bmv-fix bmv-c0"><span class="bmv-sub-n">${escHtml(r.name)}</span></td>
+      <td class="bmv-fix bmv-c1 num">${bmvNum(r.plan)}</td>
+      <td class="bmv-fix bmv-c2 num">${bmvNum(r.actual)}</td>
+      <td class="bmv-fix bmv-c3 num">${bmvNum(r.remain)}</td>
+      ${cols.map(function (c) { return `<td class="num ${c.kind}">${cell(r, c, true)}</td>`; }).join('')}</tr>`;
+    }
     return `<tr class="${isTotal ? 'bmv-total' : ''}">
       <td class="bmv-fix bmv-c0">${escHtml(r.name)}</td>
       <td class="bmv-fix bmv-c1 num">${bmvNum(r.plan)}</td>
@@ -517,11 +542,16 @@ function bmvTable(viewData, acct) {
       ${cols.map(function (c) { return `<td class="num ${c.kind}">${cell(r, c, isTotal)}</td>`; }).join('')}</tr>`;
   };
   const q = escHtml(String(acct).replace(/'/g, "\\'"));
-  return `<div class="bmv-wrap">${bmvTools(cv, "bxeMonthly('" + q + "', this)")}
+  let tools = bmvTools(cv, "bxeMonthly('" + q + "', this)");
+  if (acct === '인건비') tools = tools.replace('<em class="bmv-unit">', '<button type="button" class="bmv-act ' + (bmvLabOpen ? 'on' : '') + '" aria-pressed="' + bmvLabOpen + '" onclick="bmvSet(\'lab\')">직접비 · 간접비 ' + (bmvLabOpen ? '접기 ▴' : '펼치기 ▾') + '</button><em class="bmv-unit">');
+  return `<div class="bmv-wrap">${tools}
     <div class="bmv-scroll">
       <table class="bmv-table">
         <thead>${head}</thead>
-        <tbody>${rows.map(function (r) { return line(r, false); }).join('')}${line(total, true)}</tbody>
+        <tbody>${rows.map(function (r) {
+          const split = acct === '인건비' && bmvLabOpen && BMV_LAB_SPLIT.indexOf(r.name) >= 0;
+          return line(r, false) + (split ? bmvLabSplit(r).map(function (x) { return line(x, false); }).join('') : '');
+        }).join('')}${line(total, true)}</tbody>
       </table>
     </div>
     ${bmvNote()}</div>`;
@@ -533,6 +563,10 @@ function bmvInjectStyle() {
   st.id = 'bmv-style';
   st.textContent = `
   .agv-pop.bmv-pop { width:min(1180px, 96vw) !important; }
+  /* [12/22] 인건비 직접비 · 간접비 줄 — 위 줄(실투입 · 이관인건비)에 딸린 줄. 들여쓰고 글자만 조금 옅게 */
+  .bmv-table tr.bmv-sub td { color:#475569; font-weight:500; }
+  .bmv-table tr.bmv-sub td.bmv-c0 { padding-left:30px; }
+  .bmv-table tr.bmv-sub .bmv-sub-n::before { content:'└ '; color:#94a3b8; }
   /* 팝업 안 실적 상세 — 제목 줄: [← 월별 표로] 계정 월별 계획 / 실적 › 2026-10 실적 상세 */
   .bmv-pop .bmv-title { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .bmv-pop .bmv-title strong { display:inline; }
