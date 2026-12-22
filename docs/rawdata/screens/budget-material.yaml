@@ -709,7 +709,7 @@ elements:
     result: 팝업 닫힘
 
   - id: btn-mat-mg-open
-    label: "월별 검수 예정 수정 · 월별 검수 예정 조회"
+    label: "월별 계획 수정 · 월별 계획 조회 (검수 예정 금액)"
     type: button
     crud: R
     area: "Agent 화면 상품재료비 표 · 계획 금액 바로 아래 (모든 줄 · PO 발행 줄 포함)"
@@ -719,13 +719,13 @@ elements:
       file: "budget-os-po.js:bopMgOpen · bopMgDecorate (renderAgentMaterialDetailFinal 감싸기)"
       logic: >
         [2026.12.15] 12/08 협의 · 12/15 사용자 확인 — POP 상품 확정 견적의 월별 납품 예정 금액을 BMS 월별 검수 예정 금액으로 쓰고, 외주와 마찬가지로 PM이 월별로 고칠 수 있다(외주 · 상품 모두 월별 수정 필요).
-        수정 권한이 있고 마감 안 된 달이 있으면 '월별 검수 예정 수정', 아니면 '월별 검수 예정 조회'. 줄은 [수정] 버튼 또는 PO번호로 찾는다.
+        수정 권한이 있고 마감 안 된 달이 있으면 '월별 계획 수정', 아니면 '월별 계획 조회'([2026.12.22] 외주비와 같은 이름으로 바꿈 — 예전 '월별 검수 예정 수정 / 조회'). 줄은 [수정] 버튼 또는 PO번호로 찾는다.
       validation: null
       state_writes: [bopMg]
     backend: null
     result: 월별 검수 예정 팝업 열림
   - id: pop-mat-mg
-    label: "월별 검수 예정 금액 팝업"
+    label: "월별 계획 — 검수 예정 금액 팝업"
     type: modal
     crud: N
     area: "화면 가운데 팝업"

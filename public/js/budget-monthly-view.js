@@ -25,12 +25,14 @@ var BMV_UNITS = [[1, '원', 0], [10000, '만원', 0], [100000000, '억원', 2]];
 var bmvUnit = 10000;        // 1 | 10000 | 100000000
 function bmvUnitInfo() { return BMV_UNITS.find(function (u) { return u[0] === bmvUnit; }) || BMV_UNITS[0]; }
 var bmvActOpen = false;     // 지난 달(실적) 월별로 펼치기
+var bmvLabOpen = true;      // [2026.12.22] 인건비 직접비 · 간접비 줄 펼치기(처음엔 펼침)
 
 function bmvSet(k, v) {
   if (k === 'mode') bmvMode = v;
   if (k === 'year') bmvYear = v;
   if (k === 'unit') bmvUnit = Number(v) || 1;
   if (k === 'act') bmvActOpen = !bmvActOpen;
+  if (k === 'lab') bmvLabOpen = !bmvLabOpen;          // crud N — 직접비 · 간접비 펼치기 / 접기
   if (k === 'from' && /^\d{4}-\d{2}$/.test(v)) bmvFrom = v;
   if (k === 'to' && /^\d{4}-\d{2}$/.test(v)) bmvTo = v;
   bmvRerender();
@@ -164,6 +166,10 @@ function bmvDrillHtml(d) {
   const modal = document.getElementById('actual-detail-modal');
   if (!modal) return '';
   modal.classList.remove('open');
+  // [2026.12.22] 표를 AS-IS 칸으로 바꿈 — 숨은 공유 팝업 안에서 바꿔 [엑셀 다운로드](bxeActual)도 같은 칸으로 내려받음
+  const asis = bmvAsisTableHtml(d.acct, d.name || (bmvDrillTabs(d.acct)[0] || ''), d.m);
+  const oldT = asis && modal.querySelector('.actual-detail-table');
+  if (oldT) oldT.outerHTML = asis;
   const box = modal.querySelector('.actual-detail-modal');
   const parts = box ? Array.prototype.filter.call(box.children, function (el) {
     return !el.classList.contains('actual-detail-head') && !el.classList.contains('actual-detail-foot');
@@ -188,7 +194,7 @@ function bmvDrillHtml(d) {
       // 경비 — 공유 목업(budget-status-4.js getActualDetailRows)이 마지막 칸(상호)을 금액으로 다뤄 합계가 0으로 나옴 → 이 화면에서만 실적반영금액 칸으로 바로잡음
       const ths = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
       const ai = ths.indexOf('실적반영금액');
-      if (ai >= 0 && ai !== ths.length - 1) {
+      if (!t.dataset.asis && ai >= 0 && ai !== ths.length - 1) {
         let sum = 0;
         t.querySelectorAll('tbody tr:not(.total)').forEach(function (tr) {
           const c = tr.cells[ai], last = tr.cells[tr.cells.length - 1];
@@ -217,6 +223,111 @@ function bmvDrillHtml(d) {
   // 선택 밑줄 = 계정색(원가조정 계정 상세 세부 탭과 같은 규칙)
   const acc = (typeof BFL_ACCT_COLOR !== 'undefined' && BFL_ACCT_COLOR[d.acct]) ? ' style="--acc:' + BFL_ACCT_COLOR[d.acct] + '"' : '';
   return '<div class="bmv-drill"' + acc + '>' + parts.map(function (el) { return el.outerHTML; }).join('') + '</div>';
+}
+// ── [2026.12.22] 실적 상세 칸 = AS-IS 실적조회 팝업과 똑같이 (인건비 빼고 — 인건비는 budget-labor-fields.js) ──────────────
+//   예전 공유 목업(budget-status-4.js getActualDetailColumns)은 계정마다 7~9칸만 있어 재료비 AP · GR · PO · PR 번호 등이 빠져 있었음.
+//   AS-IS 근거(its-front src/views/performance/components, 주석 처리된 칸은 뺌):
+//     외주비  outsideOrderExpenses/popup/AcrsPopup.vue — 실투입외주비 realThrowOutsourcingCostCols · 공사MA/기타/이관외주비 outsourcingCostCols
+//     재료비  materialCost/popup/MaterialCostAcrsPopup.vue — 재료비 materialGridFixedCols + materialGridCols(머리 2줄) · 감가상각비 depreciationGridCols
+//     경비    expensePlan/popup/PublicExpenseAcrs.vue acrsColumns · A/S Cost  asCostPlan/popup/AsCostAcrs.vue asCostAcrsGridCols
+//   AS-IS에 탭이 없는 세부 항목(외주 전문직수수료/제안/기타 · 외주출장비, 이관재료비)은 같은 계정의 전표 칸을 씀(제 해석).
+//   목업 금액: 줄들의 합이 위 「해당 줄」의 그 달 실적과 같게 나눔. 번호 · 이름 · 회사는 모두 지어낸 값.
+var BMV_ASIS = {
+  osReal: { cols: ['NO', '실적발생월', '전표번호', '성명', '기술등급', '회사', '소급여부', '실제 투입월', '실투입 MM', '실투입 외주비', '발생일자'], amt: 9, mm: 8 },
+  osEtc: { cols: ['NO', '실적발생월', '계정', '구매번호', '유형', 'SAP전표번호', '입력자', '전표일자', '실적반영금액', '내용', '상호'], amt: 8 },
+  mat: { cols: ['번호', '구분', '실적발생일', '실적금액', 'AP번호', 'AP Date', 'AP 금액', '예상지급일', 'GR번호', 'GR Date', '검수금액',
+    'PO번호', 'PO명', 'PO Date', 'Vendor', 'PO 금액', '구매담당자', 'PR번호', 'PR Date', 'PR 금액', '요청자'], amt: 3, sums: [3, 6, 10, 15, 19],
+    grp: [['', 4], ['Account Payable Information', 4], ['Goods Receipt Information', 3], ['Purchase Order Information', 6], ['Purchase Request Information', 4]] },
+  dep: { cols: ['NO', '실적발생월', '계정', 'SAP전표번호', '입력자', '전표일자', '실적반영금액', '내용', '상호'], amt: 6 },
+  exp: { cols: ['NO', '실적발생월', '계정', 'SAP전표번호', '입력자', '전표일자', '요청자', '실적반영금액', '상호'], amt: 7 },
+  as: { cols: ['번호', '실적발생일', '계정', 'SAP전표번호', '입력자', '전표일자', '실적반영금액', '내용', '상호'], amt: 6 },
+};
+function bmvAsisKind(acct, name) {
+  if (typeof CATS === 'undefined') return '';
+  if (acct === CATS[1]) return /실투입/.test(name || '') ? 'osReal' : 'osEtc';
+  if (acct === CATS[2]) return /상품/.test(name || '') ? 'mat' : 'dep';
+  if (acct === CATS[3]) return 'exp';
+  if (acct === CATS[4] || /A\/S/.test(acct)) return 'as';
+  return '';
+}
+function bmvAsisSeed(s) { let h = 7; String(s).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 1000003; }); return h; }
+function bmvAsisMonthAmt(acct, name, m) {
+  const r = bmvStripRow(acct, name);
+  const src = bmvSrc();
+  const ms = ((src && src.months) || []).map(function (x) { return x.m; });
+  const i = ms.indexOf(m);
+  return r && i >= 0 ? Number((r.months || [])[i]) || 0 : 0;
+}
+function bmvAsisSplit(total, n, seed) {      // 합이 total 인 n개(천 원 단위로 반올림, 끝 줄이 나머지)
+  if (!total || n < 1) return [];
+  const w = []; let ws = 0;
+  for (let i = 0; i < n; i++) { const x = 2 + ((seed >> (i * 3)) % 5); w.push(x); ws += x; }
+  let left = total;
+  return w.map(function (x, i) { if (i === n - 1) return left; const v = Math.round(total * x / ws / 1000) * 1000; left -= v; return v; });
+}
+function bmvAsisDay(m, d) { return m + '-' + ('0' + d).slice(-2); }
+function bmvAsisAddDays(ymd, n) { const t = new Date(ymd + 'T00:00:00'); t.setDate(t.getDate() + n); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+function bmvAsisPrevMonth(m) { const y = +m.slice(0, 4), mo = +m.slice(5, 7); return mo === 1 ? (y - 1) + '-12' : y + '-' + ('0' + (mo - 1)).slice(-2); }
+var BMV_ASIS_CO = ['(주)가온정보', '(주)누리시스템', '한빛테크(주)', '(주)다솜소프트', '새봄솔루션(주)'];
+var BMV_ASIS_PPL = ['김도윤', '박서연', '이하준', '최지우', '정민재'];
+var BMV_ASIS_GRD = ['특급', '고급', '중급', '초급'];
+function bmvAsisRows(kind, acct, name, m) {
+  const total = bmvAsisMonthAmt(acct, name, m);
+  if (!total) return [];
+  const seed = bmvAsisSeed(acct + name + m);
+  const n = total < 0 ? 1 : 2 + seed % 3;
+  const amts = bmvAsisSplit(total, n, seed);
+  const ym = m.replace('-', '');
+  // 상품재료비는 계정 화면에 있는 PO 발행 품목(PO번호 · 품명 · 업체)을 그대로 씀 — 실적 상세와 목록의 PO번호가 같게
+  const poItems = (kind === 'mat' && typeof getMaterialRows === 'function') ? (getMaterialRows() || []).filter(function (x) { return x.poNo; }) : [];
+  const no = function (pre, i) { return pre + ym.slice(2) + ('000' + ((seed % 700) + i * 13)).slice(-4); };
+  return amts.map(function (v, i) {
+    const k = (seed + i) % 5, d = 5 + (i * 6) % 20, slip = bmvAsisDay(m, Math.min(d + 3, 28));
+    if (kind === 'osReal') {
+      const retro = (seed + i) % 4 === 3;
+      return [i + 1, m, no('88', i), BMV_ASIS_PPL[k], BMV_ASIS_GRD[(seed + i) % 4], BMV_ASIS_CO[(k + 1) % 5], retro ? 'Y' : 'N', retro ? bmvAsisPrevMonth(m) : m, (v > 0 ? 1 : -1).toFixed(3), v, bmvAsisDay(m, 25)];
+    }
+    if (kind === 'osEtc') return [i + 1, m, name, no('45', i), i % 2 ? 'SZ' : 'RE', no('51', i), '이봄', slip, v, name + ' ' + m.slice(5) + '월분', BMV_ASIS_CO[k]];
+    if (kind === 'mat') {
+      const ap = bmvAsisDay(m, Math.min(d + 5, 28)), gr = bmvAsisDay(m, d), po = bmvAsisAddDays(gr, -40), pr = bmvAsisAddDays(po, -10);
+      const it = poItems.length ? poItems[i % poItems.length] : null;
+      const poAmt = it && Number(it.amount) >= Math.abs(v) ? Number(it.amount) : Math.abs(v) * (1 + (seed + i) % 3);
+      return [i + 1, v >= 0 ? '실적 발생' : '실적 차감', m, v, no('51', i), ap, v, bmvAsisAddDays(ap, 30), no('50', i), gr, v,
+        it ? it.poNo : no('45', i), it ? (it.productDetail || it.model || '') : ['서버 장비', '검수용 라이선스', '네트워크 장비', '스토리지'][(seed + i) % 4], po,
+        it ? (it.vendor || it.manufacturer || '') : BMV_ASIS_CO[k], poAmt, BMV_ASIS_PPL[(k + 2) % 5],
+        no('10', i), pr, poAmt, BMV_ASIS_PPL[(k + 3) % 5]];
+    }
+    if (kind === 'dep') return [i + 1, m, name, no('51', i), '이봄', slip, v, name + ' ' + m.slice(5) + '월분', BMV_ASIS_CO[k]];
+    if (kind === 'exp') return [i + 1, m, name, no('51', i), BMV_ASIS_PPL[k], slip, BMV_ASIS_PPL[(k + 1) % 5], v, BMV_ASIS_CO[k]];
+    return [i + 1, m, name, no('51', i), '이봄', slip, v, name + ' ' + m.slice(5) + '월분', BMV_ASIS_CO[k]];   // as
+  });
+}
+function bmvAsisTableHtml(acct, name, m) {
+  const kind = bmvAsisKind(acct, name);
+  const spec = BMV_ASIS[kind];
+  if (!spec) return '';
+  const rows = bmvAsisRows(kind, acct, name, m);
+  const sums = spec.sums || [spec.amt];
+  const isNum = function (c) { return sums.indexOf(c) >= 0 || c === spec.mm; };
+  const cls = function (c) { return isNum(c) ? 'num' : (c === 0 ? 'ctr' : ''); };
+  const val = function (v, c) { return c === spec.mm ? v : (sums.indexOf(c) >= 0 ? (c === spec.amt ? '<b>' + fmt(v) + '</b>' : fmt(v)) : escHtml(String(v))); };
+  const head = spec.grp
+    ? '<tr>' + spec.grp.map(function (g, gi) {
+        if (!g[0]) return spec.cols.slice(0, g[1]).map(function (c, i) { return '<th rowspan="2" class="' + cls(i) + '">' + c + '</th>'; }).join('');
+        return '<th colspan="' + g[1] + '" class="bih-grp ctr">' + g[0] + '</th>';
+      }).join('') + '</tr><tr>' + spec.cols.slice(spec.grp[0][1]).map(function (c, k) { return '<th class="' + cls(k + spec.grp[0][1]) + '">' + c + '</th>'; }).join('') + '</tr>'
+    : '<tr>' + spec.cols.map(function (c, i) { return '<th class="' + cls(i) + '">' + c + '</th>'; }).join('') + '</tr>';
+  const first = Math.min.apply(null, sums);
+  const body = rows.length
+    ? rows.map(function (r) { return '<tr>' + r.map(function (v, c) { return '<td class="' + cls(c) + '">' + val(v, c) + '</td>'; }).join('') + '</tr>'; }).join('')
+    : '<tr><td colspan="' + spec.cols.length + '" class="bih-empty">' + escHtml(m) + ' 실적이 없습니다.</td></tr>';
+  const foot = rows.length
+    ? '<tfoot><tr class="total"><td colspan="' + first + '" class="ctr">합계 ' + rows.length + '건</td>' + spec.cols.slice(first).map(function (c, k) {
+        const i = first + k;
+        return '<td class="' + (sums.indexOf(i) >= 0 ? 'num' : '') + '">' + (sums.indexOf(i) >= 0 ? fmt(rows.reduce(function (s, r) { return s + Number(r[i] || 0); }, 0)) : '') + '</td>';
+      }).join('') + '</tr></tfoot>'
+    : '';
+  return '<table class="actual-detail-table bih-table bmv-asis bmv-asis-' + kind + '" data-asis="' + kind + '"><thead>' + head + '</thead><tbody>' + body + '</tbody>' + foot + '</table>';
 }
 var BMV_DRILL_OLD = false;
 
@@ -487,6 +598,21 @@ function bmvNote() {
   return '<p class="bmv-note"><b class="act"></b>확정 실적 <b class="plan"></b>계획 <b class="sum"></b>합계 · 계획(전체) = 실적 + 계획(미집행)</p>';
 }
 
+// [2026.12.22] 인건비 — 실투입인건비 · 이관인건비 줄 아래에 직접비 · 간접비 두 줄(AS-IS 인건비 월별 화면이 사람마다
+//   '사내인건비'(exbdLbrcAmt) · '사내간접비'(prjThrwIdrctcAmt) 두 줄로 나눔 — PersonnelExpensesMonthManager.vue).
+//   OT비는 AS-IS 도 계정과목 단위(WorkingBudgetOtManager.vue)라 나누지 않음.
+//   목업 금액: 간접비 = 직접비 × 15%(budget-labor-fields.js BLF_INDIRECT_RATE — 실적 상세 전표와 같은 비율). 실제는 사람마다 P단가 간접비 × 투입 공수.
+var BMV_LAB_SPLIT = ['실투입인건비', '이관인건비'];
+function bmvLabRate() { return typeof BLF_INDIRECT_RATE !== 'undefined' ? BLF_INDIRECT_RATE : 0.15; }
+function bmvLabDirect(v) { v = Number(v) || 0; return Math.round(v / (1 + bmvLabRate())); }
+function bmvLabSplit(r) {
+  const d = function (v) { return bmvLabDirect(v); }, i = function (v) { return (Number(v) || 0) - bmvLabDirect(v); };
+  const mk = function (name, f) {
+    return { name: name, sub: true, plan: f(r.plan), actual: f(r.actual), remain: f(r.remain), months: (r.months || []).map(f) };
+  };
+  return [mk('직접비', d), mk('간접비', i)];
+}
+
 function bmvTable(viewData, acct) {
   const months = ((viewData && viewData.months) || []).map(function (x) { return x.m; });
   const rows = (typeof getMonthlyBudgetRows === 'function' ? getMonthlyBudgetRows(viewData, acct) : []) || [];
@@ -509,6 +635,14 @@ function bmvTable(viewData, acct) {
   };
   const head = bmvHead(cols, [['구분', 'bmv-fix bmv-c0'], ['계획(전체)', 'bmv-fix bmv-c1'], ['실적(확정)', 'bmv-fix bmv-c2'], ['계획(미집행)', 'bmv-fix bmv-c3']]);
   const line = function (r, isTotal) {
+    if (r.sub) {                                       // 직접비 · 간접비 줄 — 실적 상세 링크 없이 숫자만
+      return `<tr class="bmv-sub">
+      <td class="bmv-fix bmv-c0"><span class="bmv-sub-n">${escHtml(r.name)}</span></td>
+      <td class="bmv-fix bmv-c1 num">${bmvNum(r.plan)}</td>
+      <td class="bmv-fix bmv-c2 num">${bmvNum(r.actual)}</td>
+      <td class="bmv-fix bmv-c3 num">${bmvNum(r.remain)}</td>
+      ${cols.map(function (c) { return `<td class="num ${c.kind}">${cell(r, c, true)}</td>`; }).join('')}</tr>`;
+    }
     return `<tr class="${isTotal ? 'bmv-total' : ''}">
       <td class="bmv-fix bmv-c0">${escHtml(r.name)}</td>
       <td class="bmv-fix bmv-c1 num">${bmvNum(r.plan)}</td>
@@ -517,11 +651,16 @@ function bmvTable(viewData, acct) {
       ${cols.map(function (c) { return `<td class="num ${c.kind}">${cell(r, c, isTotal)}</td>`; }).join('')}</tr>`;
   };
   const q = escHtml(String(acct).replace(/'/g, "\\'"));
-  return `<div class="bmv-wrap">${bmvTools(cv, "bxeMonthly('" + q + "', this)")}
+  let tools = bmvTools(cv, "bxeMonthly('" + q + "', this)");
+  if (acct === '인건비') tools = tools.replace('<em class="bmv-unit">', '<button type="button" class="bmv-act ' + (bmvLabOpen ? 'on' : '') + '" aria-pressed="' + bmvLabOpen + '" onclick="bmvSet(\'lab\')">직접비 · 간접비 ' + (bmvLabOpen ? '접기 ▴' : '펼치기 ▾') + '</button><em class="bmv-unit">');
+  return `<div class="bmv-wrap">${tools}
     <div class="bmv-scroll">
       <table class="bmv-table">
         <thead>${head}</thead>
-        <tbody>${rows.map(function (r) { return line(r, false); }).join('')}${line(total, true)}</tbody>
+        <tbody>${rows.map(function (r) {
+          const split = acct === '인건비' && bmvLabOpen && BMV_LAB_SPLIT.indexOf(r.name) >= 0;
+          return line(r, false) + (split ? bmvLabSplit(r).map(function (x) { return line(x, false); }).join('') : '');
+        }).join('')}${line(total, true)}</tbody>
       </table>
     </div>
     ${bmvNote()}</div>`;
@@ -533,6 +672,10 @@ function bmvInjectStyle() {
   st.id = 'bmv-style';
   st.textContent = `
   .agv-pop.bmv-pop { width:min(1180px, 96vw) !important; }
+  /* [12/22] 인건비 직접비 · 간접비 줄 — 위 줄(실투입 · 이관인건비)에 딸린 줄. 들여쓰고 글자만 조금 옅게 */
+  .bmv-table tr.bmv-sub td { color:#475569; font-weight:500; }
+  .bmv-table tr.bmv-sub td.bmv-c0 { padding-left:30px; }
+  .bmv-table tr.bmv-sub .bmv-sub-n::before { content:'└ '; color:#94a3b8; }
   /* 팝업 안 실적 상세 — 제목 줄: [← 월별 표로] 계정 월별 계획 / 실적 › 2026-10 실적 상세 */
   .bmv-pop .bmv-title { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .bmv-pop .bmv-title strong { display:inline; }
@@ -579,6 +722,17 @@ function bmvInjectStyle() {
   .bmv-pop .bmv-drill .actual-detail-table tr.total td { background:#fff !important; font-weight:800 !important; color:#111827 !important;
     border-top:1.5px solid #475569 !important; border-bottom:0 !important; }
   .bmv-tools { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 10px; }
+  /* [12/22] 재료비 실적 상세(AS-IS 21칸) — 옆으로 밀어도 왼쪽 4칸(번호 · 구분 · 실적발생일 · 실적금액)은 그 자리에(AS-IS fixed-cols) */
+  .bmv-asis-mat th:nth-child(-n+4), .bmv-asis-mat tbody td:nth-child(-n+4), .bmv-asis-mat tfoot td:nth-child(-n+2) { position:sticky; z-index:2; }
+  .bmv-asis-mat thead tr:first-child th:nth-child(-n+4) { z-index:3; }
+  .bmv-asis-mat thead tr:first-child th:nth-child(1), .bmv-asis-mat tbody td:nth-child(1), .bmv-asis-mat tfoot td:nth-child(1) { left:0; }
+  .bmv-asis-mat thead tr:first-child th:nth-child(1), .bmv-asis-mat tbody td:nth-child(1) { min-width:64px; max-width:64px; }
+  .bmv-asis-mat thead tr:first-child th:nth-child(2), .bmv-asis-mat tbody td:nth-child(2) { left:64px; min-width:100px; max-width:100px; }
+  .bmv-asis-mat thead tr:first-child th:nth-child(3), .bmv-asis-mat tbody td:nth-child(3) { left:164px; min-width:110px; max-width:110px; }
+  .bmv-asis-mat thead tr:first-child th:nth-child(4), .bmv-asis-mat tbody td:nth-child(4), .bmv-asis-mat tfoot td:nth-child(2) { left:274px; min-width:140px; }
+  .bmv-asis-mat thead tr:first-child th:nth-child(4), .bmv-asis-mat tbody td:nth-child(4), .bmv-asis-mat tfoot td:nth-child(2) { box-shadow:inset -2px 0 0 #cbd5e1; }
+  .bmv-asis-mat tfoot td { z-index:1; }
+  .bmv-asis-mat tfoot td:nth-child(-n+2) { z-index:3; }
   .bmv-seg { display:inline-flex; gap:3px; padding:3px; background:#f1f5f9; border-radius:9px; }
   .bmv-seg button { border:0; background:transparent; border-radius:7px; padding:6px 12px; font:inherit; font-size:12.5px; font-weight:800; color:#64748b; cursor:pointer; }
   .bmv-seg button.on { background:#fff; color:#0b1220; box-shadow:0 1px 3px rgba(15,23,42,.12); }
