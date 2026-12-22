@@ -38,7 +38,8 @@ function acxCloseYm(d) {
   return best;
 }
 function acxLast(d) { var ks = acxKeys(d); return ks[ks.length - 1] || ''; }   // 맨 마지막 적용연월 — 이 달만 지울 수 있음
-function acxCanDel(k) { return (ACX_ED.add[k] || !acxPast(k, ADM_CLOSEDATE)) && k === acxLast(ACX_ED.data); }
+function acxCanDel(k) { if (!ACX_ED) return false;   // [2026.12.22] 보기 화면(수정 전)에도 불려서 ACX_ED 가 없으면 탭이 안 열렸음
+  return (ACX_ED.add[k] || !acxPast(k, ADM_CLOSEDATE)) && k === acxLast(ACX_ED.data); }
 function acxPast(k, d) { d = d || acxData(); return !!(d[k] && d[k].c && d[k].c <= acxToday()); }
 function acxYears() {
   var set = {}; acxKeys().forEach(function (k) { set[k.slice(0, 4)] = 1; }); set[String(new Date().getFullYear())] = 1;
