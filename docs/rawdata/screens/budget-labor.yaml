@@ -728,7 +728,7 @@ elements:
     backend: { note: "AS-IS: 사내인건비 = 실투입 인건비 실적(laborAcrsList), OT = 종업원급여 OT 지급(overTimeAcrsList), 이관 = ERP 이관 전표(transAcrsList). 목업 데이터는 인력표 · OT 실적 · 이관 집행완료 건으로 생성" }
     result: 고른 탭의 실적 표로 바뀜(엑셀 다운로드도 그 탭 표)
     columns:
-      - { key: tab-internal, label: "사내인건비/사내간접비", crud: R, asis: "NO · 실적발생월 · 부서 · 인건비전표번호 · 간접비전표번호 · 사번 · 성명 · 직위 · 소급여부 · 실제 투입월 · 실투입 MM · 실투입 인건비 · 실투입 간접비 · 발생일자 + 합계(MM · 인건비 · 간접비)" }
+      - { key: tab-internal, label: "사내인건비/사내간접비", crud: R, asis: "NO · 실적발생월 · 부서 · 인건비전표번호 · 간접비전표번호 · 사번 · 성명 · 직위 · 소급여부 · 실제 투입월 · 실투입 MM · 실투입 (인건비+간접비) · 실투입 인건비 · 실투입 간접비 · 발생일자 + 합계(MM · 인건비+간접비 · 인건비 · 간접비). [2026.12.22] 실투입 (인건비+간접비) 칸 추가(AS-IS exbdLbrcAmtPrjThrwIdrctcAmt). 부서 칸은 AS-IS에선 주석 처리돼 안 보이지만 목업엔 둠" }
       - { key: tab-ot, label: "종업원급여-OT", crud: R, asis: "NO · 급여지급월 · 사번 · 성명 · 근무년월 · 프로젝트번호 · 금액 + 합계" }
       - { key: tab-transfer, label: "이관인건비", crud: R, asis: "NO · 실적발생월 · 계정 · SAP전표번호 · 입력자 · 전표일자 · 실적반영금액 · 내용 · 상호 + 합계" }
 

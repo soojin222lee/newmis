@@ -300,11 +300,11 @@ function blfApply(html) {
 // ── 인건비 실적조회 — AS-IS AcrsPopup.vue 탭 · 칸 ──────────────────────────────
 var BLF_ACT_TABS = ['사내인건비/사내간접비', '종업원급여-OT', '이관인건비'];
 var BLF_ACT_COLS = [
-  ['NO', '실적발생월', '부서', '인건비전표번호', '간접비전표번호', '사번', '성명', '직위', '소급여부', '실제 투입월', '실투입 MM', '실투입 인건비', '실투입 간접비', '발생일자'],
+  ['NO', '실적발생월', '부서', '인건비전표번호', '간접비전표번호', '사번', '성명', '직위', '소급여부', '실제 투입월', '실투입 MM', '실투입 (인건비+간접비)', '실투입 인건비', '실투입 간접비', '발생일자'],   // [12/22] AS-IS 합계 칸(exbdLbrcAmtPrjThrwIdrctcAmt) 추가
   ['NO', '급여지급월', '사번', '성명', '근무년월', '프로젝트번호', '금액'],
   ['NO', '실적발생월', '계정', 'SAP전표번호', '입력자', '전표일자', '실적반영금액', '내용', '상호'],
 ];
-var BLF_ACT_NUM = [[10, 11, 12], [6], [6]];          // 오른쪽 정렬 · 합계 칸
+var BLF_ACT_NUM = [[10, 11, 12, 13], [6], [6]];          // 오른쪽 정렬 · 합계 칸
 var BLF_INDIRECT_RATE = 0.15;                        // 목업: 간접비 = 인건비 × 15%
 function blfActTabIdx(name) {
   const i = BLF_ACT_TABS.indexOf(name);
@@ -334,7 +334,7 @@ function blfActRows(idx, m) {
       const amt = Math.round(mm * unit), ind = Math.round(amt * BLF_INDIRECT_RATE);
       const retro = blfEmpNo(r.name + m).slice(-1) === '7';       // 목업: 가끔 지난달 투입분이 이번 달에 소급 반영
       rows.push([rows.length + 1, m, blfEsc(r.org || ''), v.direct, v.indirect, blfEmpNo(r.name), blfEsc(r.name), blfEsc(blfInfo(r.name).pos || ''),
-        retro ? 'Y' : 'N', retro ? blfPrevMonth(m) : m, mm, amt, ind, m + '-25']);
+        retro ? 'Y' : 'N', retro ? blfPrevMonth(m) : m, mm, amt + ind, amt, ind, m + '-25']);
     });
     return rows;
   }
@@ -357,7 +357,7 @@ function blfActTableHtml(idx, m, rows) {
   const cols = BLF_ACT_COLS[idx], num = BLF_ACT_NUM[idx];
   rows = rows || blfActRows(idx, m);
   const isMm = c => c === 10 && idx === 0;
-  const strong = c => c === num[num.length - 1] || (idx === 0 && c === 11);
+  const strong = c => (idx === 0 ? c === 11 : c === num[num.length - 1]);   // 인건비 첫 탭은 합계 칸(인건비+간접비)을 굵게
   const cell = (v, c) => num.indexOf(c) < 0 ? v : (isMm(c) ? Number(v).toFixed(3) : blfNum(v));
   const cls = c => num.indexOf(c) >= 0 ? 'num' : (c === 0 ? 'ctr' : '');
   const sums = num.map(c => rows.reduce((s, r) => s + Number(r[c] || 0), 0));
@@ -382,7 +382,7 @@ var BLF_ACT_HINT = [
 //   외주비 · 재료비 등 다른 계정 실적 상세와 같은 틀. 따로 팝업(월별 팝업 밖)에서는 요약 3칸 그대로
 function blfActBodyHtml(m, idx, strip) {
   const all = [0, 1, 2].map(i => blfActRows(i, m));
-  const tot = [all[0].reduce((a, r) => a + r[11] + r[12], 0), all[1].reduce((a, r) => a + r[6], 0), all[2].reduce((a, r) => a + Number(r[6] || 0), 0)];
+  const tot = [all[0].reduce((a, r) => a + r[11], 0), all[1].reduce((a, r) => a + r[6], 0), all[2].reduce((a, r) => a + Number(r[6] || 0), 0)];
   const seg = i => `<button type="button" class="${idx === i ? 'on' : ''}" aria-pressed="${idx === i}" onclick="blfActTab('${m}', ${i})">${BLF_ACT_TABS[i]}</button>`;
   const won = n => blfNum(n) + '원';
   return `<div class="blf-act-body">
