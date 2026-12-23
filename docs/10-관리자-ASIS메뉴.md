@@ -610,7 +610,7 @@ AS-IS 근거: 화면 `ClientManagement.vue`, 백엔드 `base-biz-basis` `Clients
 - **목록 페이지 (2026.12.22)**: AS-IS API(`GET /iPAccessControls` page · size · sort) 그대로 쓰도록 — 백엔드 수정 없음.
   - 20줄씩, 표 아래 쪽 번호. [조회] · [초기화] 하면 1쪽부터. 건수는 '검색결과 N건 · a–b번째'만(서버가 주는 건수는 검색 결과 하나라 '/ 총 M건' 뺌).
   - [수정]은 **지금 쪽 줄만** 고침(AS-IS 그리드도 지금 쪽만 가짐). 수정 중에는 쪽 번호를 못 누르고 아래에 '저장하거나 취소한 뒤 넘겨 주세요' 안내.
-  - 겹침 검사: 손으로 넣은 줄은 지금 쪽 안에서(AS-IS getRowsByDup), 엑셀로 넣은 줄은 저장된 IP 전체와(AS-IS validateData — 같은 사번 + 같은 IP 가 사용 중).
+  - 겹침 검사 (2026.12.23 바꿈): 이번에 고친 줄끼리는 화면이, 새 줄 · IP/소유자를 바꾼 줄 · 사용을 켬으로 바꾼 줄은 저장된 IP 전체(다른 쪽 포함)와 — 쪽을 나눠 화면엔 지금 쪽만 있으므로 AS-IS 55번 validateData(같은 사번 + 같은 IP 가 사용 중)를 저장 전에도 부름. 백엔드 수정 없음.
   - 새 IP 를 저장하면 1쪽으로(새 IP 가 맨 위 — AS-IS sort=id,desc). 쪽 넘김이 보이도록 예시 IP 30줄을 더 넣음.
 - 코드: `public/js/admin-asis-ip.js` (admin-asis.js 를 고치지 않고 덮어씀) · 원천 데이터: `rawdata/screens/admin-ip.yaml`
 

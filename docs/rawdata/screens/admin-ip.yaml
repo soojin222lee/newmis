@@ -5,6 +5,7 @@
 # [2026.12.07 남주] 운영모드 줄(상태 · [운영모드 전환] · [운영모드 해제]) 잠깐 숨김 — admin-asis-ip.js AIP_MODE_HIDE = true. 표 아래 안내 · 탭 설명 · 권한 관리 묶음 설명에서도 운영모드 말을 뺌(aipHtml · aipInstall). 아래 운영모드 요소 · FR-IPC-07 은 다시 켤 때를 위해 남겨 둠
 # [2026.12.07 남주] UX 점검 반영 — 글자 대비(날짜 · 이름 · 건수 진하게, IP 13px) · 조회 칸 이름을 표 제목과 같게(IP 주소 · IP 소유자 사번 · 등록자 사번) · 화면 최대 너비 1000px ·
 #   '수정 중' 줄 안내 줄임 · 표 아래 ※ 안내 모두 뺌(결정 — 엑셀 칸 사번 · 성명 · IP 는 [엑셀 업로드] 마우스 설명으로) · 수정 중 탭 · 브라우저 닫을 때 확인(admin-asis-role.js aarAskClose)
+# [2026.12.23 남주] 저장 전 겹침 검사를 저장된 IP 전체와 — 55번 POST /iPAccessControls/:validateData 를 저장 전에도 부름(쪽을 나눠 화면엔 지금 쪽만 있음) · 대상 = 새 줄 · IP/소유자를 바꾼 줄 · 사용을 켬으로 바꾼 줄
 # [2026.12.22 남주] 목록 페이지 — AS-IS API(GET /iPAccessControls page · size · sort) 그대로, 백엔드 수정 없음. 20줄씩 · 쪽 번호(aipPager · aipGo) · [조회]/[초기화] 하면 1쪽 ·
 #   '검색결과 N건 · a–b번째'('/ 총 M건' 뺌) · [수정]은 지금 쪽만 · 수정 중 쪽 넘김 막음 · 엑셀로 넣은 줄은 저장된 IP 전체와 겹침 검사(AS-IS validateData) · 새 IP 저장 뒤 1쪽
 
@@ -83,7 +84,7 @@ elements:
   - { id: btn-ip-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "'수정 중' 줄", event: "onclick",
       front: { handler: "aipEdCancel()", file: "admin-asis-ip.js:aipEdCancel", logic: "고친 내용을 버리고 목록으로" }, backend: null, result: "목록" }
   - { id: btn-ip-ed-save, label: "저장 (수정 모드)", type: button, crud: U, area: "'수정 중' 줄", event: "onclick",
-      front: { handler: "aipEdSave()", file: "admin-asis-ip.js:aipEdSave", logic: "검사(aipCheck): 필수 · IP 형식 + IP 주소 + IP 소유자 사번 + 사용여부가 같은 줄이 있으면 새 줄을 빨간 줄로 '이미 등록된 IP · 소유자입니다.' → '유효하지 않은 데이터가 존재합니다.'. 통과하면 추가 · 수정을 한 번에 저장(새 IP 는 위로, 바뀐 줄은 수정일 갱신) '저장했습니다. (N건)'. 새 IP 를 넣었으면 1쪽으로" }, backend: null, result: "목록 갱신" }
+      front: { handler: "aipEdSave()", file: "admin-asis-ip.js:aipEdSave", logic: "검사(aipCheck): 필수 · IP 형식 + ① 이번에 고친 줄끼리 IP 주소 + IP 소유자 사번 + 사용여부가 같으면 새 줄을 빨간 줄 ② (12/23) 새 줄 · IP/소유자를 바꾼 줄 · 사용을 켬으로 바꾼 줄은 저장된 IP 전체(다른 쪽 포함)와 비교 — 같은 사번 + 같은 IP 가 사용 중이면 빨간 줄(55번 validateData 를 저장 전에 부르는 셈) → '이미 등록된 IP · 소유자입니다.' · '유효하지 않은 데이터가 존재합니다.'. 통과하면 추가 · 수정을 한 번에 저장(새 IP 는 위로, 바뀐 줄은 수정일 갱신) '저장했습니다. (N건)'. 새 IP 를 넣었으면 1쪽으로" }, backend: { api: "POST /iPAccessControls/:validateData → POST /grid/iPAccessControls/:save", note: "검사 뒤 저장, 목업 스텁" }, result: "목록 갱신" }
   - { id: txt-ip-ed-count, label: "바뀐 것 N건 (수정 모드)", type: text, crud: N, area: "'수정 중' 줄", event: "none",
       front: { handler: "aipEdDirty()", file: "admin-asis-ip.js:aipEdDirty", logic: "입력할 때마다 갱신" }, backend: null, result: "건수" }
 
@@ -92,7 +93,7 @@ requirements:
   - { id: FR-IPC-02, text: "목록은 등록일 · 수정일 · IP 주소 · IP 소유자 사번(이름) · 등록자 사번(이름) · 사용여부를 보여야 한다" }
   - { id: FR-IPC-03, text: "관리자는 목록 [수정]에서 그 자리에서 IP 를 추가하고 IP 주소 · 소유자 · 사용여부를 고친 뒤 [저장]으로 한 번에 반영할 수 있어야 한다" }
   - { id: FR-IPC-04, text: "등록된 IP 는 지우지 않고 사용여부를 꺼서 정리해야 하며, 등록자는 로그인한 사람으로 자동 입력되어야 한다" }
-  - { id: FR-IPC-05, text: "저장할 때 IP 주소 + IP 소유자 사번 + 사용여부가 겹치는 줄은 표시되고 저장이 막혀야 한다" }
+  - { id: FR-IPC-05, text: "저장할 때 IP 주소 + IP 소유자 사번 + 사용여부가 겹치는 줄은 다른 쪽에 있는 IP 까지 비교해 표시되고 저장이 막혀야 한다" }
   - { id: FR-IPC-06, text: "관리자는 엑셀(사번 · 성명 · IP)로 IP 를 한꺼번에 올릴 수 있어야 하며, 이미 있는 IP 는 표시되어야 한다" }
   - { id: FR-IPC-07, text: "관리자는 두 번 확인한 뒤 운영모드로 전환할 수 있어야 하며, 확인창에 영향(사용 중인 IP 수 · 서비스모드 ON 화면 수 · 전원 로그아웃)이 보여야 한다" }
   - { id: FR-IPC-08, text: "화면에 지금 운영모드 상태(평상시 / 운영모드 중 · 전환 시각 · 전환자)가 보여야 한다" }
