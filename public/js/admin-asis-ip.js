@@ -20,6 +20,8 @@
 //       [수정]은 지금 쪽 줄만 고침(AS-IS 그리드도 지금 쪽만). 수정 중에는 쪽 넘김 막음 — 저장하거나 취소한 뒤 넘김
 //       엑셀로 넣은 줄은 저장된 IP 전체와 비교(AS-IS validateData: 같은 사번 + 같은 IP 가 사용 중이면 빨간 줄), 손으로 넣은 줄은 지금 쪽 안에서만(AS-IS getRowsByDup)
 //       새 IP 를 저장하면 1쪽으로(새 IP 가 맨 위 — AS-IS sort=id,desc). 쪽 넘김을 보이려고 예시 IP 를 30줄 더 넣음(aipRows)
+//   · [2026.12.23] 저장 전 겹침 검사를 저장된 IP 전체와 — 쪽을 나눠 화면엔 지금 쪽만 있으므로 55번 POST /iPAccessControls/:validateData 를 저장 전에도 부름(백엔드 수정 없음)
+//       대상 = 새 줄(손 · 엑셀) · IP/소유자를 바꾼 줄 · 사용을 켬으로 바꾼 줄(사용 켬일 때만). 이번에 고친 줄끼리는 화면이 따로 봄
 
 var AIP_ME = '13016';   // 목업 로그인 사용자 — 등록자 사번으로 자동 입력
 var AIP_MODE_KEY = 'budgetai.admin.ipmode.v1';
@@ -167,11 +169,14 @@ function aipCheck() {
     var news = g.filter(function (r) { return r._new; });
     (news.length ? news : g.slice(1)).forEach(function (r) { put(r, 'row', '이미 등록된 IP · 소유자입니다.'); });
   });
-  // [2026.12.22] 엑셀로 넣은 줄은 다른 쪽까지 저장된 IP 전체와 비교 — AS-IS validateData(같은 사번 + 같은 IP 가 사용 중이면 isExist)
+  // [2026.12.23] 저장 전에 저장된 IP 전체와 비교 — 쪽을 나눠 화면엔 지금 쪽만 있으므로 55번 POST /iPAccessControls/:validateData 를 부르는 셈
+  //   (같은 사번 + 같은 IP + 사용 중이면 isExist). 보내는 줄 = 새 줄(손 · 엑셀) · IP/소유자를 바꾼 줄 · 사용을 켬으로 바꾼 줄 — 모두 사용 켬일 때만.
+  //   사용 끄기만 한 줄 · 안 바꾼 줄은 안 보냄(자기 자신과 겹쳐 나옴)
   var saved = aipRows();
   AIP_ED.rows.forEach(function (r) {
-    if (!r._up || !r.used) return;
+    if (!r.used) return;
     var ip = r.ip.trim(), ow = r.owner.trim();
+    if (!r._new) { var o = saved[r.i]; if (!o || (o.ip === ip && o.owner === ow && o.used)) return; }
     if (saved.some(function (o) { return o.used && o.ip === ip && o.owner === ow; })) put(r, 'row', '이미 등록된 IP · 소유자입니다.');
   });
   AIP_ED.err = err;
