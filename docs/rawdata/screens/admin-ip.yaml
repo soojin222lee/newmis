@@ -5,6 +5,8 @@
 # [2026.12.07 남주] 운영모드 줄(상태 · [운영모드 전환] · [운영모드 해제]) 잠깐 숨김 — admin-asis-ip.js AIP_MODE_HIDE = true. 표 아래 안내 · 탭 설명 · 권한 관리 묶음 설명에서도 운영모드 말을 뺌(aipHtml · aipInstall). 아래 운영모드 요소 · FR-IPC-07 은 다시 켤 때를 위해 남겨 둠
 # [2026.12.07 남주] UX 점검 반영 — 글자 대비(날짜 · 이름 · 건수 진하게, IP 13px) · 조회 칸 이름을 표 제목과 같게(IP 주소 · IP 소유자 사번 · 등록자 사번) · 화면 최대 너비 1000px ·
 #   '수정 중' 줄 안내 줄임 · 표 아래 ※ 안내 모두 뺌(결정 — 엑셀 칸 사번 · 성명 · IP 는 [엑셀 업로드] 마우스 설명으로) · 수정 중 탭 · 브라우저 닫을 때 확인(admin-asis-role.js aarAskClose)
+# [2026.12.22 남주] 목록 페이지 — AS-IS API(GET /iPAccessControls page · size · sort) 그대로, 백엔드 수정 없음. 20줄씩 · 쪽 번호(aipPager · aipGo) · [조회]/[초기화] 하면 1쪽 ·
+#   '검색결과 N건 · a–b번째'('/ 총 M건' 뺌) · [수정]은 지금 쪽만 · 수정 중 쪽 넘김 막음 · 엑셀로 넣은 줄은 저장된 IP 전체와 겹침 검사(AS-IS validateData) · 새 IP 저장 뒤 1쪽
 
 screen:
   id: s-admin-ip
@@ -49,13 +51,15 @@ elements:
   - { id: btn-ip-reset, label: "초기화", type: button, crud: N, area: "조회 조건", event: "onclick",
       front: { handler: "aasReset('ip')", file: "admin-asis.js:aasReset", logic: "조회 조건을 비움" }, backend: null, result: "전체 목록" }
   - { id: btn-ip-search, label: "조회", type: button, crud: R, area: "조회 조건", event: "onclick",
-      front: { handler: "aasSearch('ip')", file: "admin-asis.js:aasSearch", logic: "입력한 조건 적용" }, backend: null, result: "검색결과 N건 / 총 M건" }
+      front: { handler: "aasSearch('ip')", file: "admin-asis.js:aasSearch", logic: "입력한 조건 적용" }, backend: null, result: "검색결과 N건 · a–b번째 (1쪽부터)" }
   - { id: grid-ip, label: "IP 목록 (No · 등록일 · 수정일 · IP 주소 · IP 소유자 사번 · 등록자 사번 · 사용여부)", type: grid, crud: R, area: "본문 표", event: "none",
-      front: { handler: "aipHtml", file: "admin-asis-ip.js:aipHtml", logic: "보기 전용(줄을 눌러도 동작 없음). 사번 옆에 이름. 미사용 줄은 회색 · 미사용 표시" }, backend: null, result: "목록" }
+      front: { handler: "aipHtml", file: "admin-asis-ip.js:aipHtml", logic: "보기 전용(줄을 눌러도 동작 없음). 사번 옆에 이름. 미사용 줄은 회색 · 미사용 표시. 20줄씩 나눠 보여 줌(AS-IS size · page), No 는 전체 순번" }, backend: null, result: "목록" }
+  - { id: btn-ip-page, label: "쪽 번호 (« ‹ 1 2 … › »)", type: button, crud: R, area: "표 아래", event: "onclick",
+      front: { handler: "aipGo(n)", file: "admin-asis-ip.js:aipGo", logic: "그 쪽 20줄을 보여 줌(AS-IS GET /iPAccessControls page · size=20 · sort=id,desc, page 는 0부터라 화면 번호 − 1). 한 쪽뿐이면 안 보임. 수정 중에는 못 누르고 '수정 중에는 쪽을 넘길 수 없습니다. 저장하거나 취소한 뒤 넘겨 주세요.'" }, backend: null, result: "그 쪽 목록" }
   - { id: btn-ip-edit, label: "수정", type: button, crud: N, area: "표 위", event: "onclick",
-      front: { handler: "aipEditStart()", file: "admin-asis-ip.js:aipEditStart", logic: "수정 모드 — 그 자리에서 입력칸으로. 위에 '수정 중' 줄 · 바뀐 건수 · [엑셀 업로드] · [＋ 행 추가] · [취소] · [저장]" }, backend: null, result: "수정 모드" }
+      front: { handler: "aipEditStart()", file: "admin-asis-ip.js:aipEditStart", logic: "수정 모드 — 지금 쪽 줄만 그 자리에서 입력칸으로(AS-IS 그리드도 지금 쪽만). 위에 '수정 중' 줄 · 바뀐 건수 · [엑셀 업로드] · [＋ 행 추가] · [취소] · [저장]. 수정 중에는 쪽 번호를 못 누름" }, backend: null, result: "수정 모드" }
   - { id: btn-ip-upload, label: "엑셀 업로드 (수정 모드)", type: button, crud: C, area: "'수정 중' 줄", event: "onchange",
-      front: { handler: "aipUpload(파일칸)", file: "admin-asis-ip.js:aipUpload", logic: "마우스를 올리면 '엑셀 칸: 사번 · 성명 · IP' 설명. AS-IS 엑셀 칸 사번 · 성명 · IP. 고른 파일의 줄을 새 줄로 넣고 바로 검사 — 이미 있는 IP · 소유자는 빨간 줄 + '유효하지 않은 데이터가 존재합니다.'. 목업 스텁: 파일을 읽지 않고 예시 3줄" }, backend: null, result: "새 줄" }
+      front: { handler: "aipUpload(파일칸)", file: "admin-asis-ip.js:aipUpload", logic: "마우스를 올리면 '엑셀 칸: 사번 · 성명 · IP' 설명. AS-IS 엑셀 칸 사번 · 성명 · IP. 고른 파일의 줄을 새 줄로 넣고 바로 검사 — 저장된 IP 전체(다른 쪽 포함)에 같은 사번 + 같은 IP 가 사용 중이면 빨간 줄(AS-IS validateData) + '유효하지 않은 데이터가 존재합니다.'. 목업 스텁: 파일을 읽지 않고 예시 3줄" }, backend: null, result: "새 줄" }
   - { id: btn-ip-add, label: "＋ 행 추가 (수정 모드)", type: button, crud: C, area: "'수정 중' 줄", event: "onclick",
       front: { handler: "aipEdAdd()", file: "admin-asis-ip.js:aipEdAdd", logic: "맨 위에 빈 줄(등록자 = 로그인한 사람, 사용 켬)" }, backend: null, result: "빈 줄" }
   - { id: inp-ip-ed-ip, label: "IP 주소 (필수)", type: input, crud: U, area: "수정 표", event: "oninput",
@@ -79,7 +83,7 @@ elements:
   - { id: btn-ip-ed-cancel, label: "취소 (수정 모드)", type: button, crud: N, area: "'수정 중' 줄", event: "onclick",
       front: { handler: "aipEdCancel()", file: "admin-asis-ip.js:aipEdCancel", logic: "고친 내용을 버리고 목록으로" }, backend: null, result: "목록" }
   - { id: btn-ip-ed-save, label: "저장 (수정 모드)", type: button, crud: U, area: "'수정 중' 줄", event: "onclick",
-      front: { handler: "aipEdSave()", file: "admin-asis-ip.js:aipEdSave", logic: "검사(aipCheck): 필수 · IP 형식 + IP 주소 + IP 소유자 사번 + 사용여부가 같은 줄이 있으면 새 줄을 빨간 줄로 '이미 등록된 IP · 소유자입니다.' → '유효하지 않은 데이터가 존재합니다.'. 통과하면 추가 · 수정을 한 번에 저장(새 IP 는 위로, 바뀐 줄은 수정일 갱신) '저장했습니다. (N건)'" }, backend: null, result: "목록 갱신" }
+      front: { handler: "aipEdSave()", file: "admin-asis-ip.js:aipEdSave", logic: "검사(aipCheck): 필수 · IP 형식 + IP 주소 + IP 소유자 사번 + 사용여부가 같은 줄이 있으면 새 줄을 빨간 줄로 '이미 등록된 IP · 소유자입니다.' → '유효하지 않은 데이터가 존재합니다.'. 통과하면 추가 · 수정을 한 번에 저장(새 IP 는 위로, 바뀐 줄은 수정일 갱신) '저장했습니다. (N건)'. 새 IP 를 넣었으면 1쪽으로" }, backend: null, result: "목록 갱신" }
   - { id: txt-ip-ed-count, label: "바뀐 것 N건 (수정 모드)", type: text, crud: N, area: "'수정 중' 줄", event: "none",
       front: { handler: "aipEdDirty()", file: "admin-asis-ip.js:aipEdDirty", logic: "입력할 때마다 갱신" }, backend: null, result: "건수" }
 
@@ -95,3 +99,4 @@ requirements:
   - { id: FR-IPC-09, text: "관리자는 운영모드 중에 확인을 거쳐 운영모드를 해제하고 평상시로 돌아갈 수 있어야 한다" }
   - { id: FR-IPC-10, text: "관리자는 IP 소유자를 구성원 검색 팝업(이름/사번 · 조직)에서 골라 넣을 수 있어야 한다" }
   - { id: FR-IPC-11, text: "수정 중에 저장하지 않고 권한 관리 탭이나 브라우저를 닫으면 확인을 받아야 한다" }
+  - { id: FR-IPC-12, text: "목록은 20줄씩 쪽으로 나눠 보여야 하며, 수정 중에는 쪽을 넘길 수 없어야 한다" }
