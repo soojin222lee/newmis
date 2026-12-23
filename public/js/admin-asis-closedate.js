@@ -17,8 +17,8 @@
 //   · [2026.12.09 남주] 마감일이 지난 줄(마감됨 · 지금 마감월)은 고치기도 막음 — [수정] 눌러도 날짜가 글자로만 보이고, 마감 전 줄 · 새로 넣은 줄만 고침/지움
 //   · 표 위에 지금 기준(마감월 → 당월 실적 + 계획 → 그다음 달부터 계획)과 줄마다 상태(마감됨 · 지금 마감월 · 마감 전)
 //   · 시간: 지금처럼 날짜만 넣고 00:00 으로 보임 — 실제 데이터에 시간이 있는지 보고 정하기로 함(2026.12.02 남주)
-//   · [2026.12.22 남주] 지우기는 마지막 달부터만 — AS-IS 저장(AccountDayLogic.saveListAccountDay)이 앞 달 줄에서 '이전 결산일'을 채우므로
-//     중간 달을 지워 앞 달이 비면 서버가 저장을 막음. [삭제]는 맨 마지막 달에만 보이고, 저장 때 달이 이어지는지 한 번 더 봄
+//   · [2026.12.22 남주] 지우기는 마지막 달부터만 — 결산월이 중간에 비지 않게(저장은 POST /grid/accountDays/:save 하나, 서버는 빈 달을 막지 않음).
+//     [삭제]는 맨 마지막 달에만 보이고, 저장 때 달이 이어지는지 한 번 더 봄
 //     날짜만(시간 없음) — AS-IS 서버 칸이 LocalDate
 // ════════════════════════════════════════════════════════════════
 
@@ -89,7 +89,7 @@ function acxEdSave() {
     else if (r.c && pv && pv.c && r.c <= pv.c) err[k + '.c'] = '앞 달 마감일(' + pv.c + ')보다 뒤여야 합니다.';
   });
   var bad = Object.keys(err);
-  // [2026.12.22] 달이 이어지는지 — 앞 달이 빈 달은 서버가 저장을 막음(AS-IS saveListAccountDay)
+  // [2026.12.22] 달이 이어지는지 — 결산월이 중간에 비면 안 됨
   var gap = ks.filter(function (k, i) { return i && k !== acxNextYm(ks[i - 1]); })[0];
   if (!bad.length && gap) { admCloseYear = gap.slice(0, 4); asiteRender(); admToast(acxYmText(gap) + ' 앞 달이 비어 있어 저장할 수 없습니다. 달은 빠짐없이 이어져야 합니다.'); return; }
   if (bad.length) { ACX_ED.err = err; admCloseYear = bad.sort()[0].slice(0, 4); asiteRender(); admToast('입력 내용을 확인해 주세요.'); return; }

@@ -15,6 +15,11 @@
 //   · [2026.12.01] 운영모드 해제 추가(AS-IS 에 없음) — 운영모드 중이면 [운영모드 해제] → 확인 → 평상시. 상태는 localStorage 에 남김(새로고침해도 유지)
 //   · [2026.12.07] UX 점검: 글자 대비(날짜 · 이름 · 건수 진하게, IP 13px) · 조회 칸 이름 띄어쓰기 · 최대 너비 1000px · 안내의 AS-IS 비교 문장 뺌 · 저장 안 한 수정은 탭 닫기 때 확인(admin-asis-role.js aarAskClose)
 //   · [2026.12.01] IP 소유자 사번: 직접 입력 → 칸(또는 돋보기)을 누르면 구성원 검색 팝업(이름/사번 + 조직 트리, 결재라인 결재자 지정과 같은 모양)에서 고름
+//   · [2026.12.22] 목록에 페이지 — AS-IS API(GET /iPAccessControls page · size · sort) 그대로 쓰도록(백엔드 수정 없음)
+//       20줄씩 · 아래 쪽 번호 · [조회] · [초기화] 하면 1쪽부터. 건수는 '검색결과 N건'만(서버가 주는 건 page.totalElements 하나 — '/ 총 M건' 뺌)
+//       [수정]은 지금 쪽 줄만 고침(AS-IS 그리드도 지금 쪽만). 수정 중에는 쪽 넘김 막음 — 저장하거나 취소한 뒤 넘김
+//       엑셀로 넣은 줄은 저장된 IP 전체와 비교(AS-IS validateData: 같은 사번 + 같은 IP 가 사용 중이면 빨간 줄), 손으로 넣은 줄은 지금 쪽 안에서만(AS-IS getRowsByDup)
+//       새 IP 를 저장하면 1쪽으로(새 IP 가 맨 위 — AS-IS sort=id,desc). 쪽 넘김을 보이려고 예시 IP 를 30줄 더 넣음(aipRows)
 
 var AIP_ME = '13016';   // 목업 로그인 사용자 — 등록자 사번으로 자동 입력
 var AIP_MODE_KEY = 'budgetai.admin.ipmode.v1';
@@ -24,7 +29,41 @@ var AIP_ED = null;      // 수정 모드 { rows: [{ _key, _new, i, ip, owner, us
 var aipSeq = 0;
 var AIP_RULE_IP = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 
-function aipRows() { var a = AAS.ip || []; a.forEach(function (r) { if (r.used == null) r.used = true; }); return a; }
+var AIP_SIZE = 20, AIP_PAGE = 1, aipLastQ;   // [2026.12.22] 페이지 — AS-IS size · page(0부터, 화면은 1부터)
+function aipRows() {
+  var a = AAS.ip || (AAS.ip = []);
+  // [2026.12.22] 예시 IP 30줄 더 — 쪽 넘김이 보이도록(한 번만, 저장되면 다음부터 그대로)
+  if (!a.some(function (r) { return r.pad; })) {
+    var mem = (AAS.member || []).map(function (m) { return m.emp; }), by = ['13016', '19032'];
+    for (var k = 0; k < 30; k++) {
+      var d = '2025-' + String(12 - Math.floor(k / 3)).padStart(2, '0') + '-' + String(28 - (k % 3) * 9).padStart(2, '0') + ' ' + String(9 + (k % 8)).padStart(2, '0') + ':' + String((k * 7) % 60).padStart(2, '0');
+      a.push({ reg: d, mod: d, ip: '10.30.' + (10 + Math.floor(k / 10)) + '.' + (101 + k), owner: mem.length ? mem[k % mem.length] : String(11000 + k), by: by[k % 2], used: k % 7 !== 6, pad: true });
+    }
+    if (typeof aasPersist === 'function') aasPersist();
+  }
+  a.forEach(function (r) { if (r.used == null) r.used = true; });
+  return a;
+}
+// 조회 조건에 맞는 줄 { r, i } 목록 · 지금 쪽 잘라내기
+function aipList() { var all = aipRows(), list = []; all.forEach(function (r, i) { if (aasMatch('ip', r)) list.push({ r: r, i: i }); }); return list; }
+function aipLast(n) { return Math.max(1, Math.ceil(n / AIP_SIZE)); }
+function aipGo(n) {
+  if (AIP_ED) { admToast('수정 중에는 쪽을 넘길 수 없습니다. 저장하거나 취소한 뒤 넘겨 주세요.'); return; }
+  AIP_PAGE = n; asiteRender();
+  var t = document.querySelector('.aip-wrap .aas-table'); if (t) t.scrollIntoView({ block: 'nearest' });
+}
+function aipPager(page, last) {
+  if (last <= 1) return '';
+  var lock = !!AIP_ED;
+  var btn = function (n, label, dis, on, title) {
+    return '<button class="aip-pg' + (on ? ' on' : '') + '"' + (dis || lock ? ' disabled' : ' onclick="aipGo(' + n + ')"') + (title ? ' aria-label="' + title + '"' : '') + '>' + label + '</button>';
+  };
+  var from = Math.max(1, Math.min(page - 2, last - 4)), to = Math.min(last, from + 4), nums = '';
+  for (var n = from; n <= to; n++) nums += btn(n, n, false, n === page);
+  return '<div class="aip-pager">' + btn(1, '«', page === 1, false, '처음') + btn(page - 1, '‹', page === 1, false, '이전') + nums
+    + btn(page + 1, '›', page === last, false, '다음') + btn(last, '»', page === last, false, '마지막') + '</div>'
+    + (lock ? '<div class="aip-pg-lock">수정 중에는 쪽을 넘길 수 없습니다. 저장하거나 취소한 뒤 넘겨 주세요.</div>' : '');
+}
 function aipWho(emp) { var n = emp ? aasMemberName(emp) : ''; return aasE(emp || '-') + (n ? ' <span class="adm-muted">' + aasE(n) + '</span>' : ''); }
 function aipUsedCnt() { return aipRows().filter(function (r) { return r.used; }).length; }
 function aipPageOnCnt() { return ((AAS.page || []).filter(function (p) { return p.mode === 'ON'; })).length; }
@@ -61,24 +100,30 @@ function aipModeOffDo() { AIP_MODE = null; aipModeSave(); admCloseModal(); asite
 // ── 보기 화면 ──
 function aipHtml() {
   if (AIP_ED) return aipModeBar() + aipEditHtml();
-  var all = aipRows(), list = [];
-  all.forEach(function (r, i) { if (aasMatch('ip', r)) list.push({ r: r, i: i }); });
-  var body = list.length ? list.map(function (x, n) {
+  var q = aasApplied.ip || null;
+  if (q !== aipLastQ) { AIP_PAGE = 1; aipLastQ = q; }   // [조회] · [초기화] 하면 1쪽부터
+  var list = aipList(), last = aipLast(list.length);
+  if (AIP_PAGE > last) AIP_PAGE = last;
+  var start = (AIP_PAGE - 1) * AIP_SIZE, part = list.slice(start, start + AIP_SIZE);
+  var body = part.length ? part.map(function (x, n) {
     var r = x.r;
-    return '<tr class="' + (r.used ? '' : 'aas-ended') + '"><td class="num adm-muted">' + (n + 1) + '</td><td class="adm-muted">' + aasE(r.reg) + '</td><td class="adm-muted">' + aasE(r.mod) + '</td>'
+    return '<tr class="' + (r.used ? '' : 'aas-ended') + '"><td class="num adm-muted">' + (start + n + 1) + '</td><td class="adm-muted">' + aasE(r.reg) + '</td><td class="adm-muted">' + aasE(r.mod) + '</td>'
       + '<td class="adm-code">' + aasE(r.ip) + '</td><td>' + aipWho(r.owner) + '</td><td>' + aipWho(r.by) + '</td>'
       + '<td style="text-align:center">' + (r.used ? '<span class="adm-pill green">사용</span>' : '<span class="adm-pill gray">미사용</span>') + '</td></tr>';
   }).join('') : '<tr><td colspan="7" class="aas-empty">조회된 데이터가 없습니다.</td></tr>';
   return aipModeBar() + aasSearchHtml('ip')
-    + '<div class="adm-toolbar aas-bar"><span>검색결과 <b>' + list.length + '건</b> <span class="adm-muted">/ 총 ' + all.length + '건</span></span><span class="aas-sp"></span>'
+    + '<div class="adm-toolbar aas-bar"><span>검색결과 <b>' + list.length + '건</b>' + (list.length ? ' <span class="adm-muted">· ' + (start + 1) + '–' + (start + part.length) + '번째</span>' : '') + '</span><span class="aas-sp"></span>'
     + '<button class="adm-btn pri" onclick="aipEditStart()">수정</button></div>'
     + '<table class="adm-table aas-table"><thead><tr><th class="num">No</th><th>등록일</th><th>수정일</th><th>IP 주소</th><th>IP 소유자 사번</th><th>등록자 사번</th><th style="text-align:center">사용여부</th></tr></thead><tbody>' + body + '</tbody></table>'
+    + aipPager(AIP_PAGE, last)
     + (AIP_MODE_HIDE ? '' : '<div class="adm-note">※ 운영모드(긴급) 전환 시 사용 중인 등록 IP에서만 접속할 수 있습니다.</div>');   // [2026.12.07] 표 아래 ※ 안내 뺌(결정)
 }
 
 // ── 수정 모드 ──
 function aipEditStart() {
-  AIP_ED = { rows: aipRows().map(function (r, i) { return { _key: 'r' + i, i: i, ip: r.ip, owner: r.owner, used: !!r.used, by: r.by, reg: r.reg, mod: r.mod }; }), err: {} };
+  // [2026.12.22] 지금 쪽 줄만 고침(AS-IS 그리드도 지금 쪽 데이터만 가짐)
+  var list = aipList(), start = (AIP_PAGE - 1) * AIP_SIZE;
+  AIP_ED = { start: start, total: list.length, rows: list.slice(start, start + AIP_SIZE).map(function (x) { var r = x.r; return { _key: 'r' + x.i, i: x.i, ip: r.ip, owner: r.owner, used: !!r.used, by: r.by, reg: r.reg, mod: r.mod }; }), err: {} };
   asiteRender();
 }
 function aipBlank(ip, owner) { aipSeq++; return { _key: 'n' + aipSeq, _new: true, ip: ip || '', owner: owner || '', used: true, by: AIP_ME, reg: '', mod: '' }; }
@@ -122,6 +167,13 @@ function aipCheck() {
     var news = g.filter(function (r) { return r._new; });
     (news.length ? news : g.slice(1)).forEach(function (r) { put(r, 'row', '이미 등록된 IP · 소유자입니다.'); });
   });
+  // [2026.12.22] 엑셀로 넣은 줄은 다른 쪽까지 저장된 IP 전체와 비교 — AS-IS validateData(같은 사번 + 같은 IP 가 사용 중이면 isExist)
+  var saved = aipRows();
+  AIP_ED.rows.forEach(function (r) {
+    if (!r._up || !r.used) return;
+    var ip = r.ip.trim(), ow = r.owner.trim();
+    if (saved.some(function (o) { return o.used && o.ip === ip && o.owner === ow; })) put(r, 'row', '이미 등록된 IP · 소유자입니다.');
+  });
   AIP_ED.err = err;
   return Object.keys(err).length === 0;
 }
@@ -140,12 +192,13 @@ function aipEdSave() {
     if (o.ip !== v.ip || o.owner !== v.owner || !!o.used !== v.used) { Object.assign(o, v); o.mod = now; }
   });
   AAS.ip = add.concat(all);   // 새로 넣은 IP 가 위로(AS-IS 정렬 id desc)
+  if (add.length) AIP_PAGE = 1;   // [2026.12.22] 새 IP 는 1쪽 맨 위 — 거기로
   AIP_ED = null; aasPersist(); asiteRender(); admToast('저장했습니다. (' + n + '건)');
 }
 // 엑셀 업로드 — AS-IS 칸: 사번 · 성명 · IP. 목업은 파일을 읽지 않고 예시 3줄을 넣음(그중 1줄은 이미 있는 IP → 빨간 줄)
 function aipUpload(el) {
   if (!el || !el.files || !el.files.length) return;
-  [['10.20.50.7', '19032'], ['10.20.31.15', '11003'], ['10.20.44.120', '15025']].forEach(function (x) { AIP_ED.rows.unshift(aipBlank(x[0], x[1])); });
+  [['10.20.50.7', '19032'], ['10.20.31.15', '11003'], ['10.20.44.120', '15025']].forEach(function (x) { var b = aipBlank(x[0], x[1]); b._up = true; AIP_ED.rows.unshift(b); });
   el.value = '';
   var ok = aipCheck();
   asiteRender();
@@ -162,9 +215,11 @@ function aipEditHtml() {
     return '<div class="aip-pick"><input class="aus-in aip-pick-in' + (m ? ' aus-bad' : '') + '" readonly value="' + aasE(r.owner || '') + '" placeholder="사번 검색" onclick="' + js + '">'
       + '<button class="aip-pick-b" title="구성원 검색" onclick="' + js + '">' + AIP_SEARCH_IC + '</button></div>' + (m ? '<div class="aus-err">' + m + '</div>' : '');
   };
+  var newCnt = 0;
   var rows = AIP_ED.rows.map(function (r, n) {
+    if (r._new) newCnt++;
     var bad = (E[r._key] || {}).row;
-    return '<tr class="' + (r._new ? 'aip-new' : '') + (bad ? ' aip-bad' : '') + (r.used ? '' : ' aip-unused') + '"><td class="num adm-muted">' + (n + 1) + '</td>'
+    return '<tr class="' + (r._new ? 'aip-new' : '') + (bad ? ' aip-bad' : '') + (r.used ? '' : ' aip-unused') + '"><td class="num adm-muted">' + (r._new ? '새' : (AIP_ED.start || 0) + n + 1 - newCnt) + '</td>'
       + '<td class="adm-muted">' + aasE(r.reg || '-') + '</td><td class="adm-muted">' + aasE(r.mod || '-') + '</td>'
       + '<td>' + inp(r, 'ip', '예: 10.20.31.15') + (bad ? '<div class="aus-err">' + bad + '</div>' : '') + '</td>'
       + '<td><div class="aip-owner">' + ownerInp(r) + '<span class="aip-name adm-muted">' + aasE(aasMemberName(r.owner) || '') + '</span></div></td>'
@@ -176,7 +231,8 @@ function aipEditHtml() {
     + '<span class="adm-muted">바뀐 것 <b id="aip-ed-cnt">' + aipEdDirty() + '</b>건</span>'
     + '<label class="adm-btn aip-up" title="엑셀 칸: 사번 · 성명 · IP — 이미 있는 IP · 소유자는 빨간 줄로 표시">엑셀 업로드<input type="file" accept=".xlsx,.xls" onchange="aipUpload(this)"></label>'
     + '<button class="adm-btn" onclick="aipEdAdd()">＋ 행 추가</button><button class="adm-btn" onclick="aipEdCancel()">취소</button><button class="adm-btn pri" onclick="aipEdSave()">저장</button></div>'
-    + '<table class="adm-table aas-table aip-edtable"><thead><tr><th class="num">No</th><th>등록일</th><th>수정일</th><th>IP 주소 <span class="req">*</span></th><th>IP 소유자 사번 <span class="req">*</span></th><th>등록자 사번</th><th style="text-align:center">사용여부</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';   // [2026.12.07] 표 아래 ※ 안내 뺌(결정)
+    + '<table class="adm-table aas-table aip-edtable"><thead><tr><th class="num">No</th><th>등록일</th><th>수정일</th><th>IP 주소 <span class="req">*</span></th><th>IP 소유자 사번 <span class="req">*</span></th><th>등록자 사번</th><th style="text-align:center">사용여부</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>'   // [2026.12.07] 표 아래 ※ 안내 뺌(결정)
+    + aipPager(AIP_PAGE, aipLast(AIP_ED.total || 0));   // [2026.12.22] 수정 중에는 쪽 넘김 막음(번호는 보이되 못 누름)
 }
 
 // ── IP 소유자 고르기 — 구성원 검색 팝업(결재라인 결재자 지정 BizBaseMemberSearchPopup 과 같은 모양, 스타일은 admin-asis-apv.js 의 aav-pop-*) ──
@@ -260,6 +316,10 @@ function aipMemRender() {
     + '.aip-newtag{font-size:12px;font-weight:700;color:#0369a1}.aip-up{position:relative;overflow:hidden;cursor:pointer}.aip-up input{position:absolute;inset:0;opacity:0;cursor:pointer}'
     + '.aip-wrap{max-width:1000px}.aip-wrap .adm-muted{color:#475569;font-size:12.5px}.aip-wrap .adm-code{font-size:13px;color:#334155}.aip-wrap .adm-note{color:#475569}.aip-wrap .adm-pill{font-size:12px}.aip-wrap .adm-pill.gray{color:#475569}'
     + '.aip-wrap .aas-table tr.aas-ended td,.aip-wrap .aip-edtable tr.aip-unused td{color:#64748b}.aip-wrap .aip-name{font-size:12.5px}.aip-wrap .aus-edbar b,.aip-wrap .aus-edbar .adm-muted{white-space:nowrap}'
+    + '.aip-pager{display:flex;justify-content:center;gap:4px;margin:14px 0 4px}'   // [2026.12.22] 쪽 번호(계정과목 aac-pager 와 같은 모양)
+    + '.aip-pg{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--sk-border,#d6dbe4);background:#fff;border-radius:8px;font-family:inherit;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer}'
+    + '.aip-pg:hover:not(:disabled){background:#f1f5f9}.aip-pg.on{background:var(--sk-blue,#2563eb);border-color:var(--sk-blue,#2563eb);color:#fff}.aip-pg:disabled{opacity:.4;cursor:default}.aip-pg.on:disabled{opacity:.75}'
+    + '.aip-pg-lock{text-align:center;font-size:13px;color:#92400e;margin:2px 0 8px}'
     + '.aus-edbar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:13.5px;color:#92400e}.aus-edbar b{color:#78350f}';
   document.head.appendChild(s);
 })();
