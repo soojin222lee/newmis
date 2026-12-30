@@ -180,20 +180,216 @@ elements:
     backend: null
     result: "종료 조건 충족 현황 표시"
 
+  # [2026.12.23] 종료연기 = 결재(AS-IS close/PostClosingCheck.vue · ProjectLogic.onApprovalStatusChanged). 요청 팝업 → 결재 대기 → 결재자 승인 · 반려
   - id: btn-close-delay
-    label: "종료연기"
+    label: "종료연기 (결재) / 종료일 변경 (결재)"
     type: button
-    crud: U
-    area: "프로젝트 종료 영역 아래 오른쪽"
+    crud: N
+    area: "프로젝트 종료 영역 아래 오른쪽(전체) · 한 줄 영역([종료일 변경 (결재)])"
     event: onclick
     front:
       handler: "pcOpenDelay(key)"
-      file: "project-close-inline.js (동작은 project-close.js pc* 재사용)"
-      logic: "종료일 변경 결재 팝업(변경 종료일 · 사유). 승인으로 보고 기본정보 프로젝트기간 끝(SI_PROJECTS.end)을 바꾸고 변경이력에 '프로젝트기간 (종료연기)'로 남긴다. 계약 종료일은 그대로(목업)"
+      file: "project-close-inline.js"
+      logic: "[2026.12.23] 진행 중인 종료일 변경 결재가 있으면 새로 요청하지 않고 그 결재 내용을 연다(pciEcView, AS-IS ClosingProject.vue goRequestPrjDelay 와 같음). 없으면 결재 요청 팝업(pciEcForm). 결재 대기 중에는 이 버튼 대신 대기 줄의 [결재 내용 보기]만 보임"
       validation: null
       state_writes: []
     backend: null
-    result: "종료일 변경"
+    result: "종료일 변경 결재 요청 팝업 열기"
+
+  - id: close-delay-bar
+    label: "종료일 변경 결재 대기 · 반려 줄"
+    type: notice
+    crud: R
+    area: "프로젝트 종료 영역 맨 위(전체) · 한 줄 영역 아래"
+    event: null
+    front:
+      handler: null
+      file: "project-close-inline.js"
+      logic: "pciEcBar(s, k) — 결재 대기: 변경 전 → 후 종료일 · 사유 · 결재자 · 요청일 · 기안자(노란 줄). 가장 최근 결재가 반려면: 반려 사유 · 결재자 · 처리일(빨간 줄). 승인된 건은 줄 없이 이력 표에만"
+      validation: null
+      state_writes: []
+    backend: null
+    result: "진행 중 · 반려된 종료일 변경 결재 표시"
+
+  - id: btn-ec-view
+    label: "결재 내용 보기"
+    type: button
+    crud: R
+    area: "종료일 변경 결재 대기 · 반려 줄 오른쪽"
+    event: onclick
+    front:
+      handler: "pciEcView(key[, ver])"
+      file: "project-close-inline.js"
+      logic: "결재 내용 팝업 — 기존 · 변경 프로젝트 기간 · 종료연기 사유 · 요청 메시지 · 결재선 표(구분 · 결재자 · 상태 · 처리일시 · 의견). 결재 대기면 아래에 결재자 처리 칸(결재 의견 · [반려] [승인])"
+      validation: null
+      state_writes: []
+    backend: null
+    result: "종료일 변경 결재 내용 팝업"
+
+  - id: ec-form-date
+    label: "변경 종료일 *"
+    type: input(date)
+    crud: C
+    area: "종료일 변경 결재 요청 팝업"
+    event: null
+    front:
+      handler: null
+      file: "project-close-inline.js"
+      logic: "기존 프로젝트 기간(읽기 전용) 옆. 시작일 다음 날부터 고를 수 있음(늦추기 · 앞당기기 모두). AS-IS 는 '변경 프로젝트 기간'을 시작~끝으로 받지만 결재 완료 때 바꾸는 건 종료일뿐(ProjectLogic.onApprovalStatusChanged)이라 종료일만 받음"
+      validation: "필수 · 시작일 뒤 · 지금 종료일과 달라야 함"
+      state_writes: []
+    backend: null
+    result: "변경할 종료일 입력"
+
+  - id: ec-form-reason
+    label: "종료연기 사유 *"
+    type: select
+    crud: C
+    area: "종료일 변경 결재 요청 팝업"
+    event: onchange
+    front:
+      handler: "pciEcRsn(value)"
+      file: "project-close-inline.js"
+      logic: "AS-IS 연장_사유_코드 8개(PCI_EXTD_RSN): 고객 검수지연 · Over Run(오픈지연, 품질이슈, 추가투입 등) · 매출계약 변경 체결 지연 · (연)후속 계약 체결 지연 · 분쟁 진행 중 · 단순 비용정산 잔존 · 고객사 요청(오픈일정 변경) · 기타. '기타'면 기타 사유 칸이 나옴"
+      validation: "필수"
+      state_writes: []
+    backend: null
+    result: "사유 선택"
+
+  - id: ec-form-etc
+    label: "기타 종료연기 사유 *"
+    type: input
+    crud: C
+    area: "종료일 변경 결재 요청 팝업 — 사유가 '기타'일 때만"
+    event: null
+    front:
+      handler: null
+      file: "project-close-inline.js"
+      logic: "100자까지(AS-IS PostClosingCheck.vue validateSave 와 같음)"
+      validation: "사유 '기타'면 필수 · 100자"
+      state_writes: []
+    backend: null
+    result: "기타 사유 입력"
+
+  - id: ec-form-approver
+    label: "결재선 — 승인자"
+    type: select
+    crud: C
+    area: "종료일 변경 결재 요청 팝업 결재선 표"
+    event: null
+    front:
+      handler: null
+      file: "project-close-inline.js"
+      logic: "기안 = 프로젝트 PM(고정), 승인 = 고르는 사람(PCI_EC_APPROVERS: 김여름 팀장 · 정하늘 팀장 · 박정우 담당임원). AS-IS 는 어드민 결재선 관리의 '프로젝트 종료연기' 결재선이 매출귀속조직 기준으로 정함 — 실서비스에서 승인자를 고르게 할지는 미확정"
+      validation: null
+      state_writes: []
+    backend: null
+    result: "승인자 지정"
+
+  - id: ec-form-msg
+    label: "요청 메시지"
+    type: textarea
+    crud: C
+    area: "종료일 변경 결재 요청 팝업"
+    event: null
+    front:
+      handler: null
+      file: "project-close-inline.js"
+      logic: "선택 입력('필요 시 메시지를 남겨주세요.'). 아래 안내 2줄: 다른 사유는 PMO팀 RM SPoC 담당자와 협의 · 계약변경 기간 변경은 영업 계약 진행(TC 제외)"
+      validation: null
+      state_writes: []
+    backend: null
+    result: "요청 메시지 입력"
+
+  - id: btn-ec-submit
+    label: "승인요청"
+    type: button
+    crud: C
+    area: "종료일 변경 결재 요청 팝업 아래 오른쪽"
+    event: onclick
+    front:
+      handler: "pciEcSubmit(key)"
+      file: "project-close-inline.js"
+      logic: "검사 통과하면 SI_PROJECTS[*].endChanges 맨 앞에 새 차수(ver) '결재 대기'로 넣고, 업무함 결재자의 '내가 결재할 건'(ATB_TASKS, 업무 분류 '프로젝트 종료일 변경')에 추가. 종료일은 아직 안 바뀜"
+      validation: "변경 종료일 · 사유 필수, 기타면 기타 사유 필수"
+      state_writes: ["SI_PROJECTS[*].endChanges", "ATB_TASKS"]
+    backend: "AS-IS: approvalStatuses create(프로젝트 종료연기) → projects/:saveDelayCloseEndDtProject(종료일 변경 이력 요청) → 결재 상신"
+    result: "종료일 변경 결재 상신(결재 대기)"
+
+  - id: btn-ec-cancel
+    label: "취소 / 닫기"
+    type: button
+    crud: N
+    area: "종료일 변경 결재 요청 · 결재 내용 팝업 아래"
+    event: onclick
+    front:
+      handler: "pcCloseModal()"
+      file: "project-close.js"
+      logic: "팝업 닫기(저장 안 함)"
+      validation: null
+      state_writes: []
+    backend: null
+    result: "팝업 닫힘"
+
+  - id: ec-view-opinion
+    label: "결재 의견 (반려할 때는 꼭 입력)"
+    type: textarea
+    crud: U
+    area: "결재 내용 팝업 — 결재 대기일 때 결재자 처리 칸"
+    event: null
+    front:
+      handler: null
+      file: "project-close-inline.js"
+      logic: "승인 의견 또는 반려 사유. 결재선 표 '의견' 칸에 남음. 목업은 결재자 화면 대신 이 팝업에서 바로 처리(안내 문구로 밝힘)"
+      validation: "반려할 때 필수"
+      state_writes: []
+    backend: null
+    result: "결재 의견 입력"
+
+  - id: btn-ec-approve
+    label: "승인"
+    type: button
+    crud: U
+    area: "결재 내용 팝업 아래 오른쪽(결재 대기일 때)"
+    event: onclick
+    front:
+      handler: "pciEcDecide(key, true)"
+      file: "project-close-inline.js"
+      logic: "결재 '승인' → 기본정보 프로젝트기간 끝(SI_PROJECTS.end)을 새 종료일로, 최종인수여부 Y 면 최종인수예정일 = 새 종료일 + 15일, 변경이력에 '프로젝트기간'(· 최종인수예정일) 남김, 업무함 건은 '완료된 결재 · 승인'으로. 실서비스는 ERP 전송 · 영업 프로젝트(SI · OS · 기타 · 제안) 기간 맞춤 · WG 기간 맞춤 · 종료일 변경 메일(PJT_END_DT_CHANGE)까지 — 목업은 토스트로 안내"
+      validation: null
+      state_writes: ["SI_PROJECTS[*].end", "SI_PROJECTS[*].cur.lastDt", "SI_PROJECTS[*].misHistory", "SI_PROJECTS[*].endChanges[].status", "ATB_TASKS"]
+    backend: "AS-IS: ProjectLogic.onApprovalStatusChanged(완료)"
+    result: "종료일 변경 반영"
+
+  - id: btn-ec-reject
+    label: "반려"
+    type: button
+    crud: U
+    area: "결재 내용 팝업 아래(결재 대기일 때)"
+    event: onclick
+    front:
+      handler: "pciEcDecide(key, false)"
+      file: "project-close-inline.js"
+      logic: "결재 '반려' → 종료일은 그대로, 이력 상태만 '반려'(AS-IS 와 같음). 종료 영역에 빨간 반려 줄이 뜨고 PM 은 [종료연기 (결재)]로 다음 차수를 다시 요청"
+      validation: "결재 의견(반려 사유) 필수"
+      state_writes: ["SI_PROJECTS[*].endChanges[].status", "ATB_TASKS"]
+    backend: "AS-IS: ProjectLogic.onApprovalStatusChanged(반려)"
+    result: "종료일 변경 반려"
+
+  - id: close-delay-history
+    label: "종료일 변경 이력 표"
+    type: table
+    crud: R
+    area: "프로젝트 종료 영역(전체) — 종료 조건 · 종료일 칸 아래, 이력이 있을 때만"
+    event: null
+    front:
+      handler: null
+      file: "project-close-inline.js"
+      logic: "pciEcHist(s, k) — 칸: 차수 · 변경 전 종료일 · 변경 후 종료일 · 종료연기 사유 · 요청(일자 · 기안자) · 결재자 · 상태(결재 대기 · 승인 · 반려) · [보기](pciEcView(key, ver))"
+      validation: null
+      state_writes: []
+    backend: null
+    result: "차수별 종료일 변경 결재 이력"
 
   - id: btn-close-declare
     label: "종료 신청"
@@ -381,6 +577,11 @@ requirements:
   - { id: FR-PJ-13, text: "[2026.11.12] 프로젝트 종료는 별도 화면 없이 프로젝트 상세 안에서 종료 조건 확인 · 종료연기 · 종료 신청을 할 수 있어야 한다(착수 전 프로젝트는 제외)" }
   - { id: FR-PJ-14, text: "[2026.11.12] 강제종료와 자동종료 예외 등록은 관리자에게만 보여야 하며, 입금 여부와 임시종료일 · 자동종료 예정일은 표시하지 않는다" }
   - { id: FR-PJ-15, text: "[2026.11.12] 프로젝트 종료 영역은 종료일 30일 전부터(지난 경우 포함) 또는 자동종료 예외 등록 건에만 전체를 보여야 하며, 그 전에는 종료일 변경과 관리자 전용 버튼(강제종료 · 예외 등록)만 한 줄로 보여야 한다" }
+  - { id: FR-PJ-17, text: "[2026.12.23] PM 은 종료연기를 결재로 요청할 수 있어야 하며, 변경 종료일 · 종료연기 사유(AS-IS 사유 코드 8개, 기타는 100자 직접 입력)를 필수로 받아야 한다" }
+  - { id: FR-PJ-18, text: "[2026.12.23] 종료일은 결재가 승인돼야 바뀌어야 하며, 결재 중에는 요청 내용을 고칠 수 없고 같은 프로젝트에 새 종료연기 요청을 올릴 수 없어야 한다(진행 중 결재를 연다)" }
+  - { id: FR-PJ-19, text: "[2026.12.23] 결재자는 결재 내용(기존 · 변경 기간 · 사유 · 결재선)을 보고 승인 · 반려할 수 있어야 하며, 반려할 때는 사유를 꼭 입력해야 한다" }
+  - { id: FR-PJ-20, text: "[2026.12.23] 승인되면 프로젝트 종료일과 (최종인수 대상이면) 최종인수예정일(종료일 + 15일)이 바뀌고 변경이력에 남아야 하며, ERP · 영업 프로젝트 기간 · 메일로 알려야 한다" }
+  - { id: FR-PJ-21, text: "[2026.12.23] 프로젝트 종료 영역에서 결재 대기 · 반려 상태와 차수별 종료일 변경 이력을 볼 수 있어야 하고, 결재 건은 결재자의 업무함에도 보여야 한다" }
   - { id: FR-PJ-16, text: "[2026.11.12] 수주형 · 제안 프로젝트 상세는 주소에 프로젝트 id를 남겨(#/si-project?id=… · #/proposal-project?id=…) 새로고침 · 주소 공유 · 뒤로 가기 때 같은 상세가 다시 열려야 한다 (project-detail-route.js)" }
 
 # ─────────────────────────── 사용자 코멘트 (스펙지니) ───────────────────────────

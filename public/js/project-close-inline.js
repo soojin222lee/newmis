@@ -5,7 +5,8 @@
 //   - 수주형 상세(siDetailHtml, backType '수주형') 맨 아래에 [프로젝트 종료] 영역을 넣고(2026.11.12 맨 위 → 맨 아래),
 //     머리의 [종료 처리 →] 버튼은 뺍니다(종료는 끝에 한 번 하는 일 — 주요 버튼으로 맨 위에 둘 필요 없음).
 //   - 영역 구성: 상태 · 종료 조건 체크(입금 제외) · 계약/프로젝트 종료일 · 산출물 · 자동종료 예외(등록된 경우) · 사후점검 결과보고서
-//     버튼: [종료연기] [종료 신청]  |  관리자 전용: [강제종료] [자동종료 예외 등록/해제]
+//     버튼: [종료연기 (결재)] [종료 신청]  |  관리자 전용: [강제종료] [자동종료 예외 등록/해제]
+//   - [2026.12.23] 종료연기는 결재로 — 요청 팝업 → 결재 대기 줄 → 결재자 승인 · 반려(맨 아래 '종료연기 결재' 묶음, AS-IS PostClosingCheck.vue)
 //   - 결정 사항(2026.11.12): 입금 여부 표시 안 함 · 임시종료일/자동종료 예정일 표기 안 함 ·
 //     강제종료 / 자동종료 예외 등록은 관리자에게만 보임(목업은 PCI_IS_ADMIN=true 로 '관리자 전용' 표시와 함께 보여 줌)
 //   - 미확정: 종료 조건은 4개 정도로 줄 예정(어느 4개인지 확인 필요) · 사후점검 결과보고서 칸은 없어질 수 있음
@@ -104,6 +105,9 @@ function pciSection(s) {
   // [2026.11.12] 평소엔 숨김 — 종료일 30일 전부터(지난 경우 포함) · 자동종료 예외 등록 건만 영역 전체를 보여 줍니다.
   //   이미 종료된 건은 한 줄 안내, 그 밖에는 관리자에게만 [강제종료] [예외 등록] 한 줄. 일찍 끝내려면 [종료연기]로 종료일을 앞당기면 나타납니다.
   const left = pcDays(PC_TODAY, p.projectEnd);
+  // [2026.12.23] 종료연기 결재 — 대기 · 반려 줄과 버튼 문구
+  const ecBar = (typeof pciEcBar === 'function') ? pciEcBar(s, k) : '';
+  const ecWait = (typeof pciEcPending === 'function') && !!pciEcPending(s);
   if (closed) {
     return `<div class="sifr-sec pci-sec pci-mini" id="pci-sec"><div class="pci-line ok"><b>프로젝트 종료</b>${esc(p.closed.date)} ${esc(p.closed.by)} · ERP 종료 전송 완료</div></div>`;
   }
@@ -113,13 +117,14 @@ function pciSection(s) {
     <div class="sifr-sec pci-sec pci-mini" id="pci-sec">
       <div class="pci-line">
         <b>프로젝트 종료</b><span>종료일 ${PCI_NEAR_DAYS}일 전부터 종료 조건 · [종료 신청]이 보입니다(종료일까지 ${left}일)</span>
-        <button class="sifr-btn" onclick="pcOpenDelay('${k}')" title="종료일을 늦추거나 앞당깁니다(결재)">종료일 변경</button>
+        ${ecWait ? '' : `<button class="sifr-btn" onclick="pcOpenDelay('${k}')">종료일 변경 (결재)</button>`}
         ${PCI_IS_ADMIN ? `<div class="pci-admin">
           <em title="관리자(PMO · 시스템관리자)에게만 보이는 버튼입니다">관리자 전용</em>
           <button class="sifr-btn pci-danger" onclick="pcForceClose('${k}')">⚠ 강제종료</button>
           <button class="sifr-btn" onclick="pcOpenException('${k}')">자동종료 예외 등록</button>
         </div>` : ''}
       </div>
+      ${ecBar}
     </div>`;
   }
   const admin = (!closed && PCI_IS_ADMIN) ? `
@@ -138,6 +143,7 @@ function pciSection(s) {
       </div>
       <div class="sifr-card pci-card">
         ${note}
+        ${ecBar}
         <div class="pci-conds">${condHtml}</div>
         <div class="pci-fields">
           ${pciContractField(p, esc)}
@@ -146,13 +152,14 @@ function pciSection(s) {
           ${field('사후점검 결과보고서', p.reportStatus, '작성')}
         </div>
         ${p.exception && !closed ? `<div class="pci-exc"><b>자동종료 예외</b> ${esc(p.exception.reason)} · ERP 유지 기한 ${esc(p.exception.until)} · ${esc(p.exception.memo)} <span>(${esc(p.exception.by)} / ${esc(p.exception.at)})</span></div>` : ''}
+        ${(typeof pciEcHist === 'function') ? pciEcHist(s, k) : ''}
         <p class="pci-help">※ 구매검수 “미완료”면 POP “검수/정산 &gt; 검수/대금지급현황”에서 AP번호 채번 여부를 확인하세요. 자동종료도 위 종료 조건을 똑같이 확인하며, 채우지 못하면 보류됩니다.</p>
         ${closed ? '' : `
         <div class="pci-foot">
           ${admin}
           <div class="pci-main">
             ${p.rentalEquip ? `<button class="sifr-btn" onclick="pcRentalCheck()">대여장비확인</button>` : ''}
-            <button class="sifr-btn" onclick="pcOpenDelay('${k}')">종료연기</button>
+            ${ecWait ? '' : `<button class="sifr-btn" onclick="pcOpenDelay('${k}')">종료연기 (결재)</button>`}
             <button class="sifr-btn sifr-btn-primary" onclick="pcDeclareClose('${k}')">종료 신청</button>
           </div>
         </div>`}
@@ -283,3 +290,281 @@ if (typeof pcSaveDelay === 'function') {
     if (typeof showToast === 'function') showToast('종료연기 결재가 승인됐다고 보고 프로젝트기간 끝을 ' + dt + '로 바꿨습니다(기본정보 · 변경이력 반영, 목업).');
   };
 }
+
+/* ── 종료연기 결재 (2026.12.23) ─────────────────────────────────────────────
+   AS-IS: [종료연기] → 결재선을 먼저 만들고 '프로젝트 종료연기' 결재 화면(close/PostClosingCheck.vue)으로 이동
+          → 변경 프로젝트 기간 · 종료연기 사유(연장_사유_코드 8개) · 기타 사유(100자) 입력 → [승인요청]
+          → 결재 완료 때 서버가 종료일 변경 + 최종인수/검수 예정일 = 새 종료일 + 15일 + ERP 전송 · 영업/WG 기간 맞춤 · 메일
+            (its-biz-project ProjectLogic.onApprovalStatusChanged), 반려면 이력만 '반려'.
+   목업: 결재 화면 대신 팝업 두 개 — 요청(pciEcForm) · 결재 내용 보기(pciEcView, 결재자 [승인] [반려]).
+         진행 중 결재가 있으면 [종료연기]는 새로 요청하지 않고 그 결재를 엽니다(AS-IS goRequestPrjDelay 와 같음).
+         결재 건은 업무함(ATB_TASKS)에도 넣고, 승인 · 반려하면 업무함 '완료된 결재'로 옮깁니다.
+   데이터: SI_PROJECTS[*].endChanges = [{ ver, bf, af, rsn, etc, msg, by, byOrg, at, apv, status, doneAt, opinion, taskId }] (최근 차수가 앞)
+   AS-IS 는 '변경 프로젝트 기간'을 시작~끝으로 받지만 결재 완료 때 바꾸는 건 종료일뿐이라 목업은 종료일만 받습니다. */
+var PCI_EXTD_RSN = ['고객 검수지연', 'Over Run(오픈지연, 품질이슈, 추가투입 등)', '매출계약 변경 체결 지연', '(연)후속 계약 체결 지연',
+  '분쟁 진행 중', '단순 비용정산 잔존', '고객사 요청(오픈일정 변경)', '기타'];          // AS-IS 연장_사유_코드
+// 승인자 후보 — AS-IS 는 어드민 결재선 관리의 '프로젝트 종료연기' 결재선(매출귀속조직 기준)이 정함. 목업은 고를 수 있게 둠
+var PCI_EC_APPROVERS = [
+  { id: 'm3', name: '김여름', title: '팀장', org: 'NOVA PMO팀' },
+  { id: 'm10', name: '정하늘', title: '팀장', org: '스마트워크팀' },
+  { id: 'm2', name: '박정우', title: '담당임원', org: 'AX사업담당' },
+];
+
+function pciSiByKey(key) {
+  if (typeof SI_PROJECTS === 'undefined') return null;
+  return Object.keys(SI_PROJECTS).map(function (id) { return SI_PROJECTS[id]; }).find(function (x) { return x.code === key; }) || null;
+}
+function pciSiIdByKey(key) {
+  if (typeof SI_PROJECTS === 'undefined') return '';
+  return Object.keys(SI_PROJECTS).find(function (id) { return SI_PROJECTS[id].code === key; }) || '';
+}
+function pciEcPending(s) { return (s && s.endChanges || []).find(function (x) { return x.status === '결재 대기'; }) || null; }
+function pciEcStamp() {
+  const now = new Date(), z = function (n) { return String(n).padStart(2, '0'); };
+  return now.getFullYear() + '-' + z(now.getMonth() + 1) + '-' + z(now.getDate()) + ' ' + z(now.getHours()) + ':' + z(now.getMinutes());
+}
+function pciEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function pciEcRsnText(r) { return r.rsn === '기타' && r.etc ? '기타 — ' + r.etc : r.rsn; }
+
+// 예시: HR 시스템 개선 2차(수행(임시종료))는 PM 이 종료연기를 올려 결재 대기 — 업무함 t4(김여름 팀장, 대결 중이면 박정우)와 같은 건
+(function pciEcSeed() {
+  const s = pciSiByKey('30142103-D001');
+  if (!s || s.endChanges) return;
+  s.endChanges = [{
+    ver: 1, bf: s.end, af: '2026-12-31', rsn: '고객 검수지연', etc: '', msg: '고객사 검수 일정이 12월로 밀려 종료일 연장을 요청드립니다.',
+    by: s.pm || 'PM', byOrg: s.revOrg || '', at: '2026-12-15 10:20', apv: PCI_EC_APPROVERS[0], status: '결재 대기', taskId: 't4',
+  }];
+})();
+
+/* [종료연기] — 진행 중 결재가 있으면 그 결재를 열고, 없으면 새 요청 */
+if (typeof pcOpenDelay === 'function') {
+  var pcOpenDelayBeforePci = pcOpenDelay;
+  pcOpenDelay = function (key) {                       // crud N — 종료연기 팝업 열기
+    const s = pciSiByKey(key);
+    if (!s) return pcOpenDelayBeforePci.apply(this, arguments);
+    if (pciEcPending(s)) { pciEcView(key); return; }
+    pciEcForm(key);
+  };
+}
+
+function pciEcModal(html, wide) {
+  pcShowModal(html);
+  const m = document.querySelector('#pc-ov .pc-modal');
+  if (m) { m.classList.add('pci-ec-modal'); m.style.maxWidth = (wide || 600) + 'px'; }
+  pciInjectStyle();
+}
+
+/* 요청 팝업 */
+function pciEcForm(key) {                              // crud N — 종료일 변경 결재 요청 팝업
+  const s = pciSiByKey(key);
+  if (!s) return;
+  const pm = s.pm || 'PM';
+  const opts = PCI_EXTD_RSN.map(function (r) { return '<option value="' + pciEsc(r) + '">' + pciEsc(r) + '</option>'; }).join('');
+  const apvOpts = PCI_EC_APPROVERS.map(function (a, i) { return '<option value="' + i + '">' + pciEsc(a.name + ' ' + a.title + ' (' + a.org + ')') + '</option>'; }).join('');
+  const k = pciEsc(key);
+  pciEcModal('<h3>종료일 변경 결재 요청 (종료연기)</h3>'
+    + '<p>결재가 승인되면 프로젝트 종료일이 바뀝니다. 결재 중에는 내용을 고칠 수 없습니다.</p>'
+    + '<div class="pci-ec-grid">'
+    + '<div><label>기존 프로젝트 기간</label><input readonly value="' + pciEsc(s.start + ' ~ ' + s.end) + '"></div>'
+    + '<div><label>변경 종료일 <i>*</i></label><input type="date" id="pci-ec-dt" min="' + pciEsc(s.start) + '"></div>'
+    + '</div>'
+    + '<label>종료연기 사유 <i>*</i></label><select id="pci-ec-rsn" onchange="pciEcRsn(this.value)"><option value="">선택하세요</option>' + opts + '</select>'
+    + '<div id="pci-ec-etc-wrap" style="display:none"><label>기타 종료연기 사유 <i>*</i></label>'
+    + '<input id="pci-ec-etc" maxlength="100" placeholder="기타 종료연기 사유를 입력해 주세요. (100자까지)"></div>'
+    + '<label>결재선</label>'
+    + '<table class="pci-ec-line"><thead><tr><th>구분</th><th>결재자</th></tr></thead><tbody>'
+    + '<tr><td>기안</td><td>' + pciEsc(pm) + ' PM <span>(' + pciEsc(s.revOrg || '') + ')</span></td></tr>'
+    + '<tr><td>승인</td><td><select id="pci-ec-apv">' + apvOpts + '</select></td></tr>'
+    + '</tbody></table>'
+    + '<label>요청 메시지</label><textarea id="pci-ec-msg" rows="2" placeholder="필요 시 메시지를 남겨주세요."></textarea>'
+    + '<ul class="pci-ec-info"><li>위 연기 사유 외 다른 사유로 연장이 필요하면 PMO팀 RM SPoC 담당자와 협의 바랍니다.</li>'
+    + '<li>계약변경으로 인한 기간 변경은(TC 프로젝트 제외) 영업 계약을 진행해 주시기 바랍니다.</li></ul>'
+    + '<div class="foot"><button class="pc-action-btn ghost" onclick="pcCloseModal()">취소</button>'
+    + '<button class="pc-action-btn primary" onclick="pciEcSubmit(\'' + k + '\')">승인요청</button></div>');
+}
+function pciEcRsn(v) {                                 // crud N — 사유 고르기(기타면 기타 사유 칸)
+  const w = document.getElementById('pci-ec-etc-wrap');
+  if (w) w.style.display = v === '기타' ? '' : 'none';
+  if (v !== '기타') { const e = document.getElementById('pci-ec-etc'); if (e) e.value = ''; }
+}
+function pciEcSubmit(key) {                            // crud C — 종료일 변경 결재 요청(승인요청)
+  const s = pciSiByKey(key);
+  if (!s) return;
+  const say = function (m) { if (typeof showToast === 'function') showToast(m); else alert(m); };
+  const dt = (document.getElementById('pci-ec-dt') || {}).value || '';
+  const rsn = (document.getElementById('pci-ec-rsn') || {}).value || '';
+  const etc = ((document.getElementById('pci-ec-etc') || {}).value || '').trim();
+  const msg = ((document.getElementById('pci-ec-msg') || {}).value || '').trim();
+  const apv = PCI_EC_APPROVERS[Number((document.getElementById('pci-ec-apv') || {}).value || 0)] || PCI_EC_APPROVERS[0];
+  if (!dt) { say('변경 종료일을 입력하세요.'); return; }
+  if (dt <= s.start) { say('변경 종료일은 프로젝트 시작일(' + s.start + ') 뒤여야 합니다.'); return; }
+  if (dt === s.end) { say('지금 종료일과 같습니다. 다른 날짜를 고르세요.'); return; }
+  if (!rsn) { say('종료연기 사유를 고르세요.'); return; }
+  if (rsn === '기타' && !etc) { say('기타 종료연기 사유를 입력하세요.'); return; }
+  s.endChanges = s.endChanges || [];
+  const ver = s.endChanges.reduce(function (m, r) { return Math.max(m, r.ver || 0); }, 0) + 1;
+  const at = pciEcStamp();
+  const rec = { ver: ver, bf: s.end, af: dt, rsn: rsn, etc: rsn === '기타' ? etc : '', msg: msg, by: s.pm || 'PM', byOrg: s.revOrg || '',
+    at: at, apv: apv, status: '결재 대기', taskId: 'pc-ec-' + s.code + '-' + ver };
+  s.endChanges.unshift(rec);
+  // 업무함 — 결재자의 '내가 결재할 건'에 넣음
+  if (typeof ATB_TASKS !== 'undefined') {
+    let drafter = '';
+    if (typeof ATB_MEMBERS !== 'undefined') {
+      let m = ATB_MEMBERS.find(function (x) { return x.name === rec.by; });
+      if (!m) { m = { id: 'pc-' + rec.by, name: rec.by, emp: '', title: 'PM', org: rec.byOrg }; ATB_MEMBERS.push(m); }
+      drafter = m.id;
+    }
+    ATB_TASKS.unshift({ id: rec.taskId, owner: apv.id, box: 'todo', svc: '프로젝트', kind: '프로젝트 종료일 변경', proj: s.name, no: s.code,
+      drafter: drafter, req: at.slice(0, 10), go: 'project', siKey: pciSiIdByKey(key) });
+    if (typeof atbRefreshRail === 'function') atbRefreshRail();
+  }
+  pcCloseModal();
+  renderProjectClose();
+  if (typeof showToast === 'function') showToast('종료일 변경 결재를 올렸습니다. ' + apv.name + ' ' + apv.title + '이(가) 승인하면 종료일이 ' + dt + '로 바뀝니다.');
+}
+
+/* 결재 내용 보기 — 결재 대기면 결재자 [승인] [반려] */
+function pciEcView(key, ver) {                         // crud R — 종료일 변경 결재 내용 보기
+  const s = pciSiByKey(key);
+  if (!s || !s.endChanges || !s.endChanges.length) return;
+  const r = ver ? s.endChanges.find(function (x) { return x.ver === ver; }) : (pciEcPending(s) || s.endChanges[0]);
+  if (!r) return;
+  const k = pciEsc(key), wait = r.status === '결재 대기';
+  const stCls = wait ? 'wait' : (r.status === '승인' ? 'ok' : 'no');
+  const f = function (label, v) { return '<div class="pci-ec-f"><span>' + label + '</span><b>' + pciEsc(v || '-') + '</b></div>'; };
+  pciEcModal('<h3>종료일 변경 결재 <span class="pci-ec-st ' + stCls + '">' + pciEsc(r.status) + '</span></h3>'
+    + '<p>' + r.ver + '차 · ' + pciEsc(s.code) + ' ' + pciEsc(s.name) + '</p>'
+    + '<div class="pci-ec-fs">'
+    + f('기존 프로젝트 기간', s.start + ' ~ ' + r.bf)
+    + f('변경 프로젝트 기간', s.start + ' ~ ' + r.af)
+    + f('종료연기 사유', pciEcRsnText(r))
+    + f('요청 메시지', r.msg)
+    + '</div>'
+    + '<label>결재선</label>'
+    + '<table class="pci-ec-line"><thead><tr><th>구분</th><th>결재자</th><th>상태</th><th>처리일시</th><th>의견</th></tr></thead><tbody>'
+    + '<tr><td>기안</td><td>' + pciEsc(r.by) + ' PM <span>(' + pciEsc(r.byOrg) + ')</span></td><td>기안</td><td>' + pciEsc(r.at) + '</td><td>' + pciEsc(r.msg || '') + '</td></tr>'
+    + '<tr><td>승인</td><td>' + pciEsc(r.apv.name + ' ' + r.apv.title) + ' <span>(' + pciEsc(r.apv.org) + ')</span></td>'
+    + '<td><span class="pci-ec-st ' + stCls + '">' + (wait ? '대기' : pciEsc(r.status)) + '</span></td><td>' + pciEsc(r.doneAt || '') + '</td><td>' + pciEsc(r.opinion || '') + '</td></tr>'
+    + '</tbody></table>'
+    + (wait
+      ? '<div class="pci-ec-act"><b>결재자 처리</b><span>결재자(' + pciEsc(r.apv.name + ' ' + r.apv.title) + ')가 업무함에서 이 결재를 열어 누르는 버튼입니다. 목업에서는 여기서 바로 눌러 볼 수 있습니다.</span>'
+        + '<label>결재 의견 (반려할 때는 꼭 입력)</label><textarea id="pci-ec-op" rows="2" placeholder="승인 의견 또는 반려 사유를 남겨 주세요."></textarea></div>'
+        + '<div class="foot"><button class="pc-action-btn ghost" onclick="pcCloseModal()">닫기</button>'
+        + '<button class="pc-action-btn pci-ec-rej" onclick="pciEcDecide(\'' + k + '\', false)">반려</button>'
+        + '<button class="pc-action-btn primary" onclick="pciEcDecide(\'' + k + '\', true)">승인</button></div>'
+      : '<div class="foot"><button class="pc-action-btn ghost" onclick="pcCloseModal()">닫기</button></div>'), 680);
+}
+
+function pciEcDecide(key, ok) {                        // crud U — 결재 승인(종료일 변경 반영) · 반려
+  const s = pciSiByKey(key);
+  const r = pciEcPending(s);
+  if (!r) return;
+  const op = ((document.getElementById('pci-ec-op') || {}).value || '').trim();
+  if (!ok && !op) { if (typeof showToast === 'function') showToast('반려 사유를 작성해 주세요.'); return; }
+  const at = pciEcStamp();
+  r.status = ok ? '승인' : '반려';
+  r.doneAt = at;
+  r.opinion = op;
+  let lastMsg = '';
+  if (ok) {
+    // 서버 처리(ProjectLogic.onApprovalStatusChanged) 흉내 — 종료일 · 최종인수예정일(+15일) · 변경이력
+    if (!s.contractEnd) s.contractEnd = s.end;
+    s.misHistory = s.misHistory || [];
+    s.misHistory.unshift({ field: '프로젝트기간', before: s.start + ' ~ ' + r.bf, after: s.start + ' ~ ' + r.af, by: r.apv.name + ' 승인 (종료연기 ' + r.ver + '차)', date: at });
+    s.end = r.af;
+    if (s.cur && s.cur.lastYn === 'Y' && s.cur.lastDt) {
+      const due = pcAddDays(r.af, 15);
+      s.misHistory.unshift({ field: '최종인수예정일', before: s.cur.lastDt, after: due, by: '종료연기 ' + r.ver + '차 (종료일 + 15일)', date: at });
+      s.cur.lastDt = due;
+      lastMsg = ' 최종인수예정일도 ' + due + '(종료일 + 15일)로 바꿨습니다.';
+    }
+    if (PROJECT_CLOSE_EXTRA[key]) delete PROJECT_CLOSE_EXTRA[key].projectEnd;   // 날짜는 기본정보 한 곳에서만
+  }
+  if (typeof ATB_TASKS !== 'undefined') {
+    const t = ATB_TASKS.find(function (x) { return x.id === r.taskId; });
+    if (t) { t.box = 'done'; t.result = r.status; }
+    if (typeof atbRefreshRail === 'function') atbRefreshRail();
+  }
+  pcCloseModal();
+  renderProjectClose();
+  if (typeof showToast === 'function') {
+    showToast(ok
+      ? '승인했습니다. 프로젝트 종료일을 ' + r.af + '로 바꿨습니다.' + lastMsg + ' (실서비스: ERP 전송 · 영업 프로젝트 기간 맞춤 · 종료일 변경 메일, 목업은 생략)'
+      : '반려했습니다. PM 이 사유를 보고 다시 요청할 수 있습니다.');
+  }
+}
+
+/* 종료 영역에 붙이는 줄 — 결재 대기 · 최근 반려 */
+function pciEcBar(s, k) {
+  const list = s.endChanges || [];
+  const r = pciEcPending(s) || (list[0] && list[0].status === '반려' ? list[0] : null);
+  if (!r) return '';
+  if (r.status === '결재 대기') {
+    return '<div class="pci-ec-bar wait"><b>종료일 변경 결재 대기</b><span>' + pciEsc(r.bf) + ' → <b>' + pciEsc(r.af) + '</b> · '
+      + pciEsc(pciEcRsnText(r)) + ' · 결재자 ' + pciEsc(r.apv.name + ' ' + r.apv.title) + ' · ' + pciEsc(r.at.slice(0, 10)) + ' ' + pciEsc(r.by) + ' 요청</span>'
+      + '<button class="sifr-btn" onclick="pciEcView(\'' + k + '\')">결재 내용 보기</button></div>';
+  }
+  return '<div class="pci-ec-bar no"><b>종료일 변경 반려</b><span>' + pciEsc(r.bf) + ' → ' + pciEsc(r.af) + ' · 반려 사유: ' + pciEsc(r.opinion)
+    + ' (' + pciEsc(r.apv.name) + ' · ' + pciEsc((r.doneAt || '').slice(0, 10)) + ')</span>'
+    + '<button class="sifr-btn" onclick="pciEcView(\'' + k + '\', ' + r.ver + ')">결재 내용 보기</button></div>';
+}
+/* 종료일 변경 이력 — 종료 영역 전체에서만 */
+function pciEcHist(s, k) {
+  const list = s.endChanges || [];
+  if (!list.length) return '';
+  const rows = list.map(function (r) {
+    const cls = r.status === '결재 대기' ? 'wait' : (r.status === '승인' ? 'ok' : 'no');
+    return '<tr><td class="num">' + r.ver + '차</td><td>' + pciEsc(r.bf) + '</td><td><b>' + pciEsc(r.af) + '</b></td><td>' + pciEsc(pciEcRsnText(r)) + '</td>'
+      + '<td>' + pciEsc(r.at.slice(0, 10)) + ' ' + pciEsc(r.by) + '</td><td>' + pciEsc(r.apv.name + ' ' + r.apv.title) + '</td>'
+      + '<td><span class="pci-ec-st ' + cls + '">' + pciEsc(r.status) + '</span></td>'
+      + '<td><button class="pci-link" onclick="pciEcView(\'' + k + '\', ' + r.ver + ')">보기</button></td></tr>';
+  }).join('');
+  return '<div class="pci-ec-hist"><b>종료일 변경 이력</b><table class="pci-ec-line"><thead><tr><th>차수</th><th>변경 전 종료일</th><th>변경 후 종료일</th>'
+    + '<th>종료연기 사유</th><th>요청</th><th>결재자</th><th>상태</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+(function pciEcStyle() {
+  if (document.getElementById('pci-ec-style')) return;
+  const st = document.createElement('style');
+  st.id = 'pci-ec-style';
+  st.textContent = `
+  .pci-ec-modal { max-height:calc(100vh - 40px); overflow:auto; }
+  .pci-ec-modal h3 { display:flex; align-items:center; gap:8px; }
+  .pci-ec-modal label i { font-style:normal; color:#dc2626; }
+  .pci-ec-modal input[readonly] { background:#f8fafc; color:#475569; }
+  .pci-ec-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  .pci-ec-line { width:100%; border-collapse:collapse; font-size:13px; }
+  .pci-ec-line th { background:#f1f5f9; color:#475569; font-weight:800; text-align:left; padding:7px 10px; border-bottom:1px solid #e2e8f0; white-space:nowrap; }
+  .pci-ec-line td { padding:7px 10px; border-bottom:1px solid #eef2f7; color:#1c2432; vertical-align:middle; }
+  .pci-ec-line td span { color:#64748b; }
+  .pci-ec-line th, .pci-ec-line td { font-size:13px !important; line-height:1.45 !important; }
+  .pci-ec-line th:first-child, .pci-ec-line td:first-child { white-space:nowrap; width:52px; }
+  .pci-ec-modal .pci-ec-line td:nth-child(3), .pci-ec-modal .pci-ec-line td:nth-child(4) { white-space:nowrap; }
+  .pci-ec-line td.num { white-space:nowrap; }
+  .pci-ec-line select { margin:0; }
+  .pci-ec-info { margin:12px 0 0; padding:10px 12px 10px 28px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12.5px; color:#475569; line-height:1.6; }
+  .pci-ec-fs { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; }
+  .pci-ec-f { display:flex; flex-direction:column; gap:2px; font-size:13px; }
+  .pci-ec-f span { color:#64748b; font-weight:700; font-size:12px; }
+  .pci-ec-f b { color:#1c2432; font-weight:800; }
+  .pci-ec-st { font-size:12px; font-weight:800; border-radius:99px; padding:2px 9px; white-space:nowrap; }
+  .pci-ec-st.wait { color:#92400e; background:#fef3c7; }
+  .pci-ec-st.ok { color:#166534; background:#dcfce7; }
+  .pci-ec-st.no { color:#b91c1c; background:#fee2e2; }
+  .pci-ec-act { margin-top:14px; padding:12px; border:1px solid #fde68a; background:#fffbeb; border-radius:10px; }
+  .pci-ec-act > b { display:block; font-size:13px; color:#78350f; }
+  .pci-ec-act > span { display:block; font-size:12.5px; color:#92400e; margin-top:2px; line-height:1.5; }
+  .pci-ec-act label { margin-top:8px; }
+  .pc-action-btn.pci-ec-rej { color:#b91c1c; border-color:#fca5a5; background:#fff; }
+  .pci-ec-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; border-radius:10px; padding:9px 12px; margin:0 0 12px; font-size:13px; }
+  .pci-ec-bar > span { margin-right:auto; color:#475569; }
+  .pci-ec-bar.wait { background:#fffbeb; border:1px solid #fde68a; }
+  .pci-ec-bar.wait > b { color:#92400e; }
+  .pci-ec-bar.no { background:#fef2f2; border:1px solid #fecaca; }
+  .pci-ec-bar.no > b { color:#b91c1c; }
+  .pci-mini .pci-ec-bar { margin:8px 0 0; }
+  .pci-ec-hist { margin-top:14px; padding-top:12px; border-top:1px dashed #e2e8f0; }
+  .pci-ec-hist > b { display:block; font-size:13px; color:#1c2432; margin-bottom:6px; }`;
+  document.head.appendChild(st);
+})();
