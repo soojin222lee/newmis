@@ -352,14 +352,16 @@ function bffHero(viewData, data, roll) {
     + '    <h1>' + escHtml(name) + '</h1>'
     + (code ? '<span class="bff-chip">' + escHtml(code) + '</span>' : '')
     + (cur ? '<button type="button" class="bff-ver" onclick="agentVerPopToggleFinal()">실행예산 <b>' + escHtml(cur.label) + '</b>'
-        + '<em class="' + (cur.status === '작성중' ? 'draft' : '') + '">' + escHtml(cur.status) + '</em><u aria-hidden="true">▾</u></button>' : '')
-    + (conf && cur && cur.key !== conf.key ? '<span class="bff-meta">확정 ' + escHtml(conf.label) + '</span>' : '')
+        + '<em class="' + (cur.status === '작성중' ? 'draft' : '') + '">' + escHtml(bffVerStatus(cur)) + '</em><u aria-hidden="true">▾</u></button>' : '')
+    + (conf && cur && cur.key !== conf.key ? '<span class="bff-meta">승인완료 ' + escHtml(conf.label) + '</span>' : '')
     + '    <span class="bff-sp"></span>'
     +      bffFlowHtml()
     + '    <button type="button" class="bff-btn" onclick="agentHistOpenFinal(\'approval\')">이력 조회</button>'
-    + (past ? '' : bffActBtns())
+    + (bffPendNo() ? bffActBtns() : past ? bffNewVerBtn(cur, vs) : bffActBtns())
     + '  </div>'
-    + (past || bffSelN() ? '' : '<p class="bff-draft-hint">조정안을 [반영]하면 [기안 올리기]를 누를 수 있습니다.</p>')
+    + (bffPendNo() ? '<p class="bff-draft-hint">기안 ' + escHtml(bffPendNo()) + ' 승인요청 중입니다. 승인 또는 반려될 때까지 수정하거나 새 기안을 올릴 수 없습니다.</p>'
+        : past ? (bffNewVerBtn(cur, vs) ? '<p class="bff-draft-hint">' + (cur.status === '반려' ? '반려된 버전은 수정할 수 없습니다. [자원변경]을 눌러 새 버전을 만들고, 고친 뒤 다시 기안을 올립니다.' : '승인완료된 버전은 수정할 수 없습니다. [자원변경]을 누르면 새 버전이 작성중으로 만들어집니다.') + '</p>' : '')
+        : bffSelN() ? '' : '<p class="bff-draft-hint">조정안을 [반영]하면 [기안 올리기]를 누를 수 있습니다.</p>')
     + (typeof agentVerPopFinal !== 'undefined' && agentVerPopFinal && typeof renderAgentVersionBarFinal === 'function'
         ? '<div class="bff-verwrap">' + renderAgentVersionBarFinal() + '</div>' : '')
     + '  <div class="bff-scope">프로젝트 전체</div>'
@@ -369,7 +371,7 @@ function bffHero(viewData, data, roll) {
     +        '<span class="s cp' + (remain < 0 ? ' bad' : '') + '" aria-live="polite">'
     +        (remain < 0 ? 'CP 초과 <b>' + fmt(-remain) + '원</b>' : '남은 CP <b>' + fmt(remain) + '원</b>') + '</span></button>'
     + '    <div class="bff-st bff-plan" aria-live="polite"><div class="bff-cmp">'
-    + '      <div class="c"><span class="l">수립 예산 (확정)</span><span class="v">' + fmt(plan) + '<small>원</small></span></div>'
+    + '      <div class="c"><span class="l">수립 예산 (승인완료)</span><span class="v">' + fmt(plan) + '<small>원</small></span></div>'
     + (pickedNet ? '<span class="ar" aria-hidden="true">→</span><div class="c after"><span class="l">반영 후 <i class="bff-delta">' + bffSigned(pickedNet) + '</i></span>'
         + '<span class="v">' + fmt(after) + '<small>원</small></span></div>' : '')
     + '    </div></div>'
@@ -386,12 +388,21 @@ function bffHero(viewData, data, roll) {
     + '</div>';
 }
 function bffPast() { return (typeof agentVerIsPastFinal === 'function') && agentVerIsPastFinal(); }
+// [2026.12.30] 기안 하나 = 버전 하나 (12/30 회의 3.4) — 상태 글자 · 승인요청 중 잠금 · 승인완료 뒤 [자원변경]
+//   규칙은 budget-status-view.js (bvhPending · bvhStatusOf · bvhCanNewVer · bvhNewVersion)
+function bffPendNo() { var p = (typeof bvhPending === 'function') ? bvhPending() : null; return p ? (p.no || '기안') : ''; }
+function bffVerStatus(v) { return (typeof bvhStatusOf === 'function') ? bvhStatusOf(v) : v.status; }
+function bffNewVerBtn(cur, vs) {
+  if (!cur || !vs || vs[0] !== cur || typeof bvhCanNewVer !== 'function' || !bvhCanNewVer()) return '';
+  return '<button type="button" class="bff-pri" onclick="bvhNewVersion()">자원변경</button>';
+}
 // [저장] [기안 올리기] — 위 요약 오른쪽 위. 스크롤해서 계정 카드가 위에 붙으면 그 줄 오른쪽 끝으로(한 곳에만 보임)
 function bffSelN() {
   var pend = agentProposalsFinal('pending');
   return agentSelCountFinal(pend.filter(function (x) { return agentMiniSelFinal[x.id]; }).map(function (x) { return x.id; }));
 }
 function bffActBtns() {
+  if (bffPendNo()) return '<span class="bff-meta">승인요청 중 · 수정 불가</span>';
   var selN = bffSelN();
   return bffSaveBtn()
     + '<button type="button" class="bff-pri" ' + (selN ? '' : 'disabled') + ' onclick="agentSimDraftFinal()">기안 올리기' + (selN ? ' ' + selN + '건' : '') + ' →</button>';
@@ -438,14 +449,14 @@ function bffWhyBox(p, g) {
 function bffFlowHtml() {
   if (typeof agentDraftsFinal !== 'function') return '';
   var ret = agentDraftsFinal('returned'), sub = agentDraftsFinal('submitted'), conf = agentDraftsFinal('confirmed');
-  if (!ret.length && !sub.length && !conf.length) return '';
+  if (!ret.length && !sub.length) return '';
   var tip = function (list) { return list.map(function (d) { return d.no + ' ' + bffSigned(agentDraftNetFinal(d)) + '원'; }).join(' · '); };
   return '<span class="bff-fl" role="group" aria-label="기안 · 결재 진행">'
     + ret.map(function (d) {
         return '<span class="f bad">' + escHtml(d.no) + ' 반려</span><button type="button" class="bff-btn sm" onclick="agentDraftRedraftFinal(\'' + d.id + '\')">재기안</button>';
       }).join('')
-    + (sub.length ? '<span class="f sub" title="' + escHtml(tip(sub)) + '">결재 대기 ' + sub.length + '건</span>' : '')
-    + (conf.length ? '<span class="f ok" title="' + escHtml(tip(conf)) + '">승인 ' + conf.length + '건</span>' : '')
+    // [2026.12.30] 기안 하나 = 버전 하나 — 결재 대기는 기안번호로, 승인된 기안은 그 버전이 승인완료가 되므로 여기엔 안 보임(이력 조회에서 봄)
+    + (sub.length ? '<span class="f sub" title="' + escHtml(tip(sub)) + '">기안 ' + escHtml(sub[0].no) + ' 결재 대기</span>' : '')
     + '</span>';
 }
 
@@ -549,7 +560,7 @@ function bffAcctWait(acct) {
 function bffWaitCount() { return bffCards().filter(function (c) { return !c.picked; }).length; }
 function bffPanel(acct, home) {
   var past = bffPast();
-  var canAct = !agentIsExecFinal() && !past;
+  var canAct = !agentIsExecFinal() && !past && !bffPendNo();
   var items = bffPanelItems(home || bffPP.all ? '' : acct);
   var nWait = items.filter(function (x) { return !x.c.picked; }).length, nDone = items.length - nWait;
   var shown = bffPP.done ? items.filter(function (x) { return x.c.picked; }) : items;
