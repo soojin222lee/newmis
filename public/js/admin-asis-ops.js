@@ -141,39 +141,13 @@ function aopNotifyAskDel(id) {
 }
 function aopNotifyDel(id) { AOP.notify = AOP.notify.filter(function (x) { return x.id !== id; }); aopPersist(); admCloseModal(); asiteRender(); admToast('삭제했습니다.'); }
 
-// 구성원 고르기(여러 명) — 메일링리스트의 구성원 검색 팝업과 같은 모양
-var AOP_MP = null;   // { mode, by, q, qOn, org, sel, items }
-function aopMpOpen(mode) { AOP_MP = { mode: mode, by: 'name', q: '', qOn: '', org: '전체', sel: aopEmps(AOP_FD.o.rcv), items: [] }; aopMpRender(); }
-function aopMpBy(v) { AOP_MP.by = v; }
-function aopMpSearch() { var el = document.getElementById('aop-mp-q'); AOP_MP.q = el ? el.value : AOP_MP.q; AOP_MP.qOn = (AOP_MP.q || '').trim(); aopMpRender(); }
-function aopMpOrg(n) { AOP_MP.org = n; AOP_MP.q = ''; AOP_MP.qOn = ''; aopMpRender(); }
-function aopMpToggle(e) { var s = AOP_MP.sel, k = s.indexOf(e); if (k >= 0) s.splice(k, 1); else s.push(e); aopMpRender(); }
-function aopMpAll(on) { AOP_MP.items.forEach(function (m) { var k = AOP_MP.sel.indexOf(m.emp); if (on && k < 0) AOP_MP.sel.push(m.emp); if (!on && k >= 0) AOP_MP.sel.splice(k, 1); }); aopMpRender(); }
-function aopMpOk() { AOP_FD.o.rcv = AOP_MP.sel.join(','); AOP_MP = null; aopFormRender(); }
-function aopMpCancel() { AOP_MP = null; aopFormRender(); }
-function aopMpRender() {
-  var P = AOP_MP, isRole = P.mode === 'role', mem = (typeof AAS !== 'undefined' && AAS.member) || [];
-  var src = isRole ? aopRoleUsers(AOP_FD.o.rcvRole).map(function (u) { return mem.find(function (x) { return x.emp === u.emp; }) || u; }) : mem;
-  var inOrg = function (dept, org) { return typeof aipInOrg === 'function' ? aipInOrg(dept, org) : (!org || org === '전체' || dept === org); };
-  var items = src.filter(function (m) { if (P.qOn) return String(P.by === 'emp' ? m.emp : m.name).indexOf(P.qOn) >= 0; return isRole || inOrg(m.dept, P.org); });
-  P.items = items;
-  var allOn = items.length && items.every(function (m) { return P.sel.indexOf(m.emp) >= 0; });
-  var radio = '<span class="aav-pop-lbl">조회</span>' + [['name', '이름'], ['emp', '사번']].map(function (o) { return '<label class="aav-pop-radio"><input type="radio" name="aop-mp-by"' + (P.by === o[0] ? ' checked' : '') + ' onchange="aopMpBy(\'' + o[0] + '\')"> ' + o[1] + '</label>'; }).join('');
-  var orgs = ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).filter(function (o) { return o.lv > 0; });
-  var tree = isRole ? '' : '<div class="aav-pop-tree"><button class="aav-tree-i' + (!P.qOn && P.org === '전체' ? ' on' : '') + '" onclick="aopMpOrg(\'전체\')"><b>전체</b></button>' + orgs.map(function (o) {
-    return '<button class="aav-tree-i lv' + o.lv + (!P.qOn && P.org === o.name ? ' on' : '') + '" onclick="aopMpOrg(\'' + aopE(o.name).replace(/'/g, "\\'") + '\')">' + aopE(o.name) + '</button>';
-  }).join('') + '</div>';
-  var rows = items.length ? items.map(function (m) {
-    var on = P.sel.indexOf(m.emp) >= 0;
-    return '<tr class="aav-pr' + (on ? ' on' : '') + '" onclick="aopMpToggle(\'' + aopE(m.emp) + '\')"><td class="ams-ck"><input type="checkbox"' + (on ? ' checked' : '') + ' onclick="event.stopPropagation();aopMpToggle(\'' + aopE(m.emp) + '\')"></td>'
-      + '<td><b>' + aopE(m.name) + '</b></td><td class="adm-code">' + aopE(m.emp) + '</td><td>' + aopE(m.pos || '') + '</td><td>' + aopE(m.duty || '') + '</td><td>' + aopE(m.dept || '') + '</td></tr>';
-  }).join('') : '<tr><td colspan="6" class="aas-empty">' + (isRole && !src.length ? '이 권한 그룹에 사용자가 없습니다.' : '조회된 데이터가 없습니다.') + '</td></tr>';
-  var picked = P.sel.map(function (e) { var p = aopPerson(e); return '<span class="ams-chip">' + aopE(p ? p.name : e) + '<button onclick="aopMpToggle(\'' + aopE(e) + '\')" title="고른 사람에서 없앰">✕</button></span>'; }).join('');
-  admModal('<div class="adm-modal aav-pop-wide"><div class="adm-modal-head"><b>' + aopE(isRole ? '그룹 안 수신자 — ' + aopRoleName(AOP_FD.o.rcvRole) : '수신자 — 구성원 검색') + '</b><button class="adm-modal-x" onclick="aopMpCancel()">✕</button></div>'
-    + '<div class="aav-pop"><div class="aav-pop-top">' + radio + '<div class="aav-pop-q"><input id="aop-mp-q" maxlength="50" value="' + aopE(P.q) + '" onkeydown="if(event.key===\'Enter\')aopMpSearch()"><button class="adm-btn" onclick="aopMpSearch()">검색</button></div></div>'
-    + '<div class="aav-pop-body">' + tree + '<div class="aav-pop-main"><div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="ams-ck"><input type="checkbox"' + (allOn ? ' checked' : '') + ' onclick="aopMpAll(this.checked)" title="보이는 사람 모두"></th><th>이름</th><th>사번</th><th>직위</th><th>직책</th><th>부서</th></tr></thead><tbody>' + rows + '</tbody></table></div></div></div>'
-    + '<div class="ams-picked"><b>고른 사람 ' + P.sel.length + '명</b>' + (picked || '<span class="adm-muted">목록에서 눌러 고르세요. 여러 명 고를 수 있습니다.</span>') + '</div></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="aopMpCancel()">취소</button><button class="adm-btn pri" onclick="aopMpOk()">선택 (' + P.sel.length + '명)</button></div></div>');
+// 구성원 고르기(여러 명) — [2026.12.23] 관리자 공통 사람 고르기 팝업(admin-asis-pick.js admPickOpen)으로 바꿈, 메일 수신자와 같음
+function aopMpOpen(mode) {
+  var isRole = mode === 'role';
+  var people = isRole ? aopRoleUsers(AOP_FD.o.rcvRole).map(function (u) { return admPickPerson(u.emp) || { emp: u.emp, name: u.name, dept: u.dept || '' }; }) : null;
+  admPickOpen({ title: isRole ? '그룹 안 수신자 — ' + aopRoleName(AOP_FD.o.rcvRole) : '수신자 — 구성원 검색', group: isRole ? aopRoleName(AOP_FD.o.rcvRole) : '', multi: true, sel: aopEmps(AOP_FD.o.rcv), people: people,
+    ok: function (list) { AOP_FD.o.rcv = list.map(function (p) { return p.emp; }).join(','); aopFormRender(); },
+    cancel: function () { aopFormRender(); } });
 }
 // 권한 그룹 고르기(하나) — 권한 관리 > 권한 그룹 트리
 var AOP_RP = null;
@@ -468,7 +442,8 @@ function aopIgPop() {
     return '<tr class="' + (r.ok ? '' : 'aig-bad') + '"><td class="adm-code aig-nw">' + r.start.slice(0, 16) + '</td><td class="adm-code">' + r.end.slice(0, 5) + ' <span class="aig-sub">(' + aopIgSec(r.sec) + ')</span></td>'
       + '<td>' + (r.ok ? '<span class="aop-ok">성공</span>' : '<span class="adm-pill red">실패</span>') + '</td><td class="num">' + (r.ok ? aasMoney(r.cnt) : '-') + '</td><td>' + (r.err ? '<span class="aig-err">' + aopE(r.err) + '</span>' : '-') + '</td></tr>';
   }).join('') : aasEmpty(5, '이 기간에 실행 기록이 없습니다.');
-  var pager = pages > 1 ? '<div class="aig-pager"><button class="adm-btn sm" onclick="aopIgHpGo(' + (q.page - 1) + ')"' + (q.page ? '' : ' disabled') + '>‹ 이전</button><span><b>' + (q.page + 1) + '</b> / ' + pages + '</span><button class="adm-btn sm" onclick="aopIgHpGo(' + (q.page + 1) + ')"' + (q.page < pages - 1 ? '' : ' disabled') + '>다음 ›</button></div>' : '';
+  pages = Math.max(1, pages || 1);   // [2026.12.23] 1쪽뿐이어도 쪽 번호는 늘 보임(숨기지 않음)
+  var pager = '<div class="aig-pager"><button class="adm-btn sm" onclick="aopIgHpGo(' + (q.page - 1) + ')"' + (q.page ? '' : ' disabled') + '>‹ 이전</button><span><b>' + (q.page + 1) + '</b> / ' + pages + '</span><button class="adm-btn sm" onclick="aopIgHpGo(' + (q.page + 1) + ')"' + (q.page < pages - 1 ? '' : ' disabled') + '>다음 ›</button></div>';
   admModal('<div class="adm-modal aig-modal"><div class="adm-modal-head"><b>' + aopE(j.sys) + ' · ' + aopE(j.name) + ' <span class="aig-sub">실행 이력</span></b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="aig-body">'
     + '<table class="aig-info"><tr><th>방향</th><td>' + j.dir + (j.dir === '송신' ? ' (우리 → ' + aopE(j.sys) + ')' : ' (' + aopE(j.sys) + ' → 우리)') + '</td><th>실행 주기</th><td>' + aopE(j.cyc) + (j.note ? '<div class="aig-sub">' + aopE(j.note) + '</div>' : '') + '</td></tr>'

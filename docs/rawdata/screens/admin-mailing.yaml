@@ -104,15 +104,35 @@ elements:
   - { id: btn-mail-rcvtype, label: "수신자유형 (개인 · 권한 그룹 버튼)", type: toggle, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
       front: { handler: "amsFdType(유형)", file: "admin-asis-mail.js:amsFdType", logic: "AS-IS 처럼 바꾸면 권한 그룹 · 수신자를 비움. 화면에서 바로 다시 그림(amsFormRender inline)" }, backend: null, result: 수신자 칸 바뀜 }
   - { id: btn-mail-member-pop, label: "구성원 검색 (개인 수신자 고르기 팝업 열기)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
-      front: { handler: "amsMpOpen('all') → amsMpOk()", file: "admin-asis-mail.js:amsMpOpen", logic: "이름/사번 검색 · 조직 트리 · 여러 명. [선택]하면 팝업이 닫히고 양식에 칩으로" }, backend: null, result: 구성원 검색 팝업 }
+      front: { handler: "amsMpOpen('all') → admPickOpen(설정)", file: "admin-asis-mail.js:amsMpOpen", logic: "관리자 공통 사람 고르기 팝업(2026.12.23) — 이름/사번 검색 · 조직 트리 · 20명씩 · 여러 명. [선택]하면 팝업이 닫히고 양식에 칩으로" }, backend: null, result: 구성원 검색 팝업 }
   - { id: btn-mail-role-pop, label: "권한 그룹 고르기 (입력칸 · 돋보기 — 팝업 열기)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
       front: { handler: "amsRpOpen() → amsRpPick(id) → amsRpOk()", file: "admin-asis-mail.js:amsRpOpen", logic: "권한 관리의 권한 그룹 트리. 미사용은 못 고름. 고르면 '그룹 사용자 N명'" }, backend: null, result: 권한 그룹 지정 }
   - { id: btn-mail-role-clear, label: "권한 그룹 비우기 (✕)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
       front: { handler: "amsFdRoleClear()", file: "admin-asis-mail.js:amsFdRoleClear", logic: "권한 그룹 · 그룹 안 수신자를 비움" }, backend: null, result: 수신자 비움 }
   - { id: btn-mail-rolemember-pop, label: "그룹 안에서 고르기 (팝업 열기)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
-      front: { handler: "amsMpOpen('role')", file: "admin-asis-mail.js:amsMpOpen", logic: "고른 권한 그룹의 사용자 중 여러 명. 고르지 않으면 그룹 전체. 권한 그룹 전에는 막힘" }, backend: null, result: 그룹 안 수신자 지정 }
+      front: { handler: "amsMpOpen('role')", file: "admin-asis-mail.js:amsMpOpen", logic: "같은 공통 팝업에서 고른 권한 그룹의 사용자만(트리 없음) 여러 명. 고르지 않으면 그룹 전체. 권한 그룹 전에는 막힘" }, backend: null, result: 그룹 안 수신자 지정 }
   - { id: btn-mail-chip-drop, label: "수신자 빼기 (칩 ✕)", type: button, crud: N, area: "발송 설정 > 받는 사람", event: onclick,
       front: { handler: "amsFdDrop(사번)", file: "admin-asis-mail.js:amsFdDrop", logic: "고른 사람 한 명을 뺌" }, backend: null, result: 수신자 갱신 }
+  - { id: pop-mail-member-pop, label: "수신자 — 공통 사람 고르기 팝업 (조회 이름/사번 · 검색칸 · 위 카드(마지막에 누른 사람의 이름 · 직위 · 부서 · 이메일 · 전화) · 왼쪽 조직 트리(조직 없음 포함) · 표 체크 · No · (그룹 안에서 고르기면 권한 그룹) · 이름 · 사번 · 직위 · 직책 · P레벨 · 부서 · 쪽 번호)", type: modal, crud: R, area: "팝업", event: "onclick",
+      front: { handler: "admPickOpen(설정)", file: "admin-asis-pick.js:admPickOpen", logic: "2026.12.23 사람 고르는 팝업 5곳(결재자 지정 · IP 소유자 · 메일 수신자 · 운영 알림 수신자 · 권한 그룹 사용자 추가)을 하나로 같이 씀(AS-IS 구성원 검색 모양). 20명씩. 검색하면 조직과 관계없이 이름/사번 부분 일치 · 그룹 안에서 고르기는 그 그룹 사람만(트리 없음, 표에 권한 그룹 열 — AS-IS BizBaseRoleMultiSelectPopup 역할 열). 12/23 AS-IS 맞춤: 선택자 카드(이름 · 직위 · 부서 · 이메일 · 전화) · P레벨 열 되살림. P레벨 값은 목업 예시(직위로 정함)" }, backend: { api: "GET /users (사용자 탭 2번) — koreanName · employeeNo · organizationId · sourceType · size · page / 응답에 priceCode(P레벨) 새로 더함 · email · phoneNumber(카드)", note: "목업 스텁" }, result: "구성원 목록" }
+  - { id: pop-mail-member-by, label: "조회 기준 (이름 · 사번 라디오)", type: radio, crud: N, area: "팝업 위", event: "onchange",
+      front: { handler: "admPickBy(값)", file: "admin-asis-pick.js:admPickBy", logic: "검색칸에 넣은 말을 이름으로 볼지 사번으로 볼지" }, backend: null, result: "조회 기준" }
+  - { id: pop-mail-member-search, label: "검색 (팝업)", type: button, crud: R, area: "팝업 위", event: "onclick",
+      front: { handler: "admPickSearch()", file: "admin-asis-pick.js:admPickSearch", logic: "Enter 도 같음. 비우고 검색하면 조직 트리 기준으로 돌아감. 1쪽으로" }, backend: { api: "GET /users (사용자 탭 2번) (koreanName 또는 employeeNo)", note: "목업 스텁" }, result: "목록" }
+  - { id: pop-mail-member-org, label: "조직 트리 (팝업 왼쪽)", type: tree, crud: R, area: "팝업 왼쪽", event: "onclick",
+      front: { handler: "admPickOrg(조직명)", file: "admin-asis-pick.js:admPickOrg", logic: "전체 · 본부(아래 팀까지) · 팀 · 맨 아래 조직 없음(= 직접 등록 계정). 인원 수는 안 보여 줌(팝업은 단순하게). 검색어 지우고 1쪽으로" }, backend: { api: "트리 = 조직도 12번 GET /organizations · 목록 = GET /users?organizationId= (조직 없음 = sourceType=DIRECT)", note: "목업 스텁" }, result: "목록" }
+  - { id: pop-mail-member-pg, label: "쪽 번호 (팝업)", type: pager, crud: R, area: "팝업 표 아래", event: "onclick",
+      front: { handler: "admPickGo(n)", file: "admin-asis-pick.js:admPickGo", logic: "20명씩. 1쪽뿐이어도 늘 보임(숨기지 않음) · 고른 사람은 쪽을 넘겨도 남음" }, backend: { api: "GET /users (사용자 탭 2번) (size · page)", note: "목업 스텁" }, result: "목록" }
+  - { id: pop-mail-member-row, label: "사람 줄 · 체크 (팝업)", type: checkbox, crud: N, area: "팝업 표", event: "onclick",
+      front: { handler: "admPickRow(n)", file: "admin-asis-pick.js:admPickRow", logic: "누르면 넣고 빼기(여러 명). 아래 '고른 사람 N명' 칩" }, backend: null, result: "고른 사람" }
+  - { id: pop-mail-member-pageall, label: "머리 체크 (이 쪽 모두)", type: checkbox, crud: N, area: "팝업 표 머리", event: "onclick",
+      front: { handler: "admPickPage(on)", file: "admin-asis-pick.js:admPickPage", logic: "지금 쪽에 보이는 사람을 모두 넣거나 뺌" }, backend: null, result: "고른 사람" }
+  - { id: pop-mail-member-drop, label: "고른 사람 빼기 (칩 ✕)", type: button, crud: N, area: "팝업 아래", event: "onclick",
+      front: { handler: "admPickDrop(사번)", file: "admin-asis-pick.js:admPickDrop", logic: "고른 사람 한 명을 뺌" }, backend: null, result: "고른 사람" }
+  - { id: pop-mail-member-ok, label: "선택 (N명) (팝업)", type: button, crud: N, area: "팝업 아래", event: "onclick",
+      front: { handler: "admPickOk()", file: "admin-asis-pick.js:admPickOk", logic: "안 골랐으면 '선택된 항목이 없습니다.' · 고른 사람을 받는 사람 칩으로(amsFormRender — 양식으로 돌아감)" }, backend: null, result: "수신자 지정" }
+  - { id: pop-mail-member-close, label: "취소 · ✕ (팝업)", type: button, crud: N, area: "팝업", event: "onclick",
+      front: { handler: "admPickClose()", file: "admin-asis-pick.js:admPickClose", logic: "고르지 않고 닫기" }, backend: null, result: "그대로" }
   - { id: inp-mail-key, label: "업무키 (수신자를 비운 메일에서만)", type: input, crud: U, area: "발송 설정 > 받는 사람", event: oninput,
       front: { handler: "ambSet('key',값)", file: "admin-asis-mail.js:ambSet", logic: "AS-IS 처럼 수신자가 있으면 막히고 '수신자를 비워야 입력할 수 있습니다.'" }, backend: null, result: 입력값 }
 

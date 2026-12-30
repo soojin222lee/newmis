@@ -253,54 +253,13 @@ function amsRcvCheck(o) {
 }
 
 // ── 구성원 고르기 팝업(여러 명) — mode 'all' = 전체 구성원(조직 트리 · 이름/사번 검색), 'role' = 고른 권한 그룹의 사용자 ──
-var AMS_MP = null;   // { mode, by, q, qOn, org, sel:[사번], items }
-function amsMpOpen(mode) { AMS_MP = { mode: mode, by: 'name', q: '', qOn: '', org: '전체', sel: amsEmps(AMS_FD.o.rcv), items: [] }; amsMpRender(); }
-function amsMpBy(v) { AMS_MP.by = v; }
-function amsMpSearch() {
-  var el = document.getElementById('ams-mp-q'); AMS_MP.q = el ? el.value : AMS_MP.q;
-  AMS_MP.qOn = (AMS_MP.q || '').trim(); amsMpRender();
-}
-function amsMpOrg(name) { AMS_MP.org = name; AMS_MP.q = ''; AMS_MP.qOn = ''; amsMpRender(); }
-function amsMpToggle(emp) { var s = AMS_MP.sel, k = s.indexOf(emp); if (k >= 0) s.splice(k, 1); else s.push(emp); amsMpRender(); }
-function amsMpAll(on) {
-  AMS_MP.items.forEach(function (m) { var k = AMS_MP.sel.indexOf(m.emp); if (on && k < 0) AMS_MP.sel.push(m.emp); if (!on && k >= 0) AMS_MP.sel.splice(k, 1); });
-  amsMpRender();
-}
-function amsMpOk() { AMS_FD.o.rcv = AMS_MP.sel.join(','); AMS_MP = null; amsFormRender(); }
-function amsMpCancel() { AMS_MP = null; amsFormRender(); }
-function amsInOrg(dept, org) {
-  if (typeof aipInOrg === 'function') return aipInOrg(dept, org);
-  return !org || org === '전체' || dept === org;
-}
-function amsMpRender() {
-  var P = AMS_MP, isRole = P.mode === 'role';
-  var src = isRole ? amsRoleUsers(AMS_FD.o.rcvRole).map(function (u) { var m = amsMembers().find(function (x) { return x.emp === u.emp; }); return m || u; }) : amsMembers();
-  var items = src.filter(function (m) {
-    if (P.qOn) return String(P.by === 'emp' ? m.emp : m.name).indexOf(P.qOn) >= 0;
-    return isRole || amsInOrg(m.dept, P.org);
-  });
-  P.items = items;
-  var allOn = items.length && items.every(function (m) { return P.sel.indexOf(m.emp) >= 0; });
-  var radio = '<span class="aav-pop-lbl">조회</span>' + [['name', '이름'], ['emp', '사번']].map(function (o) {
-    return '<label class="aav-pop-radio"><input type="radio" name="ams-mp-by"' + (P.by === o[0] ? ' checked' : '') + ' onchange="amsMpBy(\'' + o[0] + '\')"> ' + o[1] + '</label>';
-  }).join('');
-  var orgs = ((typeof AAS !== 'undefined' && AAS.memberOrg) || []).filter(function (o) { return o.lv > 0; });
-  var tree = isRole ? '' : '<div class="aav-pop-tree"><button class="aav-tree-i' + (!P.qOn && P.org === '전체' ? ' on' : '') + '" onclick="amsMpOrg(\'전체\')"><b>전체</b></button>' + orgs.map(function (o) {
-    return '<button class="aav-tree-i lv' + o.lv + (!P.qOn && P.org === o.name ? ' on' : '') + '" onclick="amsMpOrg(\'' + amsE(o.name).replace(/'/g, "\\'") + '\')">' + amsE(o.name) + '</button>';
-  }).join('') + '</div>';
-  var rows = items.length ? items.map(function (m) {
-    var on = P.sel.indexOf(m.emp) >= 0;
-    return '<tr class="aav-pr' + (on ? ' on' : '') + '" onclick="amsMpToggle(\'' + amsE(m.emp) + '\')"><td class="ams-ck"><input type="checkbox"' + (on ? ' checked' : '') + ' onclick="event.stopPropagation();amsMpToggle(\'' + amsE(m.emp) + '\')"></td>'
-      + '<td><b>' + amsE(m.name) + '</b></td><td class="adm-code">' + amsE(m.emp) + '</td><td>' + amsE(m.pos || '') + '</td><td>' + amsE(m.duty || '') + '</td><td>' + amsE(m.dept || '') + '</td></tr>';
-  }).join('') : '<tr><td colspan="6" class="aas-empty">' + (isRole && !src.length ? '이 권한 그룹에 사용자가 없습니다.' : '조회된 데이터가 없습니다.') + '</td></tr>';
-  var picked = P.sel.map(function (e) { var p = amsPerson(e); return '<span class="ams-chip">' + amsE(p ? p.name : e) + '<button onclick="amsMpToggle(\'' + amsE(e) + '\')" title="빼기">✕</button></span>'; }).join('');
-  var title = isRole ? '그룹 안 수신자 — ' + amsRoleName(AMS_FD.o.rcvRole) : '수신자 — 구성원 검색';
-  admModal('<div class="adm-modal aav-pop-wide"><div class="adm-modal-head"><b>' + amsE(title) + '</b><button class="adm-modal-x" onclick="amsMpCancel()">✕</button></div>'
-    + '<div class="aav-pop"><div class="aav-pop-top">' + radio + '<div class="aav-pop-q"><input id="ams-mp-q" maxlength="50" value="' + amsE(P.q) + '" onkeydown="if(event.key===\'Enter\')amsMpSearch()"><button class="adm-btn" onclick="amsMpSearch()">검색</button></div></div>'
-    + '<div class="aav-pop-body">' + tree + '<div class="aav-pop-main"><div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="ams-ck"><input type="checkbox"' + (allOn ? ' checked' : '') + ' onclick="amsMpAll(this.checked)" title="보이는 사람 모두"></th><th>이름</th><th>사번</th><th>직위</th><th>직책</th><th>부서</th></tr></thead><tbody>' + rows + '</tbody></table></div></div></div>'
-    + '<div class="ams-picked"><b>고른 사람 ' + P.sel.length + '명</b>' + (picked || '<span class="adm-muted">목록에서 눌러 고르세요. 여러 명 고를 수 있습니다.</span>') + '</div></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="amsMpCancel()">취소</button><button class="adm-btn pri" onclick="amsMpOk()">선택 (' + P.sel.length + '명)</button></div></div>');
-  setTimeout(function () { var q = document.getElementById('ams-mp-q'); if (q && document.activeElement !== q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 20);
+// [2026.12.23] 관리자 공통 사람 고르기 팝업(admin-asis-pick.js admPickOpen)으로 바꿈 — 다른 화면과 같은 모양(20명씩 쪽 번호 · 조직 없음 포함)
+function amsMpOpen(mode) {
+  var isRole = mode === 'role';
+  var people = isRole ? amsRoleUsers(AMS_FD.o.rcvRole).map(function (u) { return admPickPerson(u.emp) || { emp: u.emp, name: u.name, dept: u.dept || '' }; }) : null;
+  admPickOpen({ title: isRole ? '그룹 안 수신자 — ' + amsRoleName(AMS_FD.o.rcvRole) : '수신자 — 구성원 검색', group: isRole ? amsRoleName(AMS_FD.o.rcvRole) : '', multi: true, sel: amsEmps(AMS_FD.o.rcv), people: people,
+    ok: function (list) { AMS_FD.o.rcv = list.map(function (p) { return p.emp; }).join(','); amsFormRender(); },
+    cancel: function () { amsFormRender(); } });
 }
 
 // ── 권한 그룹 고르기 팝업(트리, 하나) — 권한 관리 > 권한 그룹과 같은 목록 ──
@@ -640,8 +599,9 @@ function amhHtml() {
       + '<td>' + st + '</td></tr>';
   }).join('') : amsEmpty(5, '조건에 맞는 발송 기록이 없습니다. 발송일 기간을 넓혀 보세요.');
   // [2026.12.07 남주] 기록이 많아 쪽 번호를 다 늘어놓지 않고 이전 · 다음
-  var pager = pages > 1 ? '<div class="amb-pager"><button class="adm-btn sm" onclick="amhGo(' + (amhPage - 1) + ')"' + (amhPage ? '' : ' disabled') + '>‹ 이전</button>'
-    + '<span><b>' + (amhPage + 1) + '</b> / ' + pages + '</span><button class="adm-btn sm" onclick="amhGo(' + (amhPage + 1) + ')"' + (amhPage < pages - 1 ? '' : ' disabled') + '>다음 ›</button></div>' : '';
+  pages = Math.max(1, pages || 1);   // [2026.12.23] 1쪽뿐이어도 쪽 번호는 늘 보임(숨기지 않음)
+  var pager = '<div class="amb-pager"><button class="adm-btn sm" onclick="amhGo(' + (amhPage - 1) + ')"' + (amhPage ? '' : ' disabled') + '>‹ 이전</button>'
+    + '<span><b>' + (amhPage + 1) + '</b> / ' + pages + '</span><button class="adm-btn sm" onclick="amhGo(' + (amhPage + 1) + ')"' + (amhPage < pages - 1 ? '' : ' disabled') + '>다음 ›</button></div>';
   return '<div class="aas-searchbox">'
     + '<div class="aas-sf"><label>제목 · 메일링</label><input class="adm-search amh-q" value="' + amsE(d.title) + '" placeholder="메일 제목 · 메일링 제목 · 코드" oninput="amhSet(\'title\',this.value)" onkeydown="if(event.key===\'Enter\')amhSearch()"></div>'
     + '<div class="aas-sf"><label>발송일</label><div class="amh-range"><input type="date" class="adm-search" value="' + amsE(d.from) + '" onchange="amhSet(\'from\',this.value)"><span>~</span><input type="date" class="adm-search" value="' + amsE(d.to) + '" onchange="amhSet(\'to\',this.value)">'
@@ -1018,8 +978,9 @@ function ambHistHtml(all) {
     + '<span class="amb-hg"><label>발송일시</label><input type="date" value="' + amsE(dr.from) + '"' + aasRange('from', dr.from, dr.to, AMB_HMAX) + ' onchange="ambHq(\'from\',this.value);aasRangeSync(this)"><input class="amb-tin" maxlength="5" inputmode="numeric" placeholder="00:00" value="' + amsE(dr.ft) + '" data-old="' + amsE(dr.ft) + '" title="시작 시각 — 24시간, 분 단위(예: 09:30)" onchange="ambHm(this,function(v){ambHq(\'ft\',v)})"><span>~</span><input type="date" value="' + amsE(dr.to) + '"' + aasRange('to', dr.from, dr.to, AMB_HMAX) + ' onchange="ambHq(\'to\',this.value);aasRangeSync(this)"><input class="amb-tin" maxlength="5" inputmode="numeric" placeholder="23:59" value="' + amsE(dr.tt) + '" data-old="' + amsE(dr.tt) + '" title="끝 시각 — 24시간, 분 단위(예: 18:00)" onchange="ambHm(this,function(v){ambHq(\'tt\',v)})"><button class="adm-btn sm" onclick="ambHqToday()">오늘</button><span class="amb-hmax">최대 ' + AMB_HMAX + '일</span></span>'
     + '<span class="amb-hg"><label>수신자</label><input class="amb-hrcv" value="' + amsE(dr.rcv) + '" placeholder="이름 · 사번" oninput="ambHq(\'rcv\',this.value)"' + enter + '>'
     + '<label class="amb-hl2">상태</label><select onchange="ambHq(\'status\',this.value)">' + ['', '성공', '실패'].map(function (s) { return '<option value="' + s + '"' + (dr.status === s ? ' selected' : '') + '>' + (s || '전체') + '</option>'; }).join('') + '</select><button class="adm-btn sm pri" onclick="ambHqGo()">조회</button></span></div>';
-  var pager = pages > 1 ? '<div class="amb-pager"><button class="adm-btn sm" onclick="ambHpGo(' + (AMB_HP - 1) + ')"' + (AMB_HP ? '' : ' disabled') + '>‹ 이전</button>'
-    + '<span><b>' + (AMB_HP + 1) + '</b> / ' + pages + '</span><button class="adm-btn sm" onclick="ambHpGo(' + (AMB_HP + 1) + ')"' + (AMB_HP < pages - 1 ? '' : ' disabled') + '>다음 ›</button></div>' : '';
+  pages = Math.max(1, pages || 1);   // [2026.12.23] 1쪽뿐이어도 쪽 번호는 늘 보임(숨기지 않음)
+  var pager = '<div class="amb-pager"><button class="adm-btn sm" onclick="ambHpGo(' + (AMB_HP - 1) + ')"' + (AMB_HP ? '' : ' disabled') + '>‹ 이전</button>'
+    + '<span><b>' + (AMB_HP + 1) + '</b> / ' + pages + '</span><button class="adm-btn sm" onclick="ambHpGo(' + (AMB_HP + 1) + ')"' + (AMB_HP < pages - 1 ? '' : ' disabled') + '>다음 ›</button></div>';
   if (!AMB_HQ) return cond + '<div class="amb-wait">발송일시(분 단위, 최대 ' + AMB_HMAX + '일)를 정하고 <b>[조회]</b>를 누르면 발송 기록이 나옵니다.</div>';
   return cond
     + '<div class="aas-scroll"><table class="adm-table aas-table amh-table amb-ht"><colgroup><col style="width:160px"><col><col style="width:108px"><col style="width:136px"></colgroup><thead><tr><th>발송일시</th><th>제목</th><th>수신자</th><th>상태</th></tr></thead><tbody>' + body + '</tbody></table></div>' + pager;
