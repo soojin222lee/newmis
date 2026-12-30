@@ -1,0 +1,383 @@
+# rawdata: 게시판 — 공지사항 · Q&A (사용자 화면) (스토리보드/SRS/버튼로직 생성용 원천 데이터)
+# 스키마 규약: 영문 key(안정적 파싱) + 한국어 value. 로직은 file:function 근거 인용.
+# 근거(AS-IS): base-front /base/user/board/notice/NoticeList · NoticeView,
+#              /base/user/board/qna/QnaList · QnaRegistration(QuestionStorage) · QnaView
+# [2026.12.30 남주] 관리자 > 게시판 · 자료 관리(admin-board.yaml)의 사용자 쪽 짝. 데이터는 관리자 목업과 같은 저장소(localStorage budgetai.admin.asis.v1).
+# [2026.12.30 남주] Q&A 구분 = 문의 유형 · 상태 2가지 · AS-IS 작성자 댓글(1회 왕복) 뺌 — 관리자 쪽 12/02 결정과 맞춤
+# [2026.12.30 남주] 레일 [AI 네비게이터] · 오른쪽 아래 AI 동그라미 뺌(상단 오른쪽 [✦ AI에게 물어보기]와 겹침) — 그 자리에 [공지 · Q&A]
+
+screens:
+  - id: s-board
+    name: 게시판 (공지사항 | Q&A 탭)
+    menu_path: 왼쪽 레일 하단 [공지 · Q&A] (새 공지 N 배지) · 메인 긴급 공지 팝업 [공지 자세히 보기]
+    route: "#/board"
+    entry: "showBoard() → renderBoard()"
+    purpose: 운영자가 올린 공지를 보고, 시스템 사용 중 궁금한 것을 Q&A 로 묻는다. 답변은 운영자가 관리자 화면에서 단다.
+  - id: bdu-pop-ov
+    name: 긴급 공지 메인 팝업
+    menu_path: 메인 홈에 들어올 때 자동 (메인팝업 Y 공지 · 오늘 하루 보지 않기 안 누른 것)
+    route: "(팝업)"
+    entry: "showMain 데코레이터 → bduMainPopup()"
+    purpose: 운영자가 메인팝업으로 켠 공지를 로그인 직후 놓치지 않게 한다 (AS-IS urgencyPopYn).
+source_files:
+  - public/js/board-user.js   # 화면 렌더 · 핸들러 · 상태 · 데이터 읽기/쓰기 · 전용 스타일(bdu-) · 레일 버튼 · 메인 팝업
+  - public/index.html         # 스크립트 태그 1줄만 추가(화면 칸 · 라우트 · 레일 버튼은 이 파일이 스스로 등록)
+
+# ── 화면 상태 ──
+states:
+  - id: notice_list
+    when: "bduTab == 'notice' && bduView.notice.mode == 'list'"
+    shows: [검색(구분 · 제목), 총 N건, 공지 표 10건, 페이지]
+  - id: notice_detail
+    when: "bduView.notice.mode == 'detail'"
+    shows: ["[← 목록]", 구분 칩 · 제목 · 조직 · 작성자 · 등록일 · 게시일 · 조회수, 본문, 첨부파일]
+  - id: qna_list
+    when: "bduTab == 'qna' && bduView.qna.mode == 'list'"
+    shows: [검색(문의 유형 · 상태 · 제목 · 작성자), 총 N건 · [질문 등록], 질문 표 15건, 페이지]
+  - id: qna_detail
+    when: "bduView.qna.mode == 'detail'"
+    shows: ["[← 목록] · 내 글이고 답변예정이면 [수정] [삭제]", Q 상자(유형 · 제목 · 작성자 · 일시 · 조회 · 비공개), 첨부, A 상자(답변자 · 일시 · 내용) 또는 '아직 답변이 없습니다']
+  - id: qna_form
+    when: "bduView.qna.mode == 'form'"
+    shows: [안내 문구 3줄(AS-IS 코멘트), 문의 유형 · 제목 · 공개여부 · 작성자 · 내용 · 첨부파일, "[취소] [등록|저장] · 수정이면 [삭제]"]
+  - id: qna_locked
+    when: "남의 글 && (비공개 || 답변예정)"
+    effect: "줄이 흐리게 · 자물쇠 아이콘, 누르면 안내 토스트만(AS-IS 문구)"
+  - id: tab_wait_badge
+    when: "내 질문 중 답변예정 있음"
+    effect: "Q&A 탭 옆 '내 질문 답변예정 N'"
+  - id: rail_badge
+    when: "bduUnreadCount() > 0 (최근 7일 공지 중 안 읽은 것)"
+    effect: "레일 [공지 · Q&A] 오른쪽 빨간 숫자, 접은 레일에서는 아이콘 오른쪽 위"
+  - id: main_popup
+    when: "메인 홈 진입 && 메인팝업 Y 공지 중 오늘 '보지 않기' 안 한 것 있음"
+    shows: ["공지 팝업(종 아이콘) — 공지마다 구분 · 제목 · 작성 정보 · 본문 · [공지 자세히 보기 ›]", "오늘 하루 보지 않기 · [닫기]"]
+
+# ── 요소 인벤토리 (버튼 · 입력 · 탭 · 표 칸) ──
+elements:
+  # 레일 · 팝업 진입
+  - id: rail-board
+    label: "공지 · Q&A (새 공지 N)"
+    type: button
+    area: 왼쪽 레일 하단 유틸 줄 ([메뉴 보기] 앞)
+    crud: N
+    event: onclick
+    front: { handler: "showBoard()", file: board-user.js, logic: "v2AppRailHtml 데코레이터로 끼움. 배지 = bduUnreadCount() (최근 7일 공지 중 안 읽은 건수)" }
+    backend: { api: "GET /notices?size=…  (배지용 최근 공지 — AS-IS /notices 그대로)" }
+  - id: pop-go
+    label: 공지 자세히 보기 ›
+    type: button
+    area: 메인 팝업 공지마다
+    crud: N
+    event: onclick
+    front: { handler: "bduPopGo(id)", file: board-user.js, logic: "팝업 닫고 게시판 공지 상세로" }
+    backend: null
+  - id: pop-today
+    label: 오늘 하루 보지 않기
+    type: checkbox
+    area: 메인 팝업 아래
+    crud: N
+    event: onchange
+    front: { handler: "bduPopClose() 때 읽음", file: board-user.js, logic: "켜고 닫으면 localStorage bdu.popHide.v1 에 { 공지 id: 오늘 } — 같은 날 다시 안 뜸(제 해석: AS-IS 메인 소스 없음)" }
+    backend: null
+  - id: pop-close
+    label: 닫기
+    type: button
+    area: 메인 팝업 아래
+    crud: N
+    event: onclick
+    front: { handler: "bduPopClose()", file: board-user.js }
+    backend: null
+  # 탭
+  - id: tab-notice
+    label: "공지사항 N"
+    type: tab
+    crud: N
+    event: onclick
+    front: { handler: "bduSetTab('notice')", file: board-user.js }
+    backend: null
+  - id: tab-qna
+    label: "Q&A N (내 질문 답변예정 N)"
+    type: tab
+    crud: N
+    event: onclick
+    front: { handler: "bduSetTab('qna')", file: board-user.js }
+    backend: null
+  # 공지 — 검색
+  - id: n-q-type
+    label: 구분
+    type: select
+    options: [전체, 공지, 작업공지, 안내, 긴급작업공지]
+    crud: N
+    event: onchange
+    front: { handler: "bduQInput('notice','type', value)", file: board-user.js }
+    backend: null
+  - id: n-q-title
+    label: 제목
+    type: input(text)
+    crud: N
+    event: "oninput · Enter"
+    front: { handler: "bduQInput('notice','title', value) · Enter → bduSearch('notice')", file: board-user.js, logic: "AS-IS contains 검색" }
+    backend: null
+  - id: n-q-reset
+    label: 초기화
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "bduReset('notice')", file: board-user.js }
+    backend: null
+  - id: n-q-search
+    label: 조회
+    type: button
+    crud: R
+    event: onclick
+    front: { handler: "bduSearch('notice')", file: board-user.js, logic: "조건 걸고 1페이지부터" }
+    backend: { api: "GET /notices?noticeType=&boardTitle=contains(…)&projection=noticeListProjection&page=&size=10&sort=id,desc  (AS-IS NoticeList.vue)" }
+  # 공지 — 표
+  - id: n-grid
+    label: 공지 표
+    type: grid
+    columns: [구분, "제목 (클립 아이콘 첨부 · 새 글 배지)", 조직, 작성자, 등록일, 조회수]
+    align: "AS-IS NoticeList 와 같음 — 구분 · 조직 · 작성자 · 등록일 · 조회수 가운데, 제목 왼쪽"
+    crud: R
+    event: "줄 onclick"
+    front: { handler: "bduOpenNotice(id)", file: board-user.js, logic: "상세로 · 조회수 +1 · 읽음 표시(bdu.read.v1)" }
+    backend: { api: "GET /notices/{id} · POST /notices/{id}/viewCount  (AS-IS commandById 'viewCount')" }
+  - id: n-pager
+    label: 페이지 (‹ 1 2 3 ›)
+    type: pagination
+    crud: N
+    event: onclick
+    front: { handler: "bduGo('notice', n)", file: board-user.js, logic: "10건씩(AS-IS size 10)" }
+    backend: null
+  # 공지 — 상세
+  - id: n-back
+    label: ← 목록
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "bduNoticeList()", file: board-user.js }
+    backend: null
+  - id: n-detail
+    label: 공지 상세
+    type: panel
+    fields: [구분 칩, 제목, 조직, 작성자, 등록일, 게시일(있을 때), 조회수, 본문, 첨부파일 목록]
+    crud: R
+    event: render
+    front: { handler: "bduNoticeDetail(id)", file: board-user.js, logic: "AS-IS NoticeView: 칩 · 제목 · 조직 · 작성자 · 일시 · 본문(Viewer) · 첨부 표" }
+    backend: { api: "GET /notices/{id}" }
+  # Q&A — 검색
+  - id: q-q-type
+    label: 문의 유형
+    type: select
+    options: [전체, 사용 방법 문의, 데이터 확인 요청, 오류 신고, 권한 · 계정 요청, 개선 요청, 기타]
+    crud: N
+    event: onchange
+    front: { handler: "bduQInput('qna','type', value)", file: board-user.js, logic: "AS-IS 구분(수주 · 플랫폼 · 투자 · 인력추정) → 문의 유형 (관리자 12/02 결정)" }
+    backend: null
+  - id: q-q-state
+    label: 상태
+    type: select
+    options: [전체, 답변예정, 답변완료]
+    crud: N
+    event: onchange
+    front: { handler: "bduQInput('qna','state', value)", file: board-user.js, logic: "AS-IS 4가지(답변예정 · 답변완료 · 확인 중 · 조치 중) → 2가지" }
+    backend: null
+  - id: q-q-title
+    label: 제목
+    type: input(text)
+    crud: N
+    event: "oninput · Enter"
+    front: { handler: "bduQInput('qna','title', value)", file: board-user.js }
+    backend: null
+  - id: q-q-writer
+    label: 작성자
+    type: input(text)
+    crud: N
+    event: "oninput · Enter"
+    front: { handler: "bduQInput('qna','writer', value)", file: board-user.js }
+    backend: null
+  - id: q-q-reset
+    label: 초기화
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "bduReset('qna')", file: board-user.js }
+    backend: null
+  - id: q-q-search
+    label: 조회
+    type: button
+    crud: R
+    event: onclick
+    front: { handler: "bduSearch('qna')", file: board-user.js }
+    backend: { api: "GET /qnas/search/searchQnas?qnaType=&qnaState=&questionTitle=&questionerName=&page=&size=15&sort=id,desc  (AS-IS QnaList.vue restFindAll)" }
+  - id: q-new
+    label: 질문 등록
+    type: button
+    area: 표 위 오른쪽
+    crud: N
+    event: onclick
+    front: { handler: "bduQnaNew()", file: board-user.js, logic: "등록 입력 화면으로(AS-IS 는 QnaRegistration 라우트)" }
+    backend: null
+  # Q&A — 표
+  - id: q-grid
+    label: 질문 표
+    type: grid
+    columns: [문의 유형, "제목 (자물쇠 비공개 · 클립 첨부 · 내 질문 배지)", 조직, 작성자, 등록일, 조회수, 상태]
+    align: "AS-IS QnaList 와 같음 — 문의 유형 · 조직 · 작성자 · 등록일 가운데, 조회수 오른쪽, 제목 · 상태 왼쪽"
+    crud: R
+    event: "줄 onclick"
+    front: { handler: "bduOpenQna(id)", file: board-user.js, logic: "남의 글이 비공개면 '비공개 질문입니다…', 답변예정이면 '답변예정인 경우에는 작성자 본인만…' 토스트(AS-IS 문구). 열리면 조회수 +1(내 글은 안 올림). 내 글이 답변 전이면 상세 없이 바로 입력 화면(bduQnaEdit — AS-IS QnaView saveQuestionMode)" }
+    backend: { api: "GET /qnas/{id} · POST /qnas/{id}/viewCount" }
+  - id: q-pager
+    label: 페이지
+    type: pagination
+    crud: N
+    event: onclick
+    front: { handler: "bduGo('qna', n)", file: board-user.js, logic: "15건씩(AS-IS size 15)" }
+    backend: null
+  # Q&A — 상세
+  - id: q-back
+    label: ← 목록
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "bduQnaList()", file: board-user.js }
+    backend: null
+  - id: q-edit
+    label: 내 질문(답변 전) 열기 → 입력 화면
+    type: event
+    area: 목록 줄 (내 글 · 답변예정만)
+    crud: N
+    event: onclick
+    front: { handler: "bduOpenQna(id) → bduQnaEdit(id)", file: board-user.js, logic: "[수정] 버튼 없이 바로 입력 화면을 그 글 값으로 엶(AS-IS QnaView: 답변 전 작성자는 saveQuestionMode → QuestionStorage). 답변이 달리면 상세만 보이고 고치거나 지울 수 없음" }
+    backend: null
+  - id: q-del-ask
+    label: 삭제
+    type: button
+    area: 입력 화면 아래 왼쪽 (내 글 · 답변예정만 — AS-IS QuestionStorage v-if qnaId > 0)
+    crud: N
+    event: onclick
+    front: { handler: "bduQnaAskDel(id)", file: board-user.js, logic: "확인 팝업" }
+    backend: null
+  - id: q-del
+    label: 삭제 (확인 팝업)
+    type: button
+    crud: D
+    event: onclick
+    front: { handler: "bduQnaDel(id)", file: board-user.js, logic: "확인 팝업 '게시판서비스 Q&A 삭제 — 삭제하시겠습니까?'(AS-IS 문구) → 내 글이고 답변예정일 때만 지움 → 목록" }
+    backend: { api: "DELETE /qnas/{id}  (AS-IS QuestionStorage onDeleteClick)" }
+  - id: q-detail
+    label: 질문 · 답변 상세
+    type: panel
+    fields: [Q 유형 · 제목 · 조직 · 작성자 · 일시 · 조회 · 비공개, 질문 본문(Toast UI Viewer), 첨부, A 답변자 · 조직 · 일시 · 비공개, 답변 본문(Toast UI Viewer) 또는 '아직 답변이 없습니다']
+    crud: R
+    event: render
+    front: { handler: "bduQnaDetail(id) · bduMdMount()", file: board-user.js, logic: "AS-IS QnaView 와 같이 본문은 Toast UI Viewer(CDN 3.2.2, 마크다운)로 서식대로. 못 불러오면 글자+줄바꿈. 사용자 댓글 · 댓글 답변 칸은 뺌(12/30 결정)" }
+    backend: { api: "GET /qnas/{id}" }
+  # Q&A — 등록 · 수정 입력
+  - id: q-f-type
+    label: 문의 유형 (필수)
+    type: select
+    options: [사용 방법 문의, 데이터 확인 요청, 오류 신고, 권한 · 계정 요청, 개선 요청, 기타]
+    crud: N
+    event: onchange
+    front: { handler: "bduQnaSave() 때 읽음", file: board-user.js, validation: "빈 값이면 '문의 유형을 선택해 주세요.'" }
+    backend: null
+  - id: q-f-title
+    label: 제목 (필수 · 100자)
+    type: input(text)
+    crud: N
+    event: oninput
+    front: { handler: "bduQnaSave() 때 읽음", file: board-user.js, validation: "빈 값이면 '제목을 입력해 주세요.'" }
+    backend: null
+  - id: q-f-open
+    label: 공개여부
+    type: toggle(checkbox)
+    crud: N
+    event: onchange
+    front: { handler: "bduQnaSave() 때 읽음 → qOpen", file: board-user.js, logic: "끄면 작성자 · 운영자만 봄(AS-IS questionOpenYn)" }
+    backend: null
+  - id: q-f-body
+    label: 내용 (필수)
+    type: editor (Toast UI Editor 3.2.2 CDN · WYSIWYG · 높이 475px · 모드 전환 숨김 — AS-IS QuestionStorage 와 같음)
+    toolbar: [제목, 굵게, 기울임, 취소선, 구분선, 인용, 글머리 목록, 번호 목록, 할 일, 들여쓰기, 내어쓰기, 표, 이미지, 링크, 코드, 코드 블록]
+    crud: N
+    event: oninput
+    front: { handler: "bduQnaEditor() 로 붙임 · bduQnaBodyVal() 로 읽음(getMarkdown)", file: board-user.js, validation: "빈 값이거나 기본 문구만 있으면 '내용을 입력해 주세요.'", logic: "새 질문이면 AS-IS 기본 문구 '[Q&A 작성] 1> 화면경로 : 2> 프로젝트번호 : 3> 문의내용 (상세 작성 필요) :' 가 들어감. CDN 을 못 불러오면 글 상자(textarea)로. 저장은 마크다운(관리자 목업 답변과 같은 형식)" }
+    backend: null
+  - id: q-f-att-add
+    label: 파일 추가
+    type: file
+    crud: C
+    event: onchange
+    front: { handler: "bduAttAdd(el)", file: board-user.js, logic: "여러 개. 목업은 이름 · 크기만 기록" }
+    backend: { api: "POST /attachedFiles (AS-IS 첨부 업로드 — 목업 스텁)" }
+  - id: q-f-att-del
+    label: 첨부 없앰 (X 아이콘)
+    type: button
+    crud: D
+    event: onclick
+    front: { handler: "bduAttDel(n)", file: board-user.js }
+    backend: null
+  - id: q-f-cancel
+    label: 취소
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "bduQnaList()", file: board-user.js, logic: "목록으로(AS-IS QuestionStorage 취소 = onListMoveClick)" }
+    backend: null
+  - id: q-f-save
+    label: 등록 | 저장
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "bduQnaSave()", file: board-user.js, logic: "필수 검사(유형 · 제목 · 내용) → 저장 확인 팝업 '게시판서비스 Q&A 저장 — 저장하시겠습니까?'(AS-IS BaseDialog 문구)" }
+    backend: null
+  - id: q-f-save-ok
+    label: 확인 (저장 확인 팝업)
+    type: button
+    crud: C
+    event: onclick
+    front: { handler: "bduQnaSaveDo()", file: board-user.js, logic: "새 글은 맨 앞에 추가(답변예정 · 작성자 = 로그인 사용자), 수정은 그 글 값 바꿈 → 관리자 저장소에 저장 → 목록(AS-IS 저장 뒤 onListMoveClick)" }
+    backend: { api: "POST /qnas (등록) · PUT /qnas/{id} (수정)  (AS-IS QuestionStorage saveQuestion)" }
+  - id: q-f-save-cancel
+    label: 취소 · 닫기 (저장 확인 팝업)
+    type: button
+    crud: N
+    event: onclick
+    front: { handler: "bduSaveClose()", file: board-user.js }
+    backend: null
+
+# ── 데이터 ──
+data:
+  notice_row: { id: 공지사항ID, type: "구분(공지 · 작업공지 · 안내 · 긴급작업공지)", title: 제목, body: 본문, pop: "메인팝업 Y/N", start: 게시일, files: "[{name,size}]", org: 조직, writer: 작성자, date: 등록일, views: 조회수 }
+  qna_row: { id: QNA ID, type: 문의 유형, title: 제목, q: 질문, a: 답변, state: "답변예정 | 답변완료 (a 있으면 완료)", qOpen: 질문 공개여부, open: 답변 공개여부, files: 첨부, org: 조직, writer: 작성자, date: 등록일, at: 등록일시, views: 조회수, aBy: 답변자, aOrg: 답변 조직, aAt: 답변 일시 }
+  storage:
+    key: budgetai.admin.asis.v1   # 관리자 목업(admin-asis.js AAS)과 같은 키 — notice · qna 만 읽고 씀
+    read: bdu.read.v1             # 읽은 공지 id (배지 · 새 글 표시)
+    popHide: bdu.popHide.v1       # 메인팝업 '오늘 하루 보지 않기' { id: 'YYYY-MM-DD' }
+  mock_user: "이봄 PM · NOVA PMO팀 (dashboard.js HOME_USERS) — 내 글 판단은 작성자 이름"
+
+# ── 요구사항 ──
+requirements:
+  - id: FR-BD-01
+    text: 사용자는 왼쪽 레일 [공지 · Q&A]에서 게시판을 열어 공지사항과 Q&A 를 탭으로 볼 수 있어야 한다.
+  - id: FR-BD-02
+    text: 공지사항은 구분 · 제목으로 검색하고 10건씩 넘겨 볼 수 있어야 하며, 제목을 누르면 본문과 첨부파일을 볼 수 있어야 한다.
+  - id: FR-BD-03
+    text: 공지를 열어 보면 조회수가 1 오르고, 최근 7일 안에 올라온 공지 중 아직 안 본 것은 레일 배지와 '새 글' 표시로 알 수 있어야 한다.
+  - id: FR-BD-04
+    text: 운영자가 메인팝업으로 켠 공지는 메인 홈에 들어올 때 팝업으로 보여야 하며, '오늘 하루 보지 않기'를 누르면 그날은 다시 뜨지 않아야 한다.
+  - id: FR-BD-05
+    text: Q&A 는 문의 유형 · 상태 · 제목 · 작성자로 검색하고 15건씩 넘겨 볼 수 있어야 한다.
+  - id: FR-BD-06
+    text: 사용자는 문의 유형 · 제목 · 공개여부 · 내용 · 첨부파일을 넣어 질문을 등록할 수 있어야 하며, 필수 칸이 비면 저장되지 않아야 한다.
+  - id: FR-BD-07
+    text: 비공개 질문과 답변예정인 질문은 작성자 본인만 열 수 있어야 하고, 다른 사람이 누르면 그 이유를 안내해야 한다.
+  - id: FR-BD-08
+    text: 작성자는 답변이 달리기 전까지 자기 질문을 고치거나 지울 수 있어야 하고, 답변이 달린 뒤에는 고칠 수 없어야 한다.
+  - id: FR-BD-09
+    text: 운영자가 관리자 화면에서 답변을 저장하면 사용자 화면의 상태가 답변완료로 바뀌고 답변 내용이 보여야 한다.
+  - id: FR-BD-10
+    text: 질문에 댓글을 다는 기능은 두지 않으며, 더 물을 것은 새 질문으로 올리도록 안내해야 한다.
