@@ -7,7 +7,7 @@
 // [2026.12.01] AS-IS 맞춤 + UI/UX
 //   · 사용여부 칸(AS-IS isUsed) — 저장된 IP 는 지우지 않고 사용여부를 끔(AS-IS 행삭제와 같음). 아직 저장 안 한 새 줄은 [삭제]로 바로 없앰
 //   · 등록자 = 로그인한 사람 자동(AS-IS _loginUser.user.employeeNo, 고칠 수 없음)
-//   · 엑셀 업로드 칸 = 사번 · 성명 · IP(AS-IS uploadExcel) — 올리면 줄로 들어가고, 이미 있는 IP 는 빨간 줄 + '유효하지 않은 데이터가 존재합니다.'
+//   · [2026.12.30] 엑셀 업로드 뺌(결정) — IP 는 [＋ 행 추가]로만 넣음. AS-IS uploadExcel · validateData 파일 검사는 안 씀(validateData 는 저장 전 중복 검사에만)
 //   · 저장할 때 IP 주소 + IP 소유자 사번 + 사용여부가 겹치면 빨간 줄로 막음(AS-IS getRowsByDup)
 //   · 날짜는 목업대로 시:분까지(AS-IS 는 날짜만)
 //   · 줄마다 [수정][삭제] · 하는 일 없는 [저장] 없앰 → 목록 [수정]을 누르면 그 자리에서 입력칸, [저장]으로 한 번에(사용자 탭과 같은 방식, AS-IS setEditFlag 도 같은 방식)
@@ -200,15 +200,6 @@ function aipEdSave() {
   if (add.length) AIP_PAGE = 1;   // [2026.12.22] 새 IP 는 1쪽 맨 위 — 거기로
   AIP_ED = null; aasPersist(); asiteRender(); admToast('저장했습니다. (' + n + '건)');
 }
-// 엑셀 업로드 — AS-IS 칸: 사번 · 성명 · IP. 목업은 파일을 읽지 않고 예시 3줄을 넣음(그중 1줄은 이미 있는 IP → 빨간 줄)
-function aipUpload(el) {
-  if (!el || !el.files || !el.files.length) return;
-  [['10.20.50.7', '19032'], ['10.20.31.15', '11003'], ['10.20.44.120', '15025']].forEach(function (x) { var b = aipBlank(x[0], x[1]); b._up = true; AIP_ED.rows.unshift(b); });
-  el.value = '';
-  var ok = aipCheck();
-  asiteRender();
-  admToast(ok ? '엑셀에서 3줄을 넣었습니다. (목업: 예시 데이터)' : '유효하지 않은 데이터가 존재합니다. 빨간 줄을 고치거나 삭제해 주세요. (목업: 예시 데이터)');
-}
 function aipEditHtml() {
   var E = AIP_ED.err || {};
   var inp = function (r, k, ph) {
@@ -234,7 +225,6 @@ function aipEditHtml() {
   }).join('') || '<tr><td colspan="8" class="aas-empty">등록된 IP 가 없습니다. [＋ 행 추가]로 넣으세요.</td></tr>';
   return '<div class="aus-edbar"><b>수정 중</b> <span>IP 주소 · IP 소유자 사번 · 사용여부를 고칩니다.</span><span class="aas-sp"></span>'
     + '<span class="adm-muted">바뀐 것 <b id="aip-ed-cnt">' + aipEdDirty() + '</b>건</span>'
-    + '<label class="adm-btn aip-up" title="엑셀 칸: 사번 · 성명 · IP — 이미 있는 IP · 소유자는 빨간 줄로 표시">엑셀 업로드<input type="file" accept=".xlsx,.xls" onchange="aipUpload(this)"></label>'
     + '<button class="adm-btn" onclick="aipEdAdd()">＋ 행 추가</button><button class="adm-btn" onclick="aipEdCancel()">취소</button><button class="adm-btn pri" onclick="aipEdSave()">저장</button></div>'
     + '<table class="adm-table aas-table aip-edtable"><thead><tr><th class="num">No</th><th>등록일</th><th>수정일</th><th>IP 주소 <span class="req">*</span></th><th>IP 소유자 사번 <span class="req">*</span></th><th>등록자 사번</th><th style="text-align:center">사용여부</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>'   // [2026.12.07] 표 아래 ※ 안내 뺌(결정)
     + aipPager(AIP_PAGE, aipLast(AIP_ED.total || 0));   // [2026.12.22] 수정 중에는 쪽 넘김 막음(번호는 보이되 못 누름)

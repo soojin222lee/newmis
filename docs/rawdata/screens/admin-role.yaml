@@ -25,7 +25,7 @@ screen:
     권한 그룹을 트리로 관리하고(그룹명 · 그룹 코드 · 사용 여부), 권한 그룹마다 들어갈 사용자를 넣고 뺀다.
   asis_diff: >
     권한 그룹 삭제는 AS-IS 처럼 없음(코드에서 막혀 있음) — 사용 여부로 끔. 그리드 바로 입력 → 등록/수정 팝업.
-    엑셀 목록 다운로드 · 양식 다운로드 · 양식 업로드는 목업 스텁. AS-IS 의 테스트용 팝업 버튼 3개는 뺌.
+    엑셀 목록 다운로드는 목업 스텁(12/30 양식 다운로드 · 업로드 뺌). AS-IS 의 테스트용 팝업 버튼 3개는 뺌.
     AS-IS 는 저장 · 사용자 추가 버튼을 IP접근제어에 등록된 IP 에서만 보여 줌 → 목업은 생략.
     [2026.12.01] AS-IS 의 권한 그룹 [수정] 모드 → [저장] 과 [사용자 목록 저장] 두 군데 → 아래 저장 줄 하나(권한 그룹 · 사용자 변경을 모아 한 번에, 바뀐 줄 ● 표시).
     AS-IS 사용자목록의 대표(default) · 사용(used) 체크 칸, 하위 그룹 스위치(subroleSearch — 하위 그룹 사람까지 · 보기 전용), 담당 조직 '○○ 외 N' / '조직 추가'(orgTitle) 를 넣음.
@@ -70,17 +70,11 @@ elements:
       front: { handler: "admCloseModal()", file: "admin.js:admCloseModal", logic: "팝업 닫기" }, backend: null, result: "권한 그룹 화면" }
   - { id: chk-role-sub, label: "하위 그룹 포함", type: toggle, crud: R, area: "사용자목록 머리", event: onclick,
       front: { handler: "aarSubToggle(on)", file: "admin-asis-role.js:aarSubToggle", logic: "켜면 하위 그룹 사람까지 함께 · 권한 그룹 칸이 생김 · 보기 전용(AS-IS subroleSearch 와 같음)" }, backend: null, result: "사용자목록" }
-  - { id: btn-role-excel, label: "엑셀 ▾", type: button, crud: N, area: "사용자목록 머리", event: onclick,
-      front: { handler: "aarXlToggle()", file: "admin-asis-role.js:aarXlToggle", logic: "목록 다운로드 · 엑셀 양식 다운로드 · 엑셀 양식 업로드 메뉴를 엶" }, backend: null, result: "엑셀 메뉴" }
-  - { id: btn-role-excel-list, label: "목록 다운로드 (엑셀 메뉴)", type: button, crud: R, area: "엑셀 메뉴", event: onclick,
+  - { id: btn-role-excel-list, label: "목록 다운로드", type: button, crud: R, area: "사용자목록 머리", event: onclick,
       front: { handler: "aarXlStub('목록 다운로드')", file: "admin-asis-role.js:aarXlStub", logic: "목업 스텁, 동작 없음" }, backend: null, result: "토스트" }
-  - { id: btn-role-excel-tpl, label: "엑셀 양식 다운로드 (엑셀 메뉴)", type: button, crud: R, area: "엑셀 메뉴", event: onclick,
-      front: { handler: "aarXlStub('엑셀 양식 다운로드')", file: "admin-asis-role.js:aarXlStub", logic: "목업 스텁, 동작 없음" }, backend: null, result: "토스트" }
-  - { id: btn-role-excel-up, label: "엑셀 양식 업로드 (엑셀 메뉴)", type: button, crud: C, area: "엑셀 메뉴", event: onclick,
-      front: { handler: "aarXlStub('엑셀 양식 업로드')", file: "admin-asis-role.js:aarXlStub", logic: "목업 스텁, 동작 없음" }, backend: null, result: "토스트" }
   - { id: btn-role-user-add, label: "＋ 사용자 추가", type: button, crud: C, area: "사용자목록 머리", event: onclick,
       front: { handler: "aarAddOpen()", file: "admin-asis-role.js:aarAddOpen", logic: "사용자 추가 팝업 = 관리자 공통 사람 고르기 팝업(admin-asis-pick.js admPickOpen, 여러 명 · 직책자만 보기 · 이미 든 사람 못 고름 — 2026.12.23). 권한 그룹을 안 골랐으면 '선택된 권한 그룹이 없습니다.', 미사용 권한 그룹이면 '사용 중인 권한 그룹에만 사용자 등록이 가능합니다.' · 하위 그룹 포함 보기에서는 안 보임" }, backend: null, result: "사용자 추가 팝업" }
-  - { id: pop-role-add-pop, label: "사용자 추가 — 공통 사람 고르기 팝업 (조회 이름/사번 · 검색칸 · 구분(전체 / HR / 직접 등록) · 직책자만 보기 · 위 카드(마지막에 누른 사람의 이름 · 직위 · 부서 · 이메일 · 전화) · 왼쪽 조직 트리(조직 없음 포함) · 표 체크 · No · 구분 · 이름 · 사번 · 직위 · 직책 · P레벨 · 부서 · 이메일 · 쪽 번호)", type: modal, crud: R, area: "팝업", event: "onclick",
+  - { id: pop-role-add-pop, label: "사용자 추가 — 공통 사람 고르기 팝업 (조회 이름/사번 · 검색칸 · 구분(전체 / HR / 직접 등록) · 직책자만 보기 · 왼쪽 조직 트리(조직 없음 포함) · 표 체크 · No · 구분 · 이름 · 사번 · 직책 · 부서 · 이메일 · 쪽 번호)", type: modal, crud: R, area: "팝업", event: "onclick",
       front: { handler: "admPickOpen(설정)", file: "admin-asis-pick.js:admPickOpen", logic: "2026.12.23 사람 고르는 팝업 5곳(결재자 지정 · IP 소유자 · 메일 수신자 · 운영 알림 수신자 · 권한 그룹 사용자 추가)을 하나로 같이 씀(AS-IS 구성원 검색 모양). 20명씩. 검색하면 조직과 관계없이 이름/사번 부분 일치. 12/23 AS-IS 맞춤: 선택자 카드(AS-IS 구성원 검색 팝업의 이름 · 직위 · 조직 · 회사전화 · 이메일 · 휴대폰 자리, 목업은 이메일 · 전화) 되살림. 표 열도 AS-IS 팝업 열을 모두 담음 — P레벨(구성원 검색) · 권한 그룹(역할별 사용자) · 구분 · 이메일(사용자 검색, 사용자 추가만). P레벨 값은 목업 예시(직위로 정함)" }, backend: { api: "GET /users (사용자 탭 2번) — koreanName · employeeNo · organizationId · sourceType · size · page / 응답에 priceCode(P레벨) 새로 더함 · email · phoneNumber(카드)", note: "목업 스텁" }, result: "구성원 목록" }
   - { id: pop-role-add-by, label: "조회 기준 (이름 · 사번 라디오)", type: radio, crud: N, area: "팝업 위", event: "onchange",
       front: { handler: "admPickBy(값)", file: "admin-asis-pick.js:admPickBy", logic: "검색칸에 넣은 말을 이름으로 볼지 사번으로 볼지" }, backend: null, result: "조회 기준" }
