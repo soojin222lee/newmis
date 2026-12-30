@@ -12,7 +12,7 @@ screen:
   source_files:
     - public/js/budget-area-expense.js    # ★경비 계정 전용 정본: 데이터/그리드/검증/패널/모달/스타일(override 체인)
     - public/js/budget-area-routes.js     # budget-adjust/expense 라우트 등록, slug 매핑(경비→expense), openCostArea
-    - public/js/budget-bulk-add.js        # [2026.11.24] 경비 계정 추가 팝업(검색 · ★즐겨찾기 · 일괄 추가) · 리스회계처리 대상 안내
+    - public/js/budget-bulk-add.js        # [2026.11.24] 경비 계정 추가 팝업(검색 · ★즐겨찾기 · 일괄 추가) · 리스회계처리 대상 안내 / [2026.12.23] 가용예산 중분류 칸 · [가용예산 조회] · 제외 계정 · 제안 프로젝트 WLB 막기
     - public/js/budget-status.js          # CATS(:742), EXPENSE_PLAN_MONTHS(:2119, 인건비 OT와 공유)
     - public/js/budget-status-4.js        # 구 경비 로직(월별 입력·소계정별 검증) — override 대상
     - public/index.html                   # 스크립트 로드 순서(활성 override 결정)
@@ -157,7 +157,7 @@ elements:
     result: "해당 연도 중분류 표"
 
   - id: grid-agent-exp-middle
-    label: "중분류 표 — 중분류 · 연간 예산(실적 진행바) · 실적(7~8월) · 미사용(7~8월) · 남은 달(9~12월) 계획 · 상태"
+    label: "중분류 표 — 중분류 · 연간 예산(실적 진행바) · 실적(7~8월) · 미사용(7~8월) · 남은 달(9~12월) 계획 · 가용예산 · 상태"
     type: grid
     crud: R
     area: "경비 상세 본문"
@@ -165,7 +165,7 @@ elements:
     front:
       handler: "renderAgentExpenseDetailFinal()"
       file: "budget-agent-console.js:4033 (집계 agentExpStatFinal:3993)"
-      logic: "연간 예산 = 그 해 월별 계획 합계, 미사용 = 마감월 계획 − 실적. 상태 = 정상 / 감액 예정 −금액 / 이월 +금액. 이월 반영 시 남은 달 계획을 옛 값(취소선) → 새 값으로 표시. 편성 없는 중분류는 표 아래 한 줄로 묶는다"
+      logic: "연간 예산 = 그 해 월별 계획 합계, 미사용 = 마감월 계획 − 실적. 상태 = 정상 / 감액 예정 −금액 / 이월 +금액. 이월 반영 시 남은 달 계획을 옛 값(취소선) → 새 값으로 표시. 편성 없는 중분류는 표 아래 한 줄로 묶는다. [2026.12.23] 가용예산 = 중분류(중계정) 단위 — 세부계정 가용예산 합(budget-bulk-add.js:bbaAvailTransform · bbaAvailGroups). 비통제 중분류는 '비통제'. 차이(현재예산 − 이전예산)가 가용예산을 넘으면 빨간 글씨 '차이 N원 초과'. 합계 줄에 통제 중분류 가용예산 합"
       validation: null
       state_writes: []
     backend: null
@@ -180,7 +180,7 @@ elements:
     front:
       handler: "agentExpToggleFinal(middleName)"
       file: "budget-agent-console.js:3980"
-      logic: "세부계정 · 계정코드 · 연간 예산 · 실적 · 미사용 · 남은 달 계획 · ERP 가용을 펼쳐 보여 줌"
+      logic: "세부계정 · 계정코드 · 연간 예산 · 실적 · 미사용 · 남은 달 계획을 펼쳐 보여 줌. [2026.12.23] 'ERP 가용' 칸은 뺌 — 가용예산은 중분류 줄에서 봄(budget-bulk-add.js:bbaAvailTransform). [수정] 입력 칸 머리도 '중분류 가용예산 N원'(renderAgentExpEdPopFinal 감쌈)"
       validation: null
       state_writes: [agentExpOpenFinal]
     backend: null
@@ -216,6 +216,52 @@ elements:
       state_writes: [agentExpEdFinal]
     backend: null
     result: "경비 계정 추가 팝업 열림"
+
+  # [2026.12.23] 가용예산 조회 — AS-IS 경비 자원계획 [가용예산조회](AvailableBudget.vue) 대응 (budget-bulk-add.js)
+  - id: btn-bba-avail
+    label: "가용예산 조회"
+    type: button
+    crud: R
+    area: "경비 표 위 버튼 줄([＋ 경비 편성] 왼쪽)"
+    event: onclick
+    front:
+      handler: "bbaAvailOpen()"
+      file: "budget-bulk-add.js:bbaAvailTransform(버튼 넣기) · bbaAvailOpen"
+      logic: "중계정별 가용예산 · 이전예산 · 현재예산 · 차이를 조회하는 팝업을 연다. AS-IS처럼 권한 · 편집 모드와 상관없이 보인다"
+      validation: null
+      state_writes: []
+    backend: { api: "GET 경비_가용예산 (prjNo · bgtVerNo) → _embedded.availableBudgetDiffDtoes", note: "AS-IS execCostApiUrl['경비_가용예산'], 목업은 세부계정 erpAvailable · carried · monthly 로 계산" }
+    result: "가용예산 조회 팝업"
+
+  - id: grid-bba-avail
+    label: "가용예산 조회 표 — 중계정 · 계정코드 · 계정명 · 가용예산 · 이전예산(A) · 현재예산(B) · 차이(B-A)"
+    type: grid
+    crud: R
+    area: "가용예산 조회 팝업"
+    event: null
+    front:
+      handler: "bbaAvailOpen()"
+      file: "budget-bulk-add.js:bbaAvailOpen · bbaAvailGroups"
+      logic: "AS-IS AvailableBudget.vue 칸 그대로. 중계정 · 가용예산 · 차이(B-A)는 중계정마다 한 칸으로 합침(rowspan). 위 안내 '각 중계정별 차이금액(현재예산 − 이전예산)이 가용예산금액을 넘지 않아야 합니다.' 차이가 가용예산을 넘으면 빨간 글씨 '가용예산 초과'. 통제 중계정 중 금액이 있는 세부계정만 보인다(목업 기준)"
+      validation: null
+      state_writes: []
+    backend: null
+    result: "중계정별 가용예산 대비 차이 확인"
+
+  - id: btn-bba-avail-close
+    label: "닫기 (가용예산 조회)"
+    type: button
+    crud: N
+    area: "가용예산 조회 팝업 아래 · 오른쪽 위 ✕"
+    event: onclick
+    front:
+      handler: "bbaClose()"
+      file: "budget-bulk-add.js:bbaClose"
+      logic: "팝업을 닫는다(Esc · 바깥 클릭도 같음)"
+      validation: null
+      state_writes: []
+    backend: null
+    result: "팝업 닫힘"
 
   # [2026.11.24] 경비 계정 추가 팝업 — AS-IS 경비계정 추가(Account.vue) 대응 (budget-bulk-add.js)
   - id: input-bba-exp-search
@@ -705,3 +751,7 @@ requirements:
   - { id: FR-EXP-42, text: "이미 편성된 계정과 입력 중인 계정은 계정 추가 팝업에서 고를 수 없어야 한다" }
   - { id: FR-EXP-43, text: "추가한 계정은 계정마다 표 맨 위에 월 입력 행으로 열리고, 표 위 [저장]을 눌렀을 때만 반영되어야 한다" }
   - { id: FR-EXP-44, text: "추가한 계정에 리스회계처리 확인 대상 계정(706901 · 711101 · 706904 · 711150 · 625105 · 720150 · 726301)이 있으면 리스회계처리 대상 기준과 재무담당 송부 안내를 보여 주어야 하며, 이 안내는 저장 · 결재를 막지 않아야 한다" }
+  - { id: FR-EXP-45, text: "가용예산은 중분류(중계정) 단위로 중분류 줄에 보여야 하며, 세부계정 표에는 가용예산을 보이지 않아야 한다. 비통제 중분류는 '비통제'로 보여야 한다" }
+  - { id: FR-EXP-46, text: "사용자는 [가용예산 조회]로 중계정 · 계정코드 · 계정명 · 가용예산 · 이전예산(A) · 현재예산(B) · 차이(B-A)를 조회할 수 있어야 하며, 차이가 가용예산을 넘는 중계정은 표시되어야 한다" }
+  - { id: FR-EXP-47, text: "경비가 아닌 다른 계정에서 편성하는 계정(사내인건비-OT · 기타용역외주비(간접비) · A/S비 · 사업관리비 · 기타용역외주비(경비))은 경비 계정 추가 목록에 나오지 않아야 한다" }
+  - { id: FR-EXP-48, text: "제안 프로젝트는 인비례성 · WLB 계정(의욕관리비 · 석식대 · 사무용품비 · 전산소모품비 · 캔미팅 · 회의비 · 잡비)이 경비 계정 추가 목록에 처음부터 나오지 않아야 한다(프로젝트 유형별 금지 계정은 미리 숨김)" }
