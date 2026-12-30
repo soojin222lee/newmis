@@ -458,8 +458,7 @@ function aarRoleHtml() {
     var picked = Object.keys(aarUserChk).filter(function (k) { return aarUserChk[k]; });
     var head = '<div class="adm-toolbar aas-bar"><b class="aar-h0">사용자목록</b> <span class="adm-muted">' + aarE(role.name) + (ro ? ' + 하위 그룹 · ' + view.length : ' · ' + own) + '명</span><span class="aas-sp"></span>'
       + '<label class="aar-hchk aar-sub"><input type="checkbox"' + (aarSubOn ? ' checked' : '') + ' onclick="aarSubToggle(this.checked)"> 하위 그룹 포함</label>'
-      + '<span class="aar-xl-wrap"><button class="adm-btn sm" onclick="aarXlToggle()">엑셀 ▾</button>'
-      + (aarXlOpen ? '<div class="aar-xl-menu"><button onclick="aarXlStub(\'목록 다운로드\')">목록 다운로드</button><button onclick="aarXlStub(\'엑셀 양식 다운로드\')">엑셀 양식 다운로드</button><button onclick="aarXlStub(\'엑셀 양식 업로드\')">엑셀 양식 업로드</button></div>' : '') + '</span>'
+      + '<button class="adm-btn sm" onclick="aarXlStub(\'목록 다운로드\')">목록 다운로드</button>'   // [2026.12.30] 엑셀 양식 다운로드 · 업로드 뺌(결정) → 메뉴 없이 버튼 하나
       + (ro ? '' : '<button class="adm-btn sm pri" onclick="aarAddOpen()">＋ 사용자 추가</button>') + '</div>';
     var box = '<div class="aas-searchbox aar-ubox"><div class="aas-sf"><label>이름 · 사번</label><input class="adm-search" value="' + aarE(aarUQD.who) + '" oninput="aarUSetQ(\'who\',this.value)" onkeydown="if(event.key===\'Enter\')aarUSearch()"></div>'
       + '<div class="aas-sf"><label>조직</label><input class="adm-search" value="' + aarE(aarUQD.org) + '" oninput="aarUSetQ(\'org\',this.value)" onkeydown="if(event.key===\'Enter\')aarUSearch()"></div>'

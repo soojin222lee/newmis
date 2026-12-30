@@ -33,7 +33,8 @@ function aavWith(extra) { var s = aavDefaultSteps(); s.splice.apply(s, [1, 0].co
 var AAV_DEF = {
   lines: [
     { id: 1, svc: '수주관리', name: 'BUDGET_EXEC', title: '실행예산 결재', activity: '실행예산 상신',
-      steps: aavWith([]),
+      // [2026.12.30] 협조 PMO 추가 — 원가조정 [기안 올리기] 팝업이 이 결재선을 그대로 가져다 보여 줌(12/30 회의 3.4, AS-IS 실행예산 결재선의 PMO 협조)
+      steps: aavWith([{ par: false, org: false, type: '협조', aType: '권한 그룹', detail: 'PMO', title: 'PMO', alias: '', approver: '', req: false, def: false, adt: '' }]),
       regs: aavDefaultRegs().concat([aavReg('1억원 미만', { 팀리더: true }), aavReg('1억 ~ 5억원', { 본부장: true }), aavReg('5억원 이상', { 부문장: true })]) },
     { id: 2, svc: '기반관리', name: 'PJT_OPEN_INTERNAL', title: '사내 프로젝트 개설', activity: '사내 프로젝트 개설 신청',
       steps: aavWith([{ par: false, org: false, type: '협조', aType: '조직_직책자', detail: '(전사)IT운영팀', title: '운영팀장', alias: '', approver: '', req: true, def: false, adt: '' }]),

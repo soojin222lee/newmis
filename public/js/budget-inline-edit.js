@@ -208,6 +208,8 @@ function bieOwnButtons(tr) {
   return Array.prototype.slice.call(tr.querySelectorAll('button')).filter(function (b) { return b.closest('tr') === tr; });
 }
 function bieAddChecks(root) {
+  // [2026.12.30] 수정할 수 없는 버전(승인요청 · 승인완료 · 반려 · 직책자 화면)에는 체크박스 열을 두지 않음 — [선택삭제]가 없어 누를 일이 없음
+  if (typeof agentCanEditFinal === 'function' && !agentCanEditFinal()) return;
   const rootScope = 'bie' + (++bieSeq);
   const isExp = !!root.querySelector('.agex-bar');
   let rootCount = 0;
