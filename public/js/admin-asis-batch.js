@@ -171,7 +171,7 @@ function apbSteps(run) {
 // ── 공통 ──
 function apbTab(t) { if (APB_ED && t !== 'job') { admToast('수정 중입니다. [저장] 또는 [취소] 뒤에 옮겨 주세요.'); return; } APB_TAB = t; asiteRender(); }
 function apbPager(fn, page, last) {
-  if (last <= 1) return '';
+  last = Math.max(1, last || 1);   // [2026.12.23] 1쪽뿐이어도 쪽 번호는 늘 보임(숨기지 않음)
   var btn = function (n, label, dis, on, title) { return '<button class="abd-pg' + (on ? ' on' : '') + '"' + (dis ? ' disabled' : ' onclick="' + fn + '(' + n + ')"') + (title ? ' title="' + title + '"' : '') + '>' + label + '</button>'; };
   var from = Math.max(1, Math.min(page - 2, last - 4)), to = Math.min(last, from + 4), nums = '';
   for (var n = from; n <= to; n++) nums += btn(n, n, false, n === page);
@@ -288,7 +288,7 @@ function apbAlwaysRender() {
   var list = APB_AL.st ? rs.filter(function (r) { return r.status === APB_AL.st; }) : rs, size = 50;
   var lp = Math.max(1, Math.ceil(list.length / size)); if (APB_AL.page > lp) APB_AL.page = lp;
   var st = (APB_AL.page - 1) * size, part = list.slice(st, st + size);
-  var pg = lp > 1 ? '<div class="abd-pager">' + ['«', '‹', '›', '»'].map(function (b, i) { var n = [1, APB_AL.page - 1, APB_AL.page + 1, lp][i], dis = (i < 2 && APB_AL.page === 1) || (i > 1 && APB_AL.page === lp); return '<button class="abd-pg"' + (dis ? ' disabled' : ' onclick="apbAlwaysGo(' + n + ')"') + '>' + b + '</button>'; }).join('') + '<span class="adm-muted apb-pgt">' + APB_AL.page + ' / ' + lp + '쪽</span></div>' : '';
+  var pg = '<div class="abd-pager">' + ['«', '‹', '›', '»'].map(function (b, i) { var n = [1, APB_AL.page - 1, APB_AL.page + 1, lp][i], dis = (i < 2 && APB_AL.page === 1) || (i > 1 && APB_AL.page === lp); return '<button class="abd-pg"' + (dis ? ' disabled' : ' onclick="apbAlwaysGo(' + n + ')"') + '>' + b + '</button>'; }).join('') + '<span class="adm-muted apb-pgt">' + APB_AL.page + ' / ' + lp + '쪽</span></div>';   // [2026.12.23] 1쪽뿐이어도 쪽 번호는 늘 보임(숨기지 않음)
   admModal('<div class="adm-modal wide apb-modal"><div class="adm-modal-head"><b>상시 배치 실행 목록 — ' + apbE(j.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
     + '<div class="apb-pbody"><div class="apb-alh"><span>' + apbE(j.desc) + ' · ' + apbE(apbCronText(j.cron)) + ' · ' + q.from + (q.from === q.to ? '' : ' ~ ' + q.to) + ' · <b>' + aasMoney(rs.length) + '회</b></span><span class="aas-sp"></span>'
     + (fail ? '<button class="apb-sum failed' + (APB_AL.st === 'FAILED' ? ' on' : '') + '" onclick="apbAlwaysSt(\'FAILED\')">실패만 <b>' + fail + '</b></button>' : '<span class="adm-muted">실패 없음</span>') + '</div>'

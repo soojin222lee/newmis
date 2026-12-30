@@ -27,6 +27,7 @@ var ATB_MEMBERS = [
   { id: 'm8', name: '김보경', emp: '1008', title: 'PM',       org: 'AI Product1팀' },
   { id: 'm9', name: '박용준', emp: '1009', title: 'PM',       org: 'AX ERP서비스3팀' },
   { id: 'm10', name: '정하늘', emp: '1010', title: '팀장',    org: '스마트워크팀' },
+  { id: 'm11', name: '윤도준', emp: '1011', title: 'PM',      org: 'HR사업부' },   // 12/23 종료연기 예시(HR 시스템 개선 2차) 기안자
 ];
 function atbMember(id) { return ATB_MEMBERS.find(function (m) { return m.id === id; }) || { name: '', org: '', title: '' }; }
 
@@ -43,7 +44,8 @@ var ATB_TASKS = [
   { id: 't1', owner: 'm2', box: 'todo', svc: '수행원가', kind: '실행예산 변경', proj: '예산관리시스템 목업용', no: '30131234-D001', drafter: 'm1', req: '2026-12-16', go: 'adjust' },
   { id: 't2', owner: 'm2', box: 'todo', svc: '수행원가', kind: '외주비 월별 계획 변경', proj: '예산관리시스템 목업용', no: '30131234-D001', drafter: 'm1', req: '2026-12-15', go: 'adjust' },
   { id: 't3', owner: 'm2', box: 'todo', svc: '프로젝트', kind: 'W/G 비용승인', proj: '26년 AX Solution서비스5팀 그룹웨어 사업개발 활동 관리', no: 'IV107786', drafter: 'm6', req: '2026-12-14', go: 'popen' },
-  { id: 't4', owner: 'm3', box: 'todo', svc: '프로젝트', kind: '프로젝트 종료일 변경', proj: '출입통제 시스템 노후 서버 교체', no: 'IV107785', drafter: 'm7', req: '2026-12-15', go: 'project' },
+  // t4: 12/23 수주형 'HR 시스템 개선 2차'의 종료연기 결재와 같은 건(project-close-inline.js pciEcSeed) — 승인 · 반려는 그 상세 종료 영역에서
+  { id: 't4', owner: 'm3', box: 'todo', svc: '프로젝트', kind: '프로젝트 종료일 변경', proj: 'HR 시스템 개선 2차', no: '30142103-D001', drafter: 'm11', req: '2026-12-15', go: 'project', siKey: 'SI-003' },
   { id: 't5', owner: 'm2', box: 'todo', svc: '수행원가', kind: '실행예산 변경', proj: 'CSWIND WAIV 고도화 사업 선투입', no: 'IV107783', drafter: 'm8', req: '2026-12-12', go: 'adjust' },
   { id: 't6', owner: 'm2', box: 'progress', svc: '수행원가', kind: '실행예산 변경', proj: 'SKC_26년 HRIS 조직/인사 기능확대 프로젝트', no: 'IV107782', drafter: 'm9', req: '2026-12-10', next: '대표이사', go: 'adjust' },
   { id: 't7', owner: 'm2', box: 'done', svc: '수행원가', kind: '실행예산 변경', proj: '예산관리시스템 목업용', no: '30131234-D001', drafter: 'm1', req: '2026-11-28', result: '승인', go: 'adjust' },
@@ -357,6 +359,11 @@ function atbOpenTask(id) {                             // crud N — 업무 화�
   } else if (t.go === 'popen') {
     if (typeof showProjectOpen === 'function') showProjectOpen();
     atbToast('W/G 상세의 [비용승인] 탭에서 결재합니다.');
+  } else if (t.siKey && typeof psvOpenDetail === 'function') {
+    // 종료일 변경(종료연기) — 수주형 상세를 열고 맨 아래 [프로젝트 종료] 영역으로 내려감
+    psvOpenDetail('수주형', t.siKey);
+    setTimeout(function () { if (typeof pciGoto === 'function') pciGoto(); }, 60);
+    atbToast(t.box === 'todo' ? '[프로젝트 종료] 영역의 [결재 내용 보기]에서 승인 · 반려합니다.' : '[프로젝트 종료] 영역의 종료일 변경 이력에서 결재 내용을 볼 수 있습니다.');
   } else {
     if (typeof showProjectStatus === 'function') showProjectStatus();
     atbToast('프로젝트 상세의 종료일 변경 결재에서 승인 · 반려합니다.');

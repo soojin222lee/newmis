@@ -124,7 +124,7 @@ function abdPaged(key, rows) {
 function abdGo(key, n) { ABD_PG[key].page = n; asiteRender(); }
 function abdSize(key, v) { var pg = ABD_PG[key], first = (pg.page - 1) * pg.size; pg.size = Number(v) || 15; pg.page = Math.floor(first / pg.size) + 1; asiteRender(); }
 function abdPager(key, page, last) {
-  if (last <= 1) return '';
+  last = Math.max(1, last || 1);   // [2026.12.23] 1쪽뿐이어도 쪽 번호는 늘 보임(숨기지 않음)
   var btn = function (n, label, dis, on, title) { return '<button class="abd-pg' + (on ? ' on' : '') + '"' + (dis ? ' disabled' : ' onclick="abdGo(\'' + key + '\',' + n + ')"') + (title ? ' title="' + title + '"' : '') + '>' + label + '</button>'; };
   var from = Math.max(1, Math.min(page - 2, last - 4)), to = Math.min(last, from + 4), nums = '';
   for (var n = from; n <= to; n++) nums += btn(n, n, false, n === page);

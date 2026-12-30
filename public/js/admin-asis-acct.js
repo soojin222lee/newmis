@@ -49,7 +49,7 @@ function aacRows() {
 
 function aacGo(n) { AAC_PAGE = n; asiteRender(); var t = document.querySelector('.aac-table'); if (t) t.scrollIntoView({ block: 'nearest' }); }
 function aacPager(page, last) {
-  if (last <= 1) return '';
+  last = Math.max(1, last || 1);   // [2026.12.23] 1쪽뿐이어도 쪽 번호는 늘 보임(숨기지 않음)
   var btn = function (n, label, dis, on, title) {
     return '<button class="aac-pg' + (on ? ' on' : '') + '"' + (dis ? ' disabled' : ' onclick="aacGo(' + n + ')"') + (title ? ' title="' + title + '"' : '') + '>' + label + '</button>';
   };

@@ -20,7 +20,7 @@
 //       [수정]은 지금 쪽 줄만 고침(AS-IS 그리드도 지금 쪽만). 수정 중에는 쪽 넘김 막음 — 저장하거나 취소한 뒤 넘김
 //       엑셀로 넣은 줄은 저장된 IP 전체와 비교(AS-IS validateData: 같은 사번 + 같은 IP 가 사용 중이면 빨간 줄), 손으로 넣은 줄은 지금 쪽 안에서만(AS-IS getRowsByDup)
 //       새 IP 를 저장하면 1쪽으로(새 IP 가 맨 위 — AS-IS sort=id,desc). 쪽 넘김을 보이려고 예시 IP 를 30줄 더 넣음(aipRows)
-//   · [2026.12.23] 저장 전 겹침 검사를 저장된 IP 전체와 — 쪽을 나눠 화면엔 지금 쪽만 있으므로 55번 POST /iPAccessControls/:validateData 를 저장 전에도 부름(백엔드 수정 없음)
+//   · [2026.12.23] 저장 전 중복 검사를 저장된 IP 전체와 — 쪽을 나눠 화면엔 지금 쪽만 있으므로 55번 POST /iPAccessControls/:validateData 를 저장 전에도 부름(백엔드 수정 없음)
 //       대상 = 새 줄(손 · 엑셀) · IP/소유자를 바꾼 줄 · 사용을 켬으로 바꾼 줄(사용 켬일 때만). 이번에 고친 줄끼리는 화면이 따로 봄
 
 var AIP_ME = '13016';   // 목업 로그인 사용자 — 등록자 사번으로 자동 입력
@@ -55,7 +55,7 @@ function aipGo(n) {
   var t = document.querySelector('.aip-wrap .aas-table'); if (t) t.scrollIntoView({ block: 'nearest' });
 }
 function aipPager(page, last) {
-  if (last <= 1) return '';
+  last = Math.max(1, last || 1);   // [2026.12.23] 1쪽뿐이어도 쪽 번호는 늘 보임(숨기지 않음)
   var lock = !!AIP_ED;
   var btn = function (n, label, dis, on, title) {
     return '<button class="aip-pg' + (on ? ' on' : '') + '"' + (dis || lock ? ' disabled' : ' onclick="aipGo(' + n + ')"') + (title ? ' aria-label="' + title + '"' : '') + '>' + label + '</button>';
@@ -242,55 +242,20 @@ function aipEditHtml() {
 
 // ── IP 소유자 고르기 — 구성원 검색 팝업(결재라인 결재자 지정 BizBaseMemberSearchPopup 과 같은 모양, 스타일은 admin-asis-apv.js 의 aav-pop-*) ──
 var AIP_SEARCH_IC = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
-var aipMem = null;   // { key, by, q, qOn, org, pick, items }
 function aipOrgs() { return (AAS.memberOrg || []).filter(function (o) { return o.lv > 0; }); }
 function aipInOrg(dept, org) {
   if (!org || org === '전체' || dept === org) return true;
   var d = aipOrgs().find(function (o) { return o.name === dept; });
   return !!(d && d.up === org);
 }
-function aipMemOpen(key) { aipMem = { key: key, by: 'name', q: '', qOn: '', org: '전체', pick: null, items: [] }; aipMemRender(); }
-function aipMemBy(v) { aipMem.by = v; }
-function aipMemSearch() {
-  var el = document.getElementById('aip-mem-q'); aipMem.q = el ? el.value : aipMem.q;
-  var q = (aipMem.q || '').trim();
-  if (!q) { admToast('검색어를 입력하세요.'); return; }
-  aipMem.qOn = q; aipMem.pick = null; aipMemRender();
-}
-function aipMemOrg(name) { aipMem.org = name; aipMem.q = ''; aipMem.qOn = ''; aipMem.pick = null; aipMemRender(); }
-function aipMemPick(n) { aipMem.pick = n; aipMemRender(); }
-function aipMemClose() { aipMem = null; admCloseModal(); }
-function aipMemOk() {
-  var m = aipMem && aipMem.pick != null ? aipMem.items[aipMem.pick] : null;
-  if (!m) { admToast('선택된 항목이 없습니다.'); return; }
-  var r = aipEdRow(aipMem.key); aipMem = null; admCloseModal();
-  if (!r) return;
-  r.owner = m.emp;
-  var e = AIP_ED.err[r._key]; if (e) { delete e.owner; delete e.row; if (!Object.keys(e).length) delete AIP_ED.err[r._key]; }
-  asiteRender();
-}
-function aipMemRender() {
-  var P = aipMem, picked = P.pick != null ? P.pick : -1;
-  var all = AAS.member || [];
-  var items = P.qOn ? all.filter(function (m) { return String(P.by === 'emp' ? m.emp : m.name).indexOf(P.qOn) >= 0; })
-    : all.filter(function (m) { return aipInOrg(m.dept, P.org); });
-  P.items = items;
-  var sel = picked >= 0 ? items[picked] : null;
-  var radio = '<span class="aav-pop-lbl">조회</span>' + [['name', '이름'], ['emp', '사번']].map(function (o) {
-    return '<label class="aav-pop-radio"><input type="radio" name="aip-mem-by"' + (P.by === o[0] ? ' checked' : '') + ' onchange="aipMemBy(\'' + o[0] + '\')"> ' + o[1] + '</label>';
-  }).join('');
-  var tree = '<button class="aav-tree-i' + (!P.qOn && P.org === '전체' ? ' on' : '') + '" onclick="aipMemOrg(\'전체\')"><b>전체</b></button>' + aipOrgs().map(function (o) {
-    return '<button class="aav-tree-i lv' + o.lv + (!P.qOn && P.org === o.name ? ' on' : '') + '" onclick="aipMemOrg(\'' + aasE(o.name).replace(/'/g, "\\'") + '\')">' + aasE(o.name) + '</button>';
-  }).join('');
-  var rows = items.length ? items.map(function (m, n) {
-    return '<tr class="aav-pr' + (n === picked ? ' on' : '') + '" onclick="aipMemPick(' + n + ')" ondblclick="aipMemPick(' + n + ');aipMemOk()"><td class="num adm-muted">' + (n + 1) + '</td><td><b>' + aasE(m.name) + '</b></td><td class="adm-code">' + aasE(m.emp) + '</td><td>' + aasE(m.pos || '') + '</td><td>' + aasE(m.duty || '') + '</td><td>' + aasE(m.dept || '') + '</td></tr>';
-  }).join('') : '<tr><td colspan="6" class="aas-empty">조회된 데이터가 없습니다.</td></tr>';
-  admModal('<div class="adm-modal aav-pop-wide"><div class="adm-modal-head"><b>IP 소유자 — 구성원 검색</b><button class="adm-modal-x" onclick="aipMemClose()">✕</button></div>'
-    + '<div class="aav-pop"><div class="aav-pop-top">' + radio + '<div class="aav-pop-q"><input id="aip-mem-q" maxlength="50" value="' + aasE(P.q) + '" onkeydown="if(event.key===\'Enter\')aipMemSearch()"><button class="adm-btn" onclick="aipMemSearch()">검색</button></div></div>'
-    + '<div class="aav-pop-body"><div class="aav-pop-tree">' + tree + '</div><div class="aav-pop-main"><div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="num">No</th><th>이름</th><th>사번</th><th>직위</th><th>직책</th><th>부서</th></tr></thead><tbody>' + rows + '</tbody></table></div></div></div>'
-    + '<input class="aav-pop-picked" readonly value="' + aasE(sel ? sel.name + ' (' + sel.emp + ')' : '') + '" placeholder="목록에서 고르세요 (두 번 누르면 바로 선택)"></div>'
-    + '<div class="adm-modal-foot"><button class="adm-btn" onclick="aipMemClose()">취소</button><button class="adm-btn pri" onclick="aipMemOk()">선택</button></div></div>');
-  setTimeout(function () { var q = document.getElementById('aip-mem-q'); if (q && document.activeElement !== q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 20);
+// [2026.12.23] 관리자 공통 사람 고르기 팝업(admin-asis-pick.js admPickOpen)으로 바꿈 — 다른 화면 사람 고르기와 같은 모양 · 동작
+function aipMemOpen(key) {
+  admPickOpen({ title: 'IP 소유자 — 구성원 검색', ok: function (m) {
+    var r = aipEdRow(key); if (!r) return;
+    r.owner = m.emp;
+    var e = AIP_ED.err[r._key]; if (e) { delete e.owner; delete e.row; if (!Object.keys(e).length) delete AIP_ED.err[r._key]; }
+    asiteRender();
+  } });
 }
 
 (function aipInstall() {

@@ -546,9 +546,7 @@ function aarRoleFormSave(mode, id) {
 //   UserRoleMapLogic.addNewUserRoleMap 이 사번으로 계정을 찾아 연결. HR 구성원은 HR 연동 때 계정이 자동으로 생김 — UserLogic.onMemberChangedRequestListener)
 //   · 왼쪽 조직 트리(사용자 탭과 같음) + 맨 아래 '조직 없음' — 직접 등록 계정은 HR 사원 정보가 없어 조직이 없음
 //   · 위 거르기: 구분(전체 / HR / 직접 등록) · [직책자만 보기](팀원이 아닌 직책 — AS-IS 의 직책자 추가 · 구성원 추가를 합친 것) · 이름 · 사번 검색
-var AAR_ACCT_TYPES = ['HR', '직접 등록'];
-var AAR_NO_ORG = '조직 없음';
-var aarAddQV = '', aarAddPick = {}, aarAddLeader = false, aarAddType = '', aarAddOrg = '전체';
+//   · [2026.12.23] 검색에서 조직명 뺌 — 조직은 왼쪽 트리로 고름. API 는 사용자 탭 2번 GET /users 하나(organizationId · sourceType · 직책자 조건은 백엔드가 새로 더함)
 // 사용자 탭의 한 목록(admin-asis-user.js:ausAll — HR 구성원 + 사용자 계정 + 직접 등록 계정). 없으면 HR 구성원 + ADM.user
 function aarAccts() {
   if (typeof ausAll === 'function') return ausAll().map(function (r) { return { emp: r.emp, name: r.name, dept: r.dept || '', pos: r.pos || '', duty: r.duty || '', type: r.src || 'HR' }; });
@@ -558,84 +556,26 @@ function aarAccts() {
 }
 // 넣는 사람의 구분 = 그 사람 계정의 구분(HR / 직접 등록). 못 찾으면 HR
 function aarAcctType(emp) { var a = aarAccts().find(function (x) { return x.emp === emp; }); return a ? a.type : 'HR'; }
-function aarAddOrgs() { return ((typeof AAS !== 'undefined' && AAS.memberOrg) || []); }
-// 조직 없음 = 조직 칸이 비었거나 조직 트리에 없는 조직
-function aarAddNoOrg(r) { return !r.dept || !aarAddOrgs().some(function (o) { return o.lv > 0 && o.name === r.dept; }); }
-function aarAddInOrg(r, org) {
-  if (!org || org === '전체') return true;
-  if (org === AAR_NO_ORG) return aarAddNoOrg(r);
-  if (r.dept === org) return true;
-  var d = aarAddOrgs().find(function (o) { return o.name === r.dept; });
-  return !!(d && d.up === org);
-}
-// 조직 고르기 전 거르기(구분 · 직책자 · 검색) — 트리 숫자도 이것 기준
-function aarAddBase() {
-  var q = aarAddQV;
-  return aarAccts().filter(function (a) {
-    if (aarAddType && a.type !== aarAddType) return false;
-    if (aarAddLeader && (!a.duty || a.duty === '팀원')) return false;
-    return !q || a.name.indexOf(q) >= 0 || a.emp.indexOf(q) >= 0 || (a.dept || '').indexOf(q) >= 0;
-  });
-}
-function aarAddSrc() { return aarAddBase().filter(function (a) { return aarAddInOrg(a, aarAddOrg); }); }
+// [2026.12.23] 사용자 추가도 관리자 공통 사람 고르기 팝업(admin-asis-pick.js admPickOpen)으로 — 다른 화면과 같은 모양.
+//   여러 명 고르기 · [직책자만 보기](AS-IS [직책자 추가] 기능) · 이미 든 사람은 '이미 있음'으로 못 고름. 구분(전체 / HR / 직접 등록) 거르기 유지(12/08 결정)
 function aarAddOpen() {
   var role = aarRole(aarRoleSel);
   if (!role) { admToast('선택된 권한 그룹이 없습니다.'); return; }
   if (!role.used) { admToast('사용 중인 권한 그룹에만 사용자 등록이 가능합니다.'); return; }
-  aarAddQV = ''; aarAddPick = {}; aarAddLeader = false; aarAddType = ''; aarAddOrg = '전체';
-  aarAddModal();
-}
-function aarAddModal() {
-  var role = aarRole(aarRoleSel);
-  var filter = '<label class="aar-add-lb">구분</label><select class="adm-filter" onchange="aarAddSetType(this.value)"><option value="">전체</option>'
-    + AAR_ACCT_TYPES.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('') + '</select>'
-    + '<label class="aar-hchk aar-leader-chk"><input type="checkbox" onclick="aarAddSetLeader(this.checked)"> 직책자만 보기</label>';
-  admModal('<div class="adm-modal wide aar-add-modal"><div class="adm-modal-head"><b>사용자 추가 — ' + aarE(role.name) + '</b><button class="adm-modal-x" onclick="admCloseModal()">✕</button></div>'
-    + '<div class="aar-add-top">' + filter + '<input class="adm-search" id="aar-add-q" placeholder="이름 · 사번 · 조직 검색" oninput="aarAddFilter(this.value)"></div>'
-    + '<div class="aar-add-guide">직책자만 보기 = 팀원이 아닌 직책(팀장 · PM 등). 직접 등록 계정은 조직이 없어 왼쪽 「조직 없음」에 있습니다.</div>'
-    + '<div class="aar-add-body"><div class="aas-side aar-add-tree" id="aar-add-tree"></div><div class="aas-pick aar-add-list" id="aar-add-list"></div></div>'
-    + '<div class="adm-modal-foot"><span class="adm-muted" id="aar-add-n" style="margin-right:auto"></span><button class="adm-btn" onclick="admCloseModal()">취소</button><button class="adm-btn pri" onclick="aarAddUsersSave()">추가</button></div></div>');
-  aarAddDraw();
-  setTimeout(function () { var el = document.getElementById('aar-add-q'); if (el) el.focus(); }, 30);
-}
-function aarAddSetLeader(on) { aarAddLeader = on; aarAddDraw(); }
-function aarAddSetType(t) { aarAddType = t; aarAddDraw(); }
-function aarAddSetOrg(name) { aarAddOrg = name; aarAddDraw(); }
-function aarAddFilter(q) { aarAddQV = q.trim(); aarAddDraw(); }
-function aarAddToggle(emp, on) { if (on) aarAddPick[emp] = 1; else delete aarAddPick[emp]; aarAddCount(); }
-function aarAddCount() { var el = document.getElementById('aar-add-n'); if (el) el.textContent = Object.keys(aarAddPick).length + '명 선택'; }
-function aarAddDraw() {
-  var role = aarRole(aarRoleSel); if (!role) return;
   var have = (AAR.roleUsers[role.id] || []).map(function (u) { return u.emp; });
-  var base = aarAddBase();
-  var nodes = aarAddOrgs().concat([{ name: AAR_NO_ORG, lv: 0, none: true }]);
-  var tree = document.getElementById('aar-add-tree');
-  if (tree) tree.innerHTML = '<div class="aas-side-h">조직</div>' + nodes.map(function (o) {
-    var cnt = base.filter(function (r) { return aarAddInOrg(r, o.name); }).length;
-    return '<button type="button" class="aas-tree-i lv' + o.lv + (o.none ? ' aar-add-none' : '') + (aarAddOrg === o.name ? ' on' : '') + '" onclick="aarAddSetOrg(\'' + aarE(o.name) + '\')">' + aarE(o.name) + ' <span class="aus-tcnt">' + cnt + '</span></button>';
-  }).join('');
-  var src = aarAddSrc();
-  document.getElementById('aar-add-list').innerHTML = src.length ? src.map(function (m) {
-    var dup = have.indexOf(m.emp) >= 0;
-    var sub = [m.dept || '조직 없음', [m.pos, m.duty].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
-    return '<label class="aas-pick-i' + (dup ? ' aar-dup' : '') + '"><input type="checkbox" value="' + m.emp + '"' + (dup ? ' disabled' : (aarAddPick[m.emp] ? ' checked' : '')) + ' onclick="aarAddToggle(\'' + m.emp + '\',this.checked)"> <b>' + aarE(m.name) + '</b> <span class="adm-code">' + m.emp + '</span> <span class="aus-src ' + (m.type === 'HR' ? 'hr' : 'own') + '">' + aarE(m.type) + '</span> <span class="adm-muted">' + aarE(sub) + (dup ? ' · 이미 있음' : '') + '</span></label>';
-  }).join('') : '<div class="aas-empty">조회된 데이터가 없습니다.</div>';
-  aarAddCount();
+  admPickOpen({ title: '사용자 추가 — ' + role.name, multi: true, leader: true, typeFilter: true,
+    block: function (p) { return have.indexOf(p.emp) >= 0 ? '이미 있음' : ''; },
+    ok: function (list) { aarAddUsersSave(role, list); } });
 }
-function aarAddUsersSave() {
-  var role = aarRole(aarRoleSel);
-  var pick = Object.keys(aarAddPick);
-  if (!pick.length) { admToast('추가할 사용자를 선택해 주세요.'); return; }
+function aarAddUsersSave(role, picked) {
   var list = AAR.roleUsers[role.id] = AAR.roleUsers[role.id] || [];
   var n = 0;
-  pick.forEach(function (emp) {
-    if (list.some(function (u) { return u.emp === emp; })) return;
-    var a = aarAccts().find(function (x) { return x.emp === emp; });
-    var m = ((typeof AAS !== 'undefined' && AAS.member) || []).find(function (x) { return x.emp === emp; });
-    var base = a || m || { emp: emp, name: emp, dept: '' };
-    list.push({ emp: emp, name: base.name, type: aarAcctType(emp), dept: base.dept, orgs: '', used: true, def: false }); n++;
+  picked.forEach(function (p) {
+    if (list.some(function (u) { return u.emp === p.emp; })) return;
+    var a = aarAccts().find(function (x) { return x.emp === p.emp; }) || p;
+    list.push({ emp: p.emp, name: a.name, type: aarAcctType(p.emp), dept: a.dept, orgs: '', used: true, def: false }); n++;
   });
-  admCloseModal(); asiteRender(); admToast(n + '명을 넣었습니다. 아래 [저장]을 눌러야 반영됩니다.');
+  asiteRender(); admToast(n + '명을 넣었습니다. 아래 [저장]을 눌러야 반영됩니다.');
 }
 // 담당 조직 지정 — AS-IS 처럼 사용자 줄의 담당 조직 칸을 눌러 조직을 여러 개 고름(직책자가 아니어도 지정 가능)
 function aarOrgPick(emp) {

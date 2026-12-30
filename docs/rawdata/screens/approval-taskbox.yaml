@@ -172,7 +172,7 @@ elements:
     type: grid-row(click)
     crud: N
     event: onclick
-    front: { handler: "atbOpenTask(id)", file: approval-taskbox.js, logic: "원가조정 건 → atbSeedSubmitted() 후 직책자 페르소나로 openCostAdjust('budgetMock') / W/G 비용승인 → showProjectOpen() / 종료일 변경 → showProjectStatus()" }
+    front: { handler: "atbOpenTask(id)", file: approval-taskbox.js, logic: "원가조정 건 → atbSeedSubmitted() 후 직책자 페르소나로 openCostAdjust('budgetMock') / W/G 비용승인 → showProjectOpen() / 종료일 변경(siKey 있음) → psvOpenDetail('수주형', siKey) 후 pciGoto()로 [프로젝트 종료] 영역까지 내려감 — 승인 · 반려는 그 영역 [결재 내용 보기](project-close-inline.js pciEcView · pciEcDecide, 12/23). t4 = 'HR 시스템 개선 2차'(SI-003) 종료연기 1차 · 기안 윤도준(m11)" }
     backend: null
   # 레일 · 메뉴
   - id: rail-btn-taskbox
@@ -323,7 +323,7 @@ data:
   state_vars:
     - { name: atbViewer, shape: "'m1' | 'm2'", file: approval-taskbox.js, purpose: 보는 사람(목업 전환) }
     - { name: atbTab, shape: "'todo' | 'progress' | 'done'", file: approval-taskbox.js, purpose: 업무함 탭 }
-    - { name: atbQ / atbQApplied, shape: "{svc, kind, proj, drafter, from, to}", file: approval-taskbox.js, purpose: 입력 중 조건 / [조회]로 걸린 조건 }
+    - { name: atbQ / atbQApplied, shape: "{svc, kind, proj, drafter, from, to}", file: approval-taskbox.js, purpose: "입력 중 조건 / [조회]로 걸린 조건" }
     - { name: adlRows, shape: "[{id, owner, mandate, from, to, del, chk}]", file: approval-taskbox.js, purpose: 대결 설정 편집 중인 줄 }
     - { name: atbPop, shape: "{kind:'member'|'save', target, row, q}", file: approval-taskbox.js, purpose: 열린 팝업 }
   datasets:
@@ -348,12 +348,12 @@ flows:
       - "[저장] → 검사(빈칸 · 기간 겹침) → 확인 팝업 [저장]"
 
 requirements:
-  - { id: FR-ATB-01, text: 결재담당자는 업무함에서 내가 결재할 건 · 진행 중인 결재 · 완료된 결재를 탭으로 나눠 조회할 수 있어야 한다 }
-  - { id: FR-ATB-02, text: 각 탭에는 건수가 표시되어야 하며, 대결 중인 건도 건수에 포함되어야 한다 }
-  - { id: FR-ATB-03, text: 사용자는 서비스 구분 · 업무 분류 · 사업/PJT/상품명 · 기안자 · 요청일로 결재 건을 검색할 수 있어야 한다 }
-  - { id: FR-ATB-04, text: 사용자는 결재 건을 누르면 그 업무 화면으로 이동해 승인 · 반려할 수 있어야 한다 }
-  - { id: FR-ATB-05, text: 대결자로 지정된 기간에는 원래 결재자의 건이 함께 보이고 '대결 | 이름'으로 구분되어야 한다 }
-  - { id: FR-ATB-06, text: 사용자는 대결 설정에서 대결자와 대결 기간을 추가 · 수정 · 삭제할 수 있어야 한다 }
-  - { id: FR-ATB-07, text: 같은 기간에는 대결자를 1명만 지정할 수 있어야 하며, 시작일이 종료일보다 늦을 수 없어야 한다 }
-  - { id: FR-ATB-08, text: 대결 설정은 저장 전에 확인을 받아야 하며, 삭제 예정인 줄이 있으면 함께 알려야 한다 }
-  - { id: FR-ATB-09, text: 사용자는 왼쪽 레일 맨 위 [업무함 · 결재 대기 N]에서 결재할 건수를 늘 보고, 레일 · 메뉴(My Work > 업무함) · 레일 [대결 설정]으로 두 화면에 바로 들어갈 수 있어야 한다 }
+  - { id: FR-ATB-01, text: "결재담당자는 업무함에서 내가 결재할 건 · 진행 중인 결재 · 완료된 결재를 탭으로 나눠 조회할 수 있어야 한다" }
+  - { id: FR-ATB-02, text: "각 탭에는 건수가 표시되어야 하며, 대결 중인 건도 건수에 포함되어야 한다" }
+  - { id: FR-ATB-03, text: "사용자는 서비스 구분 · 업무 분류 · 사업/PJT/상품명 · 기안자 · 요청일로 결재 건을 검색할 수 있어야 한다" }
+  - { id: FR-ATB-04, text: "사용자는 결재 건을 누르면 그 업무 화면으로 이동해 승인 · 반려할 수 있어야 한다" }
+  - { id: FR-ATB-05, text: "대결자로 지정된 기간에는 원래 결재자의 건이 함께 보이고 '대결 | 이름'으로 구분되어야 한다" }
+  - { id: FR-ATB-06, text: "사용자는 대결 설정에서 대결자와 대결 기간을 추가 · 수정 · 삭제할 수 있어야 한다" }
+  - { id: FR-ATB-07, text: "같은 기간에는 대결자를 1명만 지정할 수 있어야 하며, 시작일이 종료일보다 늦을 수 없어야 한다" }
+  - { id: FR-ATB-08, text: "대결 설정은 저장 전에 확인을 받아야 하며, 삭제 예정인 줄이 있으면 함께 알려야 한다" }
+  - { id: FR-ATB-09, text: "사용자는 왼쪽 레일 맨 위 [업무함 · 결재 대기 N]에서 결재할 건수를 늘 보고, 레일 · 메뉴(My Work > 업무함) · 레일 [대결 설정]으로 두 화면에 바로 들어갈 수 있어야 한다" }

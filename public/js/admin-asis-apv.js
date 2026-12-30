@@ -337,15 +337,24 @@ function aavPickDetail(i) {
   aavPop = { kind: s.aType === '권한 그룹' ? 'role' : 'org', i: i, q: '', qOn: '', pick: null };
   aavPopRender();
 }
+// [2026.12.23] 결재자 고르기는 관리자 공통 사람 고르기 팝업(admin-asis-pick.js admPickOpen)으로 — 다른 화면과 같은 모양.
+//   조직 유형 + 조직 있음 → 그 조직 사람만(직책자면 팀원 빼고) · 권한 그룹 → 그 그룹 사람만 · 그 밖 → 전체(조직 트리)
 function aavPickApprover(i) {
   var s = aavCur().steps[i]; if (!s) return;
-  var kind = 'mem';
+  var o = { title: '결재자 지정', clear: { label: '지정 해제', fn: function () { aavPickApproverSave(i, ''); } },
+    ok: function (m) { aavPickApproverSave(i, m.name + ' (' + m.emp + ')'); } };
   if (s.aType === '권한 그룹') {
     if (!s.detail) { aavToast('유형 상세(권한 그룹)를 먼저 고르세요.'); return; }
-    kind = 'rolemem';
-  } else if (s.aType.indexOf('조직') === 0 && s.detail && s.detail !== '기안자의 조직') kind = 'orgmem';
-  aavPop = { kind: kind, i: i, by: 'name', q: '', qOn: '', org: '전체', pick: null };
-  aavPopRender();
+    if (typeof aarSeedUsers === 'function') aarSeedUsers();
+    var r = ((typeof AAR !== 'undefined' && AAR.roles) || []).find(function (x) { return x.name === s.detail; });
+    o.title = '결재자 지정 — ' + s.detail + ' 그룹'; o.group = s.detail;   // AS-IS 역할 열
+    o.people = (r ? ((AAR.roleUsers || {})[r.id] || []) : []).map(function (u) { return admPickPerson(u.emp) || { emp: u.emp, name: u.name, dept: u.dept || '' }; });
+  } else if (s.aType.indexOf('조직') === 0 && s.detail && s.detail !== '기안자의 조직') {
+    var leader = s.aType === '조직_직책자';
+    o.title = '결재자 지정 — ' + s.detail + (leader ? ' 직책자' : ' 구성원');
+    o.people = admPickAll().filter(function (m) { return m.dept === s.detail && (!leader || (m.duty && m.duty !== '팀원')); });
+  }
+  admPickOpen(o);
 }
 function aavPopSearch() {
   var el = document.getElementById('aav-pop-q'); aavPop.q = el ? el.value : aavPop.q;
@@ -391,34 +400,6 @@ function aavPopRender() {
     body = '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th>그룹명</th><th>그룹 코드</th></tr></thead><tbody>'
       + (items.length ? items.map(function (o, n) { return row(n, '<td><span style="padding-left:' + (o.lv * 18) + 'px">' + aavE(o.name) + '</span></td><td class="adm-code">' + aavE(o.ident) + '</td>'); }).join('') : '<tr><td colspan="2" class="aas-empty">사용 중인 권한 그룹이 없습니다.</td></tr>')
       + '</tbody></table></div>';
-  } else if (P.kind === 'rolemem') {
-    title = '결재자 지정 — ' + s.detail + ' 그룹';
-    if (typeof aarSeedUsers === 'function') aarSeedUsers();
-    var r = ((typeof AAR !== 'undefined' && AAR.roles) || []).find(function (x) { return x.name === s.detail; });
-    items = (r ? ((AAR.roleUsers || {})[r.id] || []) : []).filter(by).map(function (u) { return { emp: u.emp, name: u.name, dept: u.dept, grp: r.name }; });
-    body = searchBox('', true) + '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="num">No.</th><th>권한 그룹</th><th>사번</th><th>이름</th></tr></thead><tbody>'
-      + (items.length ? items.map(function (m, n) { return row(n, '<td class="num adm-muted">' + (n + 1) + '</td><td>' + aavE(m.grp) + '</td><td class="adm-code">' + aavE(m.emp) + '</td><td><b>' + aavE(m.name) + '</b></td>'); }).join('') : '<tr><td colspan="4" class="aas-empty">조회된 데이터가 없습니다.</td></tr>')
-      + '</tbody></table></div>';
-  } else if (P.kind === 'orgmem') {
-    var leader = s.aType === '조직_직책자';
-    title = '결재자 지정 — ' + s.detail + (leader ? ' 직책자' : ' 구성원');
-    items = aavMembers().filter(function (m) { return m.dept === s.detail && (!leader || m.duty !== '팀원') && by(m); });
-    body = searchBox('', true) + '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="num">No</th><th>이름</th><th>사번</th><th>직책</th></tr></thead><tbody>'
-      + (items.length ? items.map(function (m, n) { return row(n, '<td class="num adm-muted">' + (n + 1) + '</td><td><b>' + aavE(m.name) + '</b></td><td class="adm-code">' + aavE(m.emp) + '</td><td>' + aavE(m.duty) + '</td>'); }).join('') : '<tr><td colspan="4" class="aas-empty">조회된 데이터가 없습니다.</td></tr>')
-      + '</tbody></table></div>';
-  } else {
-    title = '결재자 지정';
-    var all = aavMembers();
-    items = P.qOn ? all.filter(by) : all.filter(function (m) { return aavInOrg(m.dept, P.org); });
-    var sel = picked >= 0 ? items[picked] : null;
-    var tree = '<button class="aav-tree-i' + (!P.qOn && P.org === '전체' ? ' on' : '') + '" onclick="aavPopOrg(\'전체\')"><b>전체</b></button>' + aavOrgs().map(function (o) {
-      return '<button class="aav-tree-i lv' + o.lv + (!P.qOn && P.org === o.name ? ' on' : '') + '" onclick="aavPopOrg(\'' + aavE(o.name).replace(/'/g, "\\'") + '\')">' + aavE(o.name) + '</button>';
-    }).join('');
-    body = searchBox('', true) + '<div class="aav-pop-body"><div class="aav-pop-tree">' + tree + '</div><div class="aav-pop-main">'
-      + (sel ? '<div class="aav-pop-card"><div><b>' + aavE(sel.name) + '</b> ' + aavE(sel.pos || '') + '<div class="adm-muted">' + aavE(sel.dept) + '</div></div><div class="aav-pop-card-r"><span>' + aavE(sel.email || '-') + '</span><span>' + aavE(sel.phone || '-') + '</span></div></div>' : '')
-      + '<div class="aav-pop-grid"><table class="adm-table aas-table"><thead><tr><th class="num">No</th><th>이름</th><th>사번</th><th>직위</th><th>직책</th><th>부서</th></tr></thead><tbody>'
-      + (items.length ? items.map(function (m, n) { return row(n, '<td class="num adm-muted">' + (n + 1) + '</td><td><b>' + aavE(m.name) + '</b></td><td class="adm-code">' + aavE(m.emp) + '</td><td>' + aavE(m.pos) + '</td><td>' + aavE(m.duty) + '</td><td>' + aavE(m.dept) + '</td>'); }).join('') : '<tr><td colspan="6" class="aas-empty">조회된 데이터가 없습니다.</td></tr>')
-      + '</tbody></table></div></div></div>';
   }
   P.items = items;
   var it = picked >= 0 ? items[picked] : null;
